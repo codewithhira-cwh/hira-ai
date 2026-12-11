@@ -240,3 +240,55 @@ changePasswordForm.addEventListener("submit", async (event) => {
     accountSettingsMessage.textContent = error.message || "Password change failed.";
   } finally { busy = false; button.disabled = false; }
 });
+
+const exportAccountButton = document.querySelector("#export-account-data");
+const deleteAccountForm = document.querySelector("#delete-account-form");
+
+exportAccountButton.addEventListener("click", async () => {
+  if (busy) return;
+  busy = true;
+  exportAccountButton.disabled = true;
+  try {
+    const response = await fetch("/api/auth/export", { credentials: "same-origin", headers: { Accept: "application/json" } });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not export account data.");
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "hira-ai-account-export.json";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    accountSettingsMessage.textContent = "Your account export has been prepared.";
+  } catch (error) {
+    accountSettingsMessage.textContent = error.message || "Data export failed.";
+  } finally { busy = false; exportAccountButton.disabled = false; }
+});
+
+deleteAccountForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (busy || !deleteAccountForm.reportValidity()) return;
+  const passwordInput = document.querySelector("#delete-account-password");
+  const confirmationInput = document.querySelector("#delete-account-confirmation");
+  if (confirmationInput.value !== "DELETE MY ACCOUNT") {
+    accountSettingsMessage.textContent = "Confirmation text does not match.";
+    return;
+  }
+  if (!window.confirm("This permanently deletes your HIRA AI account and cloud chat data. Continue?")) return;
+  busy = true;
+  const button = deleteAccountForm.querySelector("button");
+  button.disabled = true;
+  try {
+    await requestJson("/api/auth/account", {
+      method: "DELETE",
+      body: JSON.stringify({ password: passwordInput.value, confirmation: confirmationInput.value })
+    });
+    renderAccount(null);
+    accountSettingsMessage.textContent = "Account and associated cloud data deleted.";
+    deleteAccountForm.reset();
+  } catch (error) {
+    accountSettingsMessage.textContent = error.message || "Account deletion failed.";
+  } finally { busy = false; button.disabled = false; }
+});
