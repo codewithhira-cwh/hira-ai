@@ -136,10 +136,13 @@ test("Gemini adapter uses native generateContent protocol and keeps key out of U
     return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "Gemini reply" }] } }] }), { status: 200 });
   };
   try {
-    assert.equal(await generateReply([{ role: "user", content: "Hello" }], { providerId: "gemini" }), "Gemini reply");
+    assert.equal(await generateReply([{ role: "system", content: "Saved preference: concise replies." }, { role: "user", content: "Hello" }], { providerId: "gemini" }), "Gemini reply");
     assert.equal(request.url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-test-model:generateContent");
     assert.equal(request.options.headers["x-goog-api-key"], "test-gemini-key");
     assert.equal(new URL(request.url).searchParams.has("key"), false);
+    const geminiBody = JSON.parse(request.options.body);
+    assert.match(geminiBody.systemInstruction.parts[0].text, /Saved preference: concise replies/);
+    assert.equal(geminiBody.contents.length, 1);
   } finally {
     globalThis.fetch = originalFetch;
     for (const [key, value] of Object.entries(previous)) value === undefined ? delete process.env[key] : process.env[key] = value;
@@ -160,11 +163,13 @@ test("Claude adapter uses native Messages API and extracts text blocks", async (
     return new Response(JSON.stringify({ content: [{ type: "text", text: "Claude reply" }] }), { status: 200 });
   };
   try {
-    assert.equal(await generateReply([{ role: "user", content: "Hello" }], { providerId: "claude" }), "Claude reply");
+    assert.equal(await generateReply([{ role: "system", content: "Saved preference: concise replies." }, { role: "user", content: "Hello" }], { providerId: "claude" }), "Claude reply");
     assert.equal(request.url, "https://api.anthropic.com/v1/messages");
     assert.equal(request.options.headers["x-api-key"], "test-claude-key");
     assert.equal(request.options.headers["anthropic-version"], "2023-06-01");
     assert.equal(request.body.max_tokens, 2048);
+    assert.match(request.body.system, /Saved preference: concise replies/);
+    assert.equal(request.body.messages.length, 1);
   } finally {
     globalThis.fetch = originalFetch;
     for (const [key, value] of Object.entries(previous)) value === undefined ? delete process.env[key] : process.env[key] = value;
