@@ -156,7 +156,7 @@ function renderFiles(){
          const diffPanel=document.createElement("section");diffPanel.className="file-version-diff";
          const heading=document.createElement("h4");heading.textContent="v"+result.left.versionNumber+" → v"+result.right.versionNumber;
          const summary=document.createElement("p");summary.className="file-diff-summary";
-         summary.textContent=result.diff.identical?"No text changes found.":result.diff.addedLines+" lines added · "+result.diff.removedLines+" lines removed";
+         summary.textContent=result.diff.identical?"No text changes found.":"Previous region: "+result.diff.beforeChangedLines+" lines · Current region: "+result.diff.afterChangedLines+" lines";
          diffPanel.append(heading,summary);
          if(!result.diff.identical){
           const columns=document.createElement("div");columns.className="file-diff-columns";
