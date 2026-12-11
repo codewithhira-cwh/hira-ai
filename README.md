@@ -122,3 +122,6 @@ The sidebar loads cloud conversations in pages of 50 and offers **Load older cha
 ### User-controlled memory
 
 Memory is disabled by default. HIRA AI does not silently collect or infer saved memories: users add each item themselves in account settings, where they can edit, pause/resume, or delete it. Only active items are included in chat context, and only when the account-level memory setting is enabled. Guests and other accounts cannot access the records. Limits are 20 items, 500 characters per item, and 4,000 active characters per account. Apply migration 004 after configuring PostgreSQL before using persistent memory.
+
+
+Project memories are scoped by an explicit project name. Chats include general preferences plus only the selected project's active memories; when no project is selected, project-specific memory is excluded. Migration 005 adds this scope field. Existing project memories are placed in "General project" so users can rename them.
