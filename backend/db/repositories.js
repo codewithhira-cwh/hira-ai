@@ -126,18 +126,18 @@ export async function listConversations({ userId, limit = 30, offset = 0, search
   return result.rows;
 }
 
-export async function listMessages({ userId, conversationId, limit = 100, before }) {
+export async function listMessages({ userId, conversationId, limit = 50, before, beforeId }) {
   const db = requireDatabase();
-  const safeLimit = Math.min(Math.max(Number.parseInt(limit, 10) || 100, 1), 200);
+  const safeLimit = Math.min(Math.max(Number.parseInt(limit, 10) || 50, 1), 200);
   const result = await db.query(
     `SELECT m.id, m.conversation_id, m.role, m.content, m.model, m.metadata, m.created_at
      FROM messages m
      JOIN conversations c ON c.id = m.conversation_id AND c.user_id = m.user_id
      WHERE m.user_id = $1 AND m.conversation_id = $2
-       AND ($3::timestamptz IS NULL OR m.created_at < $3)
+       AND ($3::timestamptz IS NULL OR (m.created_at, m.id) < ($3::timestamptz, $4::uuid))
      ORDER BY m.created_at DESC, m.id DESC
-     LIMIT $4`,
-    [userId, conversationId, before || null, safeLimit]
+     LIMIT $5`,
+    [userId, conversationId, before || null, beforeId || null, safeLimit + 1]
   );
   return result.rows.reverse();
 }
