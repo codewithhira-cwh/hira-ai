@@ -8,18 +8,17 @@ const chatNote = document.querySelector("#chat-note");
 
 const history = [];
 let isSending = false;
+let activeController = null;
+let lastUserPrompt = "";
 
 function addMessage(role, content) {
   const article = document.createElement("article");
   article.className = `message ${role === "user" ? "user-message" : "assistant-message"}`;
-
   const label = document.createElement("div");
   label.className = "message-label";
   label.textContent = role === "user" ? "YOU" : "HIRA AI";
-
   const body = document.createElement("p");
   body.textContent = content;
-
   article.append(label, body);
   messagesEl.append(article);
   messagesEl.scrollTop = messagesEl.scrollHeight;
@@ -28,9 +27,12 @@ function addMessage(role, content) {
 
 function setBusy(busy) {
   isSending = busy;
-  sendButton.disabled = busy;
+  sendButton.disabled = false;
+  sendButton.setAttribute("aria-label", busy ? "Stop generating" : "Send message");
+  sendButton.title = busy ? "Stop generating" : "Send message";
+  sendButton.querySelector("span:first-child").textContent = busy ? "■" : "↑";
+  sendButton.classList.toggle("stop-generating", busy);
   promptInput.disabled = busy;
-  sendButton.querySelector("span:first-child").textContent = busy ? "Thinking…" : "Send";
 }
 
 async function checkApi() {
@@ -38,48 +40,98 @@ async function checkApi() {
     const response = await fetch("/api/health");
     if (!response.ok) throw new Error("API unavailable");
     const data = await response.json();
-    status.textContent = data.ok ? "API ONLINE" : "API OFFLINE";
+    status.textContent = data.providerConfigured ? "AI READY" : "API ONLINE · AI NOT CONFIGURED";
     status.classList.toggle("status-online", Boolean(data.ok));
+    chatNote.textContent = data.providerConfigured
+      ? "HIRA AI · Built by CODEWITHHIRA"
+      : "Backend is online. AI provider setup is still required.";
   } catch {
     status.textContent = "API OFFLINE";
     chatNote.textContent = "Start the HIRA AI server to use chat.";
   }
 }
 
-form.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const content = promptInput.value.trim();
+async function sendMessage(content, { retry = false } = {}) {
   if (!content || isSending) return;
-
-  history.push({ role: "user", content });
-  addMessage("user", content);
-  promptInput.value = "";
+  if (!retry) {
+    lastUserPrompt = content;
+    history.push({ role: "user", content });
+    addMessage("user", content);
+  }
   setBusy(true);
-  const thinking = addMessage("assistant", "Thinking…");
-
+  activeController = new AbortController();
+  const answer = addMessage("assistant", "");
+  let received = "";
   try {
-    const response = await fetch("/api/chat", {
+    const response = await fetch("/api/chat/stream", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: history })
+      body: JSON.stringify({ messages: history }),
+      signal: activeController.signal
     });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "Request failed");
-
-    thinking.querySelector("p").textContent = data.reply;
-    history.push({ role: "assistant", content: data.reply });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.error || "Request failed");
+    }
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() || "";
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const data = JSON.parse(line);
+        if (data.error) throw new Error(data.error);
+        if (data.delta) {
+          received += data.delta;
+          answer.querySelector("p").textContent = received;
+          messagesEl.scrollTop = messagesEl.scrollHeight;
+        }
+      }
+    }
+    if (buffer.trim()) {
+      const data = JSON.parse(buffer);
+      if (data.error) throw new Error(data.error);
+      if (data.delta) received += data.delta;
+    }
+    answer.querySelector("p").textContent = received || "Generation stopped.";
+    if (received.trim()) history.push({ role: "assistant", content: received.trim() });
+    else if (!received) history.pop();
   } catch (error) {
-    thinking.querySelector("p").textContent = error.message || "Could not reach HIRA AI. Please try again.";
-    history.pop();
+    if (error.name === "AbortError") {
+      answer.querySelector("p").textContent = received || "Generation stopped.";
+      if (received.trim()) history.push({ role: "assistant", content: received.trim() });
+      else history.pop();
+    } else {
+      answer.querySelector("p").textContent = error.message || "Could not reach HIRA AI. Please try again.";
+      history.pop();
+    }
   } finally {
+    activeController = null;
     setBusy(false);
     promptInput.focus();
     messagesEl.scrollTop = messagesEl.scrollHeight;
   }
+}
+
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (isSending) {
+    activeController?.abort();
+    return;
+  }
+  const content = promptInput.value.trim();
+  if (!content) return;
+  promptInput.value = "";
+  sendMessage(content);
 });
 
-clearButton.addEventListener("click", () => {
-  if (isSending) return;
+clearButton?.addEventListener("click", () => {
+  if (isSending) activeController?.abort();
   history.length = 0;
   messagesEl.replaceChildren();
   addMessage("assistant", "New conversation started. What shall we build?");
@@ -89,12 +141,9 @@ clearButton.addEventListener("click", () => {
 promptInput.addEventListener("keydown", (event) => {
   if (event.key === "Enter" && !event.shiftKey) {
     event.preventDefault();
-    form.requestSubmit();
+    if (!isSending) form.requestSubmit();
   }
 });
-
-checkApi();
-
 
 document.querySelectorAll(".quick-prompt").forEach((button) => {
   button.addEventListener("click", () => {
@@ -103,12 +152,10 @@ document.querySelectorAll(".quick-prompt").forEach((button) => {
     promptInput.dispatchEvent(new Event("input", { bubbles: true }));
   });
 });
-
 promptInput.addEventListener("input", () => {
   promptInput.style.height = "auto";
   promptInput.style.height = Math.min(promptInput.scrollHeight, 130) + "px";
 });
-
 
 const sidebar = document.querySelector("#sidebar");
 const sidebarScrim = document.querySelector("#sidebar-scrim");
@@ -117,4 +164,5 @@ const closeSidebar = () => { sidebar?.classList.remove("open"); sidebarScrim?.cl
 document.querySelector("#sidebar-open")?.addEventListener("click", openSidebar);
 document.querySelector("#sidebar-close")?.addEventListener("click", closeSidebar);
 sidebarScrim?.addEventListener("click", closeSidebar);
-document.querySelector("#side-new-chat")?.addEventListener("click", () => { clearButton.click(); closeSidebar(); });
+document.querySelector("#side-new-chat")?.addEventListener("click", () => { clearButton?.click(); closeSidebar(); });
+checkApi();
