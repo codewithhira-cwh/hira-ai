@@ -6,23 +6,64 @@ function providerError(message, status = 502) {
   return error;
 }
 
-function getProviderConfig() {
+
+function parseProviderRegistry() {
+  const raw = process.env.AI_PROVIDERS_JSON;
+  if (!raw) return [];
+  let entries;
+  try { entries = JSON.parse(raw); } catch { throw providerError("AI_PROVIDERS_JSON must contain valid JSON.", 500); }
+  if (!Array.isArray(entries) || entries.length > 20) throw providerError("AI_PROVIDERS_JSON must be an array of at most 20 providers.", 500);
+  return entries.filter((entry) =>
+    entry && typeof entry.id === "string" && /^[a-z0-9_-]{1,40}$/i.test(entry.id) &&
+    typeof entry.name === "string" && typeof entry.apiKeyEnv === "string" &&
+    /^[A-Z][A-Z0-9_]{1,60}$/.test(entry.apiKeyEnv) &&
+    typeof entry.baseUrl === "string" && Array.isArray(entry.models) && entry.models.length > 0 &&
+    entry.models.length <= 50 && entry.models.every((model) =>
+      model && typeof model.id === "string" && model.id.length <= 120 &&
+      typeof model.name === "string" && model.name.length <= 80
+    )
+  );
+}
+
+export function getAvailableModels() {
+  const providers = parseProviderRegistry();
+  if (providers.length) return providers.map(({ id, name, models, apiKeyEnv }) => ({
+    id, name, configured: Boolean(process.env[apiKeyEnv]),
+    models: models.map(({ id: modelId, name: modelName }) => ({ id: modelId, name: modelName }))
+  }));
+  const legacyModel = process.env.AI_MODEL;
+  return legacyModel ? [{
+    id: "default", name: "Default provider", configured: Boolean(process.env.AI_API_KEY),
+    models: [{ id: legacyModel, name: legacyModel }]
+  }] : [];
+}
+
+function getProviderConfig(selection = {}) {
+  const providers = parseProviderRegistry();
+  if (providers.length) {
+    const provider = providers.find((entry) => entry.id === (selection.providerId || providers[0].id));
+    if (!provider) throw providerError("Selected AI provider is not available.", 400);
+    const selectedModel = provider.models.find((entry) => entry.id === (selection.model || provider.models[0].id));
+    if (!selectedModel) throw providerError("Selected AI model is not available for this provider.", 400);
+    const apiKey = process.env[provider.apiKeyEnv];
+    if (!apiKey) throw providerError("The selected AI provider is not configured on the server.", 503);
+    let endpoint;
+    try { endpoint = new URL(`${provider.baseUrl.replace(/\\/+$/, "")}/chat/completions`); }
+    catch { throw providerError("The selected provider base URL is invalid.", 500); }
+    if (endpoint.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(endpoint.hostname)) {
+      throw providerError("Remote AI provider URLs must use HTTPS.", 500);
+    }
+    return { apiKey, model: selectedModel.id, endpoint, providerId: provider.id };
+  }
   const apiKey = process.env.AI_API_KEY;
-  const model = process.env.AI_MODEL;
-  const baseUrl = (process.env.AI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
-  if (!apiKey || !model) {
-    throw providerError("AI provider is not configured. Add AI_API_KEY and AI_MODEL to the server environment.", 503);
-  }
+  const model = selection.model || process.env.AI_MODEL;
+  const baseUrl = (process.env.AI_BASE_URL || "https://api.openai.com/v1").replace(/\\/+$/, "");
+  if (!apiKey || !model) throw providerError("AI provider is not configured. Configure a server-side provider first.", 503);
   let endpoint;
-  try {
-    endpoint = new URL(\`\${baseUrl}/chat/completions\`);
-  } catch {
-    throw providerError("AI_BASE_URL is not a valid URL.", 500);
-  }
-  if (endpoint.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(endpoint.hostname)) {
-    throw providerError("AI_BASE_URL must use HTTPS.", 500);
-  }
-  return { apiKey, model, endpoint };
+  try { endpoint = new URL(`${baseUrl}/chat/completions`); }
+  catch { throw providerError("AI_BASE_URL is not a valid URL.", 500); }
+  if (endpoint.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(endpoint.hostname)) throw providerError("AI_BASE_URL must use HTTPS.", 500);
+  return { apiKey, model, endpoint, providerId: "default" };
 }
 
 function requestPayload(model, messages, stream = false) {
@@ -66,8 +107,8 @@ async function callProvider(endpoint, apiKey, payload, signal, timeoutMs) {
 }
 
 /** OpenAI-compatible non-streaming Chat Completions adapter. */
-export async function generateReply(messages, { signal } = {}) {
-  const { apiKey, model, endpoint } = getProviderConfig();
+export async function generateReply(messages, { signal, providerId, model: selectedModel } = {}) {
+  const { apiKey, model, endpoint } = getProviderConfig({ providerId, model: selectedModel });
   const response = await callProvider(endpoint, apiKey, requestPayload(model, messages), signal, 45000);
   let data;
   try {
@@ -104,8 +145,8 @@ function readDelta(payload) {
 }
 
 /** Streams text deltas from an OpenAI-compatible SSE endpoint. */
-export async function streamReply(messages, onDelta, { signal } = {}) {
-  const { apiKey, model, endpoint } = getProviderConfig();
+export async function streamReply(messages, onDelta, { signal, providerId, model: selectedModel } = {}) {
+  const { apiKey, model, endpoint } = getProviderConfig({ providerId, model: selectedModel });
   const response = await callProvider(endpoint, apiKey, requestPayload(model, messages, true), signal, 90000);
   if (!response.body) throw providerError("The AI provider does not support streaming responses.");
 
