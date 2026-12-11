@@ -681,6 +681,25 @@ export async function listUserFileVersions({userId,fileId}) {
   return result.rows;
 }
 
+export async function getUserFileVersionComparison({userId,fileId,leftVersionId,rightVersionId}) {
+  const db=requireDatabase();
+  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if(!userId||!uuid.test(fileId||"")||!uuid.test(leftVersionId||"")||!uuid.test(rightVersionId||"")||leftVersionId===rightVersionId)
+    throw new TypeError("Choose two different versions of this file.");
+  const result=await db.query(
+    `SELECT id,version_number,original_name,extraction_status,extracted_text,extracted_chars,created_at
+     FROM user_file_versions
+     WHERE user_id=$1 AND file_id=$2 AND id=ANY($3::uuid[])
+     ORDER BY version_number ASC`,
+    [userId,fileId,[leftVersionId,rightVersionId]]
+  );
+  if(result.rows.length!==2)return null;
+  if(result.rows.some(row=>row.extraction_status!=="completed"||typeof row.extracted_text!=="string"))
+    return {notExtracted:true};
+  const byId=new Map(result.rows.map(row=>[row.id,row]));
+  return {left:byId.get(leftVersionId),right:byId.get(rightVersionId)};
+}
+
 export async function restoreUserFileVersion({userId,fileId,versionId}) {
   const db=requireDatabase();
   if(!userId||!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(fileId||"")||
