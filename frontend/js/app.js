@@ -708,7 +708,7 @@ async function sendMessage(content, { retry = false } = {}) {
   if (!retry) {
     lastUserPrompt = content;
     const historyIndex = history.length;
-    if (!currentConversationId) currentConversationId = (crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`);
+    if (!currentConversationId && !signedInUser) currentConversationId = (crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`);
     history.push({ role: "user", content });
     updateShareButton();
     if (signedInUser) {
