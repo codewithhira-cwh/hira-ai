@@ -3,7 +3,6 @@ const form = document.querySelector("#chat-form");
 const promptInput = document.querySelector("#prompt");
 const sendButton = document.querySelector("#send-button");
 const messagesEl = document.querySelector("#messages");
-const clearButton = document.querySelector("#clear-chat");
 const chatNote = document.querySelector("#chat-note");
 
 const history = [];
@@ -130,13 +129,13 @@ form.addEventListener("submit", (event) => {
   sendMessage(content);
 });
 
-clearButton?.addEventListener("click", () => {
+function startNewChat() {
   if (isSending) activeController?.abort();
   history.length = 0;
   messagesEl.replaceChildren();
   addMessage("assistant", "New conversation started. What shall we build?");
   promptInput.focus();
-});
+}
 
 promptInput.addEventListener("keydown", (event) => {
   if (event.key === "Enter" && !event.shiftKey) {
@@ -164,5 +163,5 @@ const closeSidebar = () => { sidebar?.classList.remove("open"); sidebarScrim?.cl
 document.querySelector("#sidebar-open")?.addEventListener("click", openSidebar);
 document.querySelector("#sidebar-close")?.addEventListener("click", closeSidebar);
 sidebarScrim?.addEventListener("click", closeSidebar);
-document.querySelector("#side-new-chat")?.addEventListener("click", () => { clearButton?.click(); closeSidebar(); });
+document.querySelector("#side-new-chat")?.addEventListener("click", () => { startNewChat(); closeSidebar(); });
 checkApi();
