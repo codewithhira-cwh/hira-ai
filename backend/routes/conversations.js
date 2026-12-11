@@ -5,6 +5,7 @@ import {
   getConversation,
   listMessages,
   appendMessage,
+  reviseMessage,
   renameConversation,
   deleteConversation
 } from "../db/repositories.js";
@@ -110,6 +111,30 @@ router.post("/:conversationId/messages", async (req, res) => {
   } catch (error) {
     if (error.code === "23503") return res.status(404).json({ error: "Conversation not found." });
     return safeFailure(res, error, "message append");
+  }
+});
+
+router.patch("/:conversationId/messages/:messageId", async (req, res) => {
+  if (!validId(req.params.conversationId) || !validId(req.params.messageId)) {
+    return res.status(400).json({ error: "Valid conversation and message IDs are required." });
+  }
+  const { content } = req.body || {};
+  if (typeof content !== "string" || !content.trim() || content.length > 100_000) {
+    return res.status(400).json({ error: "Message content must be 1–100000 characters." });
+  }
+  try {
+    const conversation = await getConversation({ userId: req.user.id, conversationId: req.params.conversationId });
+    if (!conversation) return res.status(404).json({ error: "Conversation not found." });
+    const message = await reviseMessage({
+      userId: req.user.id,
+      conversationId: req.params.conversationId,
+      messageId: req.params.messageId,
+      content
+    });
+    if (!message) return res.status(404).json({ error: "User message not found." });
+    return res.json({ ok: true, message, laterMessagesDeleted: true });
+  } catch (error) {
+    return safeFailure(res, error, "message revise");
   }
 });
 
