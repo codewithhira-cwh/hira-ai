@@ -10,13 +10,142 @@ let isSending = false;
 let activeController = null;
 let lastUserPrompt = "";
 
+function appendInlineMarkdown(parent, source) {
+  const tokenPattern = /(\`[^\`]+\`|\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|\*[^*\n]+\*|_[^_\n]+_|\\[[^\\]]+\\]\\([^)]+\\))/g;
+  let cursor = 0;
+  for (const match of source.matchAll(tokenPattern)) {
+    const index = match.index ?? 0;
+    if (index > cursor) parent.append(document.createTextNode(source.slice(cursor, index)));
+    const token = match[0];
+    let node;
+    if (token.startsWith("`")) {
+      node = document.createElement("code");
+      node.textContent = token.slice(1, -1);
+    } else if (token.startsWith("**") || token.startsWith("__")) {
+      node = document.createElement("strong");
+      node.textContent = token.slice(2, -2);
+    } else if (token.startsWith("~~")) {
+      node = document.createElement("del");
+      node.textContent = token.slice(2, -2);
+    } else if (token.startsWith("*") || token.startsWith("_")) {
+      node = document.createElement("em");
+      node.textContent = token.slice(1, -1);
+    } else {
+      const linkMatch = token.match(/^\\[([^\\]]+)\\]\\(([^)]+)\\)$/);
+      const label = linkMatch?.[1] || token;
+      const rawUrl = linkMatch?.[2] || "";
+      let safeUrl = "";
+      try {
+        const parsed = new URL(rawUrl, window.location.origin);
+        if (["http:", "https:", "mailto:"].includes(parsed.protocol)) safeUrl = parsed.href;
+      } catch { /* Invalid links remain plain text. */ }
+      if (safeUrl) {
+        node = document.createElement("a");
+        node.href = safeUrl;
+        node.target = "_blank";
+        node.rel = "noopener noreferrer";
+        node.textContent = label;
+      } else {
+        node = document.createTextNode(token);
+      }
+    }
+    parent.append(node);
+    cursor = index + token.length;
+  }
+  if (cursor < source.length) parent.append(document.createTextNode(source.slice(cursor)));
+}
+
+function renderMarkdown(container, source) {
+  container.replaceChildren();
+  const lines = String(source).replace(/\\r\\n?/g, "\\n").split("\\n");
+  let index = 0;
+  while (index < lines.length) {
+    const line = lines[index];
+    if (!line.trim()) { index++; continue; }
+
+    if (line.trim().startsWith("```")) {
+      const language = line.trim().slice(3).trim().split(/\\s+/)[0];
+      const codeLines = [];
+      index++;
+      while (index < lines.length && !lines[index].trim().startsWith("```")) codeLines.push(lines[index++]);
+      if (index < lines.length) index++;
+      const pre = document.createElement("pre");
+      const code = document.createElement("code");
+      if (language) code.dataset.language = language;
+      code.textContent = codeLines.join("\\n");
+      pre.append(code);
+      container.append(pre);
+      continue;
+    }
+
+    const heading = line.match(/^(#{1,6})\\s+(.+)$/);
+    if (heading) {
+      const element = document.createElement("h" + heading[1].length);
+      appendInlineMarkdown(element, heading[2]);
+      container.append(element);
+      index++;
+      continue;
+    }
+
+    if (/^\\s*([-*_])(?:\\s*\\1){2,}\\s*$/.test(line)) {
+      container.append(document.createElement("hr"));
+      index++;
+      continue;
+    }
+
+    if (/^\\s*>\\s?/.test(line)) {
+      const quote = document.createElement("blockquote");
+      while (index < lines.length && /^\\s*>\\s?/.test(lines[index])) {
+        const p = document.createElement("p");
+        appendInlineMarkdown(p, lines[index++].replace(/^\\s*>\\s?/, ""));
+        quote.append(p);
+      }
+      container.append(quote);
+      continue;
+    }
+
+    const listMatch = line.match(/^\\s*([-*+] |\\d+\\. )(.*)$/);
+    if (listMatch) {
+      const ordered = /^\\s*\\d+\\. /.test(line);
+      const list = document.createElement(ordered ? "ol" : "ul");
+      while (index < lines.length) {
+        const itemMatch = lines[index].match(/^\\s*(?:[-*+] |\\d+\\. )(.*)$/);
+        if (!itemMatch) break;
+        const item = document.createElement("li");
+        appendInlineMarkdown(item, itemMatch[1]);
+        list.append(item);
+        index++;
+      }
+      container.append(list);
+      continue;
+    }
+
+    const paragraphLines = [];
+    while (index < lines.length && lines[index].trim() &&
+      !/^\\s*```/.test(lines[index]) &&
+      !/^#{1,6}\\s+/.test(lines[index]) &&
+      !/^\\s*>/.test(lines[index]) &&
+      !/^\\s*(?:[-*+] |\\d+\\. )/.test(lines[index]) &&
+      !/^\\s*([-*_])(?:\\s*\\1){2,}\\s*$/.test(lines[index])) {
+      paragraphLines.push(lines[index++]);
+    }
+    const paragraph = document.createElement("p");
+    paragraphLines.forEach((part, partIndex) => {
+      if (partIndex) paragraph.append(document.createElement("br"));
+      appendInlineMarkdown(paragraph, part);
+    });
+    container.append(paragraph);
+  }
+}
+
 function addMessage(role, content) {
   const article = document.createElement("article");
   article.className = `message ${role === "user" ? "user-message" : "assistant-message"}`;
   const label = document.createElement("div");
   label.className = "message-label";
   label.textContent = role === "user" ? "YOU" : "HIRA AI";
-  const body = document.createElement("p");
+  const body = document.createElement("div");
+  body.className = "message-content";
   body.textContent = content;
   article.append(label, body);
   messagesEl.append(article);
@@ -34,7 +163,7 @@ function addUserActions(article, historyIndex) {
   editButton.addEventListener("click", () => {
     if (isSending || article.querySelector(".message-editor")) return;
 
-    const body = article.querySelector("p");
+    const body = article.querySelector(".message-content");
     if (!body || !history[historyIndex]) return;
 
     const editor = document.createElement("div");
@@ -202,7 +331,7 @@ async function sendMessage(content, { retry = false } = {}) {
         if (data.error) throw new Error(data.error);
         if (data.delta) {
           received += data.delta;
-          answer.querySelector("p").textContent = received;
+          answer.querySelector(".message-content").textContent = received;
           messagesEl.scrollTop = messagesEl.scrollHeight;
         }
       }
