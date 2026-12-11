@@ -3,6 +3,7 @@ import { generateReplyWithMetadata, streamReplyWithMetadata } from "../services/
 import { requireAuth, requireSameOrigin } from "../middleware/require-auth.js";
 import { getUserProviderCredential, getUserMemorySettings, listActiveUserMemories, getCompletedUserFilesForChat, getUserFileChunksForChat } from "../db/repositories.js";
 import { rankDocumentChunks } from "../services/document-retrieval.js";
+import { createLocalEmbeddings, rankChunksByEmbedding } from "../services/local-embeddings.js";
 import { decryptProviderSecret } from "../services/provider-vault.js";
 
 const router = Router();
@@ -104,7 +105,15 @@ async function addApprovedFileContext(req, messages) {
   const files = await getCompletedUserFilesForChat({ userId: req.user.id, fileIds, maxChars: 20000 });
   const question = [...messages].reverse().find((message) => message.role === "user")?.content || "";
   const chunks = await getUserFileChunksForChat({ userId: req.user.id, fileIds });
-  const ranked = rankDocumentChunks(chunks, question, { limit: 8, maxChars: 10000 });
+  let ranked = [];
+  try {
+    const queryEmbedding = await createLocalEmbeddings([question]);
+    if (queryEmbedding) {
+      const compatible = chunks.filter((chunk) => chunk.embedding && chunk.embedding_model === queryEmbedding.model);
+      ranked = rankChunksByEmbedding(compatible, queryEmbedding.vectors[0], { limit: 8, maxChars: 10000 });
+    }
+  } catch (error) { console.warn("[HIRA AI semantic retrieval unavailable]", error.message); }
+  if (!ranked.length) ranked = rankDocumentChunks(chunks, question, { limit: 8, maxChars: 10000 });
   const context = ranked.length
     ? ranked.map((chunk, index) => "[SOURCE " + (index + 1) + ": " + String(chunk.original_name).replace(/[\r\n]/g, " ").slice(0, 180) + " · chunk " + (chunk.chunk_index + 1) + "]\n" + chunk.content).join("\n\n")
     : files.map((file, index) => "--- DOCUMENT " + (index + 1) + ": " + String(file.original_name).replace(/[\r\n]/g, " ").slice(0, 180) + " ---\n" + file.extracted_text + "\n--- END DOCUMENT " + (index + 1) + " ---").join("\n\n");
