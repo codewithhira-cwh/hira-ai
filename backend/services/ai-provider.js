@@ -146,6 +146,9 @@ function requestSignal(signal, timeoutMs) {
 
 function providerRequest(config, messages, stream = false) {
   const { protocol, model, endpoint, apiKey } = config;
+  const savedContext = messages.filter(({ role }) => role === "system").map(({ content }) => content);
+  const conversationMessages = messages.filter(({ role }) => role !== "system");
+  const systemPrompt = [SYSTEM_PROMPT, ...savedContext].join("\n\n");
   if (protocol === "gemini") {
     const url = new URL(endpoint);
     url.pathname += stream ? ":streamGenerateContent" : ":generateContent";
@@ -153,8 +156,8 @@ function providerRequest(config, messages, stream = false) {
     return {
       url, headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
       body: {
-        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-        contents: messages.map(({ role, content }) => ({
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: conversationMessages.map(({ role, content }) => ({
           role: role === "assistant" ? "model" : "user", parts: [{ text: content }]
         })),
         generationConfig: { temperature: 0.7, maxOutputTokens: 2048 }
@@ -167,15 +170,15 @@ function providerRequest(config, messages, stream = false) {
       headers: { "Content-Type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
       body: {
         model, max_tokens: 2048, temperature: 0.7, stream,
-        system: SYSTEM_PROMPT,
-        messages: messages.map(({ role, content }) => ({ role: role === "assistant" ? "assistant" : "user", content }))
+        system: systemPrompt,
+        messages: conversationMessages.map(({ role, content }) => ({ role: role === "assistant" ? "assistant" : "user", content }))
       }
     };
   }
   return {
     url: endpoint,
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-    body: { model, messages: [{ role: "system", content: SYSTEM_PROMPT }, ...messages], temperature: 0.7, stream }
+    body: { model, messages: [{ role: "system", content: systemPrompt }, ...conversationMessages], temperature: 0.7, stream }
   };
 }
 
@@ -238,7 +241,7 @@ export async function generateReply(messages, options = {}) {
 
 function parseSseEvent(event) {
   const lines = event.split(/\\r?\\n/);
-  const data = lines.filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trimStart()).join("\\n");
+  const data = lines.filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trimStart()).join("\n");
   const type = lines.find((line) => line.startsWith("event:"))?.slice(6).trim();
   if (!data || data === "[DONE]") return { done: data === "[DONE]" || type === "message_stop" };
   try { return { payload: JSON.parse(data), type, done: false }; }
