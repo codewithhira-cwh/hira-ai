@@ -72,9 +72,9 @@ To enable AI chat, configure `AI_BASE_URL`, `AI_API_KEY`, and `AI_MODEL` in the 
 - `POST /api/auth/logout` — revoke the current session
 
 The web UI includes Login and Create account screens and checks the current session on page load. Signed-in users see cloud conversations from the protected API, can open saved messages, append new user/assistant messages, and delete conversations. Guests continue using browser-local history. Cloud history requires PostgreSQL to be provisioned, migrated, and connected; until then the UI reports that cloud persistence is unavailable.
-- `GET /api/conversations` — list the signed-in user's conversations
+- `GET /api/conversations` — list the signed-in user's conversations (limit/offset pagination and optional q search)
 - `POST /api/conversations` — create a conversation
-- `GET /api/conversations/:id/messages` — read messages from an owned conversation
+- `GET /api/conversations/:id/messages` — read messages from an owned conversation (cursor pagination with before + beforeId)
 - `POST /api/conversations/:id/messages` — save a user/assistant message to an owned conversation
 - `PATCH /api/conversations/:id` — rename an owned conversation
 - `DELETE /api/conversations/:id` — delete an owned conversation and its messages
@@ -105,3 +105,7 @@ See [docs/roadmap.md](docs/roadmap.md).
 
 ### Conversation management
 Signed-in users can search cloud conversations by title or message text and rename them from the sidebar. Guest users can search and rename their browser-local conversations. Cloud search is owner-scoped by the authenticated session.
+
+
+### Conversation pagination
+The sidebar loads cloud conversations in pages of 50 and offers **Load older chats** when another page exists. Opening a cloud conversation loads its latest 50 messages; **Load older messages** retrieves earlier messages using a stable timestamp + message-ID cursor. Guest history remains browser-local.
