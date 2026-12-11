@@ -5,6 +5,44 @@ const sendButton = document.querySelector("#send-button");
 const messagesEl = document.querySelector("#messages");
 const chatNote = document.querySelector("#chat-note");
 
+const shareButton = document.querySelector("#share-button");
+
+function updateShareButton() {
+  if (shareButton) shareButton.disabled = !history.some((item) => item.role === "user");
+}
+
+function buildConversationShareText() {
+  const lines = history
+    .filter((item) => ["user", "assistant"].includes(item.role) && typeof item.content === "string")
+    .map((item) => (item.role === "user" ? "You" : "HIRA AI") + ":\n" + item.content.trim());
+  return lines.join("\n\n");
+}
+
+async function shareConversation() {
+  const conversationText = buildConversationShareText();
+  if (!conversationText) return;
+  const shareData = { title: "HIRA AI conversation", text: conversationText };
+  try {
+    if (navigator.share && (!navigator.canShare || navigator.canShare(shareData))) {
+      await navigator.share(shareData);
+      chatNote.textContent = "Conversation shared.";
+      return;
+    }
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(conversationText);
+      chatNote.textContent = "Conversation copied. You can paste it anywhere.";
+      return;
+    }
+    chatNote.textContent = "Sharing is not supported by this browser.";
+  } catch (error) {
+    if (error?.name === "AbortError") return;
+    chatNote.textContent = "Could not share this conversation. Try copying the messages manually.";
+  }
+}
+
+shareButton?.addEventListener("click", shareConversation);
+
+
 const THEME_STORAGE_KEY = "hira-ai-theme-v1";
 const themeToggle = document.querySelector("#theme-toggle");
 const themeColorMeta = document.querySelector('meta[name="theme-color"]');
@@ -93,6 +131,7 @@ function loadConversation(id) {
     if (item.role === "user") { article.dataset.historyIndex = String(index); addUserActions(article, index); }
     else { const previousUser = [...history.slice(0, index)].reverse().find((entry) => entry.role === "user"); addAssistantActions(article, previousUser?.content || ""); }
   });
+  updateShareButton();
   closeSidebar();
 }
 
@@ -451,6 +490,7 @@ async function sendMessage(content, { retry = false } = {}) {
     const historyIndex = history.length;
     if (!currentConversationId) currentConversationId = (crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`);
     history.push({ role: "user", content });
+    updateShareButton();
     persistCurrentConversation();
     const userArticle = addMessage("user", content);
     userArticle.dataset.historyIndex = String(historyIndex);
@@ -576,7 +616,9 @@ function startNewChat() {
   activeController = null;
   setBusy(false);
   history.length = 0;
+  currentConversationId = null;
   lastUserPrompt = "";
+  updateShareButton();
   messagesEl.replaceChildren();
   addMessage("assistant", "New conversation started. What shall we build?");
   promptInput.focus();
