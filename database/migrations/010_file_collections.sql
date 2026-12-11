@@ -19,6 +19,6 @@ ALTER TABLE user_files ADD COLUMN IF NOT EXISTS collection_id UUID;
 ALTER TABLE user_files
   ADD CONSTRAINT user_files_collection_owner_fk
   FOREIGN KEY (collection_id, user_id)
-  REFERENCES user_file_collections(id, user_id) ON DELETE SET NULL (collection_id);
+  REFERENCES user_file_collections(id, user_id);
 CREATE INDEX IF NOT EXISTS user_files_owner_collection_idx
   ON user_files(user_id, collection_id, created_at DESC);
