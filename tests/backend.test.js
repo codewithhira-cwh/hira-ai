@@ -210,6 +210,18 @@ test("request bodies over one megabyte receive a JSON 413 response", async () =>
   assert.match((await response.json()).error, /1 MB/i);
 });
 
+test("email verification and password reset routes require database setup", async () => {
+  const requests = [
+    ["/api/auth/verify-email", { token: "A".repeat(43) }],
+    ["/api/auth/forgot-password", { email: "sample@example.test" }],
+    ["/api/auth/reset-password", { token: "A".repeat(43), password: "a-long-test-password" }]
+  ];
+  for (const [endpoint, body] of requests) {
+    const response = await fetch(`${baseUrl}${endpoint}`, { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": "198.51.100.43" }, body: JSON.stringify(body) });
+    assert.equal(response.status, 503);
+  }
+});
+
 test("signup and login require a configured database before account operations", async () => {
   for (const endpoint of ["/api/auth/signup", "/api/auth/login"]) {
     const response = await fetch(`${baseUrl}${endpoint}`, {
