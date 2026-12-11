@@ -12,6 +12,7 @@ HIRA AI is a modular AI workspace. The first milestone is a mobile-friendly chat
 - `backend/routes/chat.js` — validated AI generation API and basic per-IP rate limit
 - `backend/routes/conversations.js` — authenticated, owner-scoped cloud conversation and message API
 - `backend/routes/provider-credentials.js` — authenticated per-user encrypted provider credential vault API
+- `backend/routes/memory.js` — authenticated, owner-scoped user memory management API
 - `backend/services/provider-vault.js` — versioned AES-256-GCM credential encryption/decryption
 - `backend/db/rotate-provider-keys.js` — transactional re-encryption of saved provider credentials
 - `backend/middleware/require-auth.js` — database-backed session verification and same-origin mutation guard
@@ -116,3 +117,8 @@ Signed-in users can search cloud conversations by title or message text and rena
 
 ### Conversation pagination
 The sidebar loads cloud conversations in pages of 50 and offers **Load older chats** when another page exists. Opening a cloud conversation loads its latest 50 messages; **Load older messages** retrieves earlier messages using a stable timestamp + message-ID cursor. Guest history remains browser-local.
+
+
+### User-controlled memory
+
+Memory is disabled by default. HIRA AI does not silently collect or infer saved memories: users add each item themselves in account settings, where they can edit, pause/resume, or delete it. Only active items are included in chat context, and only when the account-level memory setting is enabled. Guests and other accounts cannot access the records. Limits are 20 items, 500 characters per item, and 4,000 active characters per account. Apply migration 004 after configuring PostgreSQL before using persistent memory.
