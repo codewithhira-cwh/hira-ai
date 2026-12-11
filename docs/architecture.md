@@ -142,3 +142,8 @@ For chats with selected private files, HIRA AI now loads only chunks belonging t
 ## Optional local semantic embeddings
 
 HIRA AI can optionally create semantic vectors through an Ollama service running on the same backend host. The adapter accepts only loopback HTTP endpoints (`localhost`, `127.0.0.1`, or `::1`) to avoid sending private document content to arbitrary remote services. Defaults are `http://127.0.0.1:11434` and model `nomic-embed-text`; the model must be installed separately on that machine. Document chunking stores returned vectors and model IDs in private `user_file_chunks` rows (migration 009). During chat, a query vector is compared by cosine similarity only against chunks created with the same model. If the local service is unavailable or compatible vectors are absent, the existing local keyword ranker remains the fallback. No paid embedding provider is called. The model is not bundled with HIRA AI and semantic search remains inactive until Ollama and migrations 008–009 are available.
+
+
+## Chat source citation display
+
+Assistant messages render inline `[SOURCE n]` labels as styled, accessible citation markers. The marker refers to a passage label inserted into the untrusted document context by the backend. It is not currently a clickable link or a verified page-level citation: structured source metadata, document preview navigation, and page numbers remain future work.
