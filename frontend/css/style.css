@@ -278,3 +278,5 @@ body[data-theme="light"] .auth-tab.active{background:#ddd5f2;color:#35245d}
 .action-back{display:inline-block;margin-top:20px;color:var(--muted,#aaa);font-size:12px}
 body[data-theme="light"].account-action-page{background:#f7f7f8;color:#222}
 body[data-theme="light"] .account-action-card{background:#fff;border-color:#ddd}
+
+.auth-recovery-link{justify-self:end;color:#a995e7;font-size:11px;text-decoration:none}.auth-recovery-link:hover{text-decoration:underline}.auth-verification-status{color:var(--muted,#999);font-size:11px;text-align:center}
