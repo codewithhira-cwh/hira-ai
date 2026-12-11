@@ -625,7 +625,7 @@ export async function renameUserFile({userId,fileId,originalName}) {
 }
 export async function listUserFiles({userId,limit=25}) {
   const db=requireDatabase();const safeLimit=Math.min(Math.max(Number.parseInt(limit,10)||25,1),26);
-  const result=await db.query(`SELECT id,original_name,mime_type,file_size,sha256,extraction_status,extracted_chars,created_at FROM user_files WHERE user_id=$1 ORDER BY created_at DESC LIMIT $2`,[userId,safeLimit]);return result.rows;
+  const result=await db.query(`SELECT id,original_name,mime_type,file_size,sha256,extraction_status,extracted_chars,collection_id,created_at FROM user_files WHERE user_id=$1 ORDER BY created_at DESC LIMIT $2`,[userId,safeLimit]);return result.rows;
 }
 export async function getUserFileTextPreview({ userId, fileId, offset = 0, limit = 12000 }) {
   const db = requireDatabase();
@@ -820,4 +820,49 @@ export async function getUserFileChunksForChat({ userId, fileIds }) {
     [userId, fileIds]
   );
   return result.rows;
+}
+
+
+export async function listUserFileCollections({userId}) {
+  const db=requireDatabase();
+  const result=await db.query(
+    `SELECT c.id,c.name,c.created_at,c.updated_at,COUNT(f.id)::int AS file_count
+     FROM user_file_collections c LEFT JOIN user_files f
+       ON f.collection_id=c.id AND f.user_id=c.user_id
+     WHERE c.user_id=$1 GROUP BY c.id ORDER BY c.name ASC`,
+    [userId]
+  );
+  return result.rows;
+}
+export async function createUserFileCollection({userId,name}) {
+  const db=requireDatabase();
+  if(!userId||typeof name!=="string"||!name.trim()||name.trim().length>80)
+    throw new TypeError("Collection name must be between 1 and 80 characters.");
+  const result=await db.query(
+    `INSERT INTO user_file_collections(id,user_id,name)
+     VALUES($1,$2,$3) RETURNING id,name,created_at,updated_at`,
+    [randomUUID(),userId,name.trim()]
+  );
+  return result.rows[0];
+}
+export async function deleteUserFileCollection({userId,collectionId}) {
+  const db=requireDatabase();
+  const result=await db.query(
+    "DELETE FROM user_file_collections WHERE id=$1 AND user_id=$2 RETURNING id",
+    [collectionId,userId]
+  );
+  return result.rows[0]||null;
+}
+export async function assignUserFileCollection({userId,fileId,collectionId}) {
+  const db=requireDatabase();
+  const result=await db.query(
+    `UPDATE user_files f SET collection_id=$3
+     WHERE f.id=$1 AND f.user_id=$2
+       AND ($3::uuid IS NULL OR EXISTS(
+         SELECT 1 FROM user_file_collections c WHERE c.id=$3 AND c.user_id=$2
+       ))
+     RETURNING f.id,f.collection_id`,
+    [fileId,userId,collectionId]
+  );
+  return result.rows[0]||null;
 }
