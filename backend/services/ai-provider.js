@@ -9,13 +9,13 @@ function providerError(message, status = 502) {
 function getProviderConfig() {
   const apiKey = process.env.AI_API_KEY;
   const model = process.env.AI_MODEL;
-  const baseUrl = (process.env.AI_BASE_URL || "https://api.openai.com/v1").replace(/\\/+$/, "");
+  const baseUrl = (process.env.AI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
   if (!apiKey || !model) {
     throw providerError("AI provider is not configured. Add AI_API_KEY and AI_MODEL to the server environment.", 503);
   }
   let endpoint;
   try {
-    endpoint = new URL(`${baseUrl}/chat/completions`);
+    endpoint = new URL(\`\${baseUrl}/chat/completions\`);
   } catch {
     throw providerError("AI_BASE_URL is not a valid URL.", 500);
   }
@@ -44,7 +44,7 @@ async function callProvider(endpoint, apiKey, payload, signal, timeoutMs) {
   try {
     response = await fetch(endpoint, {
       method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      headers: { Authorization: \`Bearer \${apiKey}\`, "Content-Type": "application/json" },
       body: JSON.stringify(payload),
       signal: requestSignal(signal, timeoutMs)
     });
@@ -81,10 +81,10 @@ export async function generateReply(messages, { signal } = {}) {
 }
 
 function parseSseEvent(event) {
-  const data = event.split(/\\r?\\n/)
+  const data = event.split(/\r?\n/)
     .filter((line) => line.startsWith("data:"))
     .map((line) => line.slice(5).trimStart())
-    .join("\\n");
+    .join("\n");
   if (!data || data === "[DONE]") return { done: data === "[DONE]" };
   try {
     return { payload: JSON.parse(data), done: false };
@@ -131,7 +131,7 @@ export async function streamReply(messages, onDelta, { signal } = {}) {
       const { value, done } = await reader.read();
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
-      const events = buffer.split(/\\r?\\n\\r?\\n/);
+      const events = buffer.split(/\r?\n\r?\n/);
       buffer = events.pop() || "";
       for (const event of events) {
         consumeEvent(event);
