@@ -1,12 +1,14 @@
 import { Router } from "express";
 import { generateReplyWithMetadata, streamReplyWithMetadata } from "../services/ai-provider.js";
 import { requireAuth, requireSameOrigin } from "../middleware/require-auth.js";
+import { getUserProviderCredential } from "../db/repositories.js";
+import { decryptProviderSecret } from "../services/provider-vault.js";
 
 const router = Router();
 
 // Keep guest chat available by default; deployments can require a verified session.
 router.use((req, res, next) => {
-  if (process.env.CHAT_AUTH_REQUIRED !== "true") return next();
+  if (process.env.CHAT_AUTH_REQUIRED !== "true" && req.body?.useAccountCredential !== true) return next();
   return requireSameOrigin(req, res, () => requireAuth(req, res, next));
 });
 const requestBuckets = new Map();
@@ -62,6 +64,34 @@ function publicErrorMessage(error) {
   return "AI service is temporarily unavailable. Please check server settings and try again.";
 }
 
+async function accountCredentialOptions(req, selection) {
+  if (req.body?.useAccountCredential !== true) return selection;
+  if (!req.user?.id) {
+    const error = new Error("Sign in to use an account provider credential.");
+    error.status = 401;
+    throw error;
+  }
+  if (typeof selection.providerId !== "string" || !/^[a-z0-9_-]{1,40}$/i.test(selection.providerId)) {
+    const error = new Error("Choose a registered provider before using an account credential.");
+    error.status = 400;
+    throw error;
+  }
+  const record = await getUserProviderCredential({ userId: req.user.id, providerId: selection.providerId });
+  if (!record) {
+    const error = new Error("No saved account credential exists for this provider.");
+    error.status = 404;
+    throw error;
+  }
+  try {
+    return { ...selection, apiKeyOverride: decryptProviderSecret(record, req.user.id), allowFallback: false };
+  } catch (error) {
+    console.error("[HIRA AI provider vault]", error.message);
+    const safe = new Error("The account provider credential could not be unlocked. Check vault configuration.");
+    safe.status = 503;
+    throw safe;
+  }
+}
+
 function sendError(res, error) {
   const status = Number.isInteger(error.status) ? error.status : 502;
   if (status >= 500) console.error("[HIRA AI provider]", error.message);
@@ -76,7 +106,8 @@ router.post("/", async (req, res) => {
   if (!messages) return res.status(400).json({ error: "Messages must contain valid user/assistant text, ending with a user message, with no more than 100 incoming messages and 8,000 characters each." });
   try {
     const selection = { providerId: req.body?.providerId, model: req.body?.model };
-    const result = await generateReplyWithMetadata(messages, selection);
+    const options = await accountCredentialOptions(req, selection);
+    const result = await generateReplyWithMetadata(messages, options);
     return res.json(result);
   } catch (error) {
     return sendError(res, error);
@@ -141,7 +172,7 @@ router.post("/stream", async (req, res) => {
       "Cache-Control": "no-cache, no-transform",
       "X-Accel-Buffering": "no"
     });
-    const selection = { providerId: req.body?.providerId, model: req.body?.model };
+    const selection = await accountCredentialOptions(req, { providerId: req.body?.providerId, model: req.body?.model });
     const result = await streamReplyWithMetadata(messages, (delta) => {
       if (!clientDisconnected && !res.destroyed) res.write(JSON.stringify({ delta }) + "\n");
     }, { signal: controller.signal, ...selection });
