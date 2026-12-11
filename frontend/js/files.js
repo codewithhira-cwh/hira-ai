@@ -3,6 +3,10 @@ const input=document.querySelector("#account-file-input");
 const button=document.querySelector("#file-upload-button");
 const list=document.querySelector("#file-list");
 const message=document.querySelector("#file-manager-message");
+const collectionForm=document.querySelector("#collection-create-form");
+const collectionNameInput=document.querySelector("#collection-name");
+const collectionList=document.querySelector("#collection-list");
+let collections=[];
 const selectedFileIds=new Set();
 async function fileRequest(url,options={}){
  const response=await fetch(url,{credentials:"same-origin",...options});
@@ -10,6 +14,29 @@ async function fileRequest(url,options={}){
  if(!response.ok)throw new Error(data.error||"File request failed.");
  return data;
 }
+async function loadCollections(){
+ const data=await fileRequest("/api/files/collections");collections=data.collections||[];
+ collectionList?.replaceChildren();
+ for(const collection of collections){
+  const item=document.createElement("div");item.className="collection-item";
+  const name=document.createElement("span");name.textContent=collection.name+" · "+collection.file_count+" files";
+  const remove=document.createElement("button");remove.type="button";remove.textContent="Delete";remove.className="collection-delete";
+  remove.addEventListener("click",async()=>{
+   if(!window.confirm("Delete collection "+collection.name+"? Files will remain in your account as unfiled."))return;
+   remove.disabled=true;
+   try{await fileRequest("/api/files/collections/"+encodeURIComponent(collection.id),{method:"DELETE"});message.textContent="Collection deleted. Its files remain safe in My Files.";await loadFiles();}
+   catch(error){message.textContent=error.message||"Collection could not be deleted.";remove.disabled=false;}
+  });
+  item.append(name,remove);collectionList?.append(item);
+ }
+}
+collectionForm?.addEventListener("submit",async event=>{
+ event.preventDefault();if(!collectionNameInput?.value.trim()||!collectionForm.reportValidity())return;
+ const submit=collectionForm.querySelector('button[type="submit"]');submit.disabled=true;
+ try{await fileRequest("/api/files/collections",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:collectionNameInput.value.trim()})});collectionNameInput.value="";message.textContent="Collection created.";await loadFiles();}
+ catch(error){message.textContent=error.message||"Collection could not be created.";}
+ finally{submit.disabled=false;}
+});
 function formatSize(bytes){if(bytes<1024)return bytes+" B";if(bytes<1048576)return(bytes/1024).toFixed(1)+" KB";return(bytes/1048576).toFixed(1)+" MB";}
 function addChunkButton(file,actions){
  const chunkButton=document.createElement("button");chunkButton.type="button";chunkButton.className="file-extract";chunkButton.textContent="Build chunks";
@@ -29,7 +56,7 @@ async function loadFiles(){
  list.replaceChildren();
  selectedFileIds.clear();
  try{
-  const data=await fileRequest("/api/files");
+  const [data]=await Promise.all([fileRequest("/api/files"),loadCollections()]);
   if(!data.files?.length){const empty=document.createElement("p");empty.textContent="No uploaded files yet.";list.append(empty);return;}
   const toolbar=document.createElement("div");toolbar.className="file-bulk-toolbar";
   const selectAllLabel=document.createElement("label");selectAllLabel.className="file-select-all";
@@ -53,6 +80,12 @@ async function loadFiles(){
    const details=document.createElement("div");const name=document.createElement("b");name.textContent=file.original_name;
    const meta=document.createElement("small");meta.textContent=formatSize(Number(file.file_size))+" · "+new Date(file.created_at).toLocaleDateString();details.append(name,meta);
    const actions=document.createElement("div");actions.className="file-actions";
+   const collectionSelect=document.createElement("select");collectionSelect.className="file-collection-select";collectionSelect.setAttribute("aria-label","Collection for "+file.original_name);
+   const unsorted=document.createElement("option");unsorted.value="";unsorted.textContent="Unsorted";collectionSelect.append(unsorted);
+   for(const collection of collections){const option=document.createElement("option");option.value=collection.id;option.textContent=collection.name;collectionSelect.append(option);}
+   collectionSelect.value=file.collection_id||"";
+   collectionSelect.addEventListener("change",async()=>{collectionSelect.disabled=true;try{await fileRequest("/api/files/"+encodeURIComponent(file.id)+"/collection",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({collectionId:collectionSelect.value||null})});message.textContent="File moved to "+(collectionSelect.selectedOptions[0]?.textContent||"Unsorted")+".";}catch(error){message.textContent=error.message||"File could not be moved.";collectionSelect.value=file.collection_id||"";}finally{collectionSelect.disabled=false;}});
+
    const extract=document.createElement("button");extract.type="button";extract.className="file-extract";extract.textContent=file.extraction_status==="completed"?"Re-extract text":"Extract text";
    const renameFileButton=document.createElement("button");renameFileButton.type="button";renameFileButton.className="file-rename";renameFileButton.textContent="Rename";
    const remove=document.createElement("button");remove.type="button";remove.className="file-delete";remove.textContent="Delete";
@@ -83,7 +116,7 @@ async function loadFiles(){
     }catch(error){message.textContent=error.message||"Text extraction failed.";extract.textContent="Retry extraction";}
     finally{extract.disabled=false;}
    });
-   actions.append(extract);if(chunkButton)actions.append(chunkButton);actions.append(renameFileButton,remove);item.append(selectBox,details,actions);list.append(item);updateSelection();
+   actions.append(collectionSelect,extract);if(chunkButton)actions.append(chunkButton);actions.append(renameFileButton,remove);item.append(selectBox,details,actions);list.append(item);updateSelection();
   }
  }catch(error){const note=document.createElement("p");note.textContent=error.message||"File storage is unavailable until database and private storage are configured.";list.append(note);}
 }
@@ -96,5 +129,5 @@ form?.addEventListener("submit",async event=>{
 });
 document.addEventListener("hira-auth-changed",event=>{
  if(event.detail?.user)loadFiles();
- else{list.replaceChildren();const note=document.createElement("p");note.textContent="Sign in to manage your files.";list.append(note);message.textContent="";input.value="";}
+ else{list.replaceChildren();collectionList?.replaceChildren();collections=[];const note=document.createElement("p");note.textContent="Sign in to manage your files.";list.append(note);message.textContent="";input.value="";}
 });
