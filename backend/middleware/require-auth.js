@@ -33,7 +33,19 @@ export function requireSameOrigin(req, res, next) {
   next();
 }
 
+function clearSessionCookie(res) {
+  res.setHeader("Set-Cookie", [
+    `${SESSION_COOKIE}=`,
+    "Path=/",
+    "HttpOnly",
+    "SameSite=Lax",
+    "Max-Age=0",
+    ...(process.env.NODE_ENV === "production" ? ["Secure"] : [])
+  ].join("; "));
+}
+
 export async function requireAuth(req, res, next) {
+  res.setHeader("Cache-Control", "no-store");
   if (!isDatabaseConfigured()) {
     return res.status(503).json({ error: "Account services are unavailable until the database is configured." });
   }
@@ -47,7 +59,7 @@ export async function requireAuth(req, res, next) {
     const tokenHash = createHash("sha256").update(token).digest("hex");
     const session = await findActiveSession(tokenHash);
     if (!session) {
-      res.setHeader("Cache-Control", "no-store");
+      clearSessionCookie(res);
       return res.status(401).json({ error: "Your session is invalid or expired. Please sign in again." });
     }
 
