@@ -231,7 +231,7 @@ async function sendMessage(content, { retry = false } = {}) {
       }
     } else {
       answer.querySelector("p").textContent = error.message || "Could not reach HIRA AI. Please try again.";
-      if (!retry) history.pop();
+      // Keep the user prompt in history so it can be edited or retried after an error.
     }
   } finally {
     activeController = null;
