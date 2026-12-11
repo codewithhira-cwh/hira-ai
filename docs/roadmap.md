@@ -52,7 +52,7 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [x] Add one-time email verification and password-reset API flows with hashed tokens and expiry
 - [x] Revoke all sessions after a successful password reset
 - [x] Add optional SMTP delivery adapter; deployment configuration and UI remain pending
-- [ ] Add user profiles and account settings
+- [x] Add authenticated profile display-name editing\n- [x] Add authenticated password change with current-password verification and revocation of other sessions\n- [ ] Add email change, account deletion, and data export controls
 - [x] Store, list, rename, paginate, and delete conversations/messages through owner-scoped authenticated API routes
 - [ ] Add account-level conversation deletion/export controls and complete cloud sync after database provisioning
 
