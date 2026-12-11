@@ -64,6 +64,9 @@ router.get("/:conversationId/messages", async (req, res) => {
     if (!conversation) return res.status(404).json({ error: "Conversation not found." });
 
     const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 100, 1), 200);
+    if (req.query.before !== undefined && (typeof req.query.before !== "string" || !Number.isFinite(Date.parse(req.query.before)))) {
+      return res.status(400).json({ error: "The before cursor must be a valid date/time." });
+    }
     const messages = await listMessages({
       userId: req.user.id,
       conversationId: req.params.conversationId,
