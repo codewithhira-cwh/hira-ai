@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
-import { createUserFile, addUserFileVersion, listUserFileVersions, listUserFiles, browseUserFiles, getUserFile, renameUserFile, deleteUserFiles, listUserFileCollections, createUserFileCollection, renameUserFileCollection, deleteUserFileCollection, assignUserFileCollection, getUserFileTextPreview, deleteUserFile, saveUserFileExtraction, markUserFileExtractionFailed, getExtractedUserFileForChunking, replaceUserFileChunks, getUserFileChunkSummary } from "../db/repositories.js";
+import { createUserFile, addUserFileVersion, listUserFileVersions, restoreUserFileVersion, listUserFiles, browseUserFiles, getUserFile, renameUserFile, deleteUserFiles, listUserFileCollections, createUserFileCollection, renameUserFileCollection, deleteUserFileCollection, assignUserFileCollection, getUserFileTextPreview, deleteUserFile, saveUserFileExtraction, markUserFileExtractionFailed, getExtractedUserFileForChunking, replaceUserFileChunks, getUserFileChunkSummary } from "../db/repositories.js";
 import { extractDocumentText } from "../services/document-extractor.js";
 import { chunkDocumentText } from "../services/document-chunker.js";
 import { createLocalEmbeddings, isLocalEmbeddingConfigured } from "../services/local-embeddings.js";
@@ -85,6 +85,20 @@ router.get("/:fileId/versions",async(req,res)=>{
   }catch(error){
     console.error("[HIRA AI file versions]",error.message);
     return res.status(503).json({error:"File version history is unavailable. Apply database migration 012."});
+  }
+});
+router.post("/:fileId/versions/:versionId/restore",async(req,res)=>{
+  if(!UUID.test(req.params.fileId)||!UUID.test(req.params.versionId))
+    return res.status(400).json({error:"A valid file and version ID are required."});
+  try{
+    const file=await restoreUserFileVersion({userId:req.user.id,fileId:req.params.fileId,versionId:req.params.versionId});
+    if(!file)return res.status(404).json({error:"File version not found."});
+    const versions=await listUserFileVersions({userId:req.user.id,fileId:req.params.fileId});
+    return res.set("Cache-Control","no-store").json({ok:true,file,versions});
+  }catch(error){
+    if(error instanceof TypeError)return res.status(400).json({error:error.message});
+    console.error("[HIRA AI restore file version]",error.message);
+    return res.status(503).json({error:"File version could not be restored."});
   }
 });
 router.post("/:fileId/versions",(req,res,next)=>uploadUserFile(req,res,error=>{
