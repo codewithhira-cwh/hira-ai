@@ -6,7 +6,8 @@ HIRA AI is a modular AI workspace. The first milestone is a mobile-friendly chat
 
 ## Project structure
 
-- `frontend/` — responsive browser chat UI
+- `frontend/` — responsive browser chat UI and account sign-in/registration screens
+- `frontend/js/auth.js` — browser client for signup, login, session lookup, and logout
 - `backend/server.js` — Express server and static frontend hosting
 - `backend/routes/chat.js` — validated AI generation API and basic per-IP rate limit
 - `backend/routes/conversations.js` — authenticated, owner-scoped cloud conversation and message API
@@ -69,6 +70,8 @@ To enable AI chat, configure `AI_BASE_URL`, `AI_API_KEY`, and `AI_MODEL` in the 
 - `POST /api/auth/login` — sign in and receive an HttpOnly session cookie
 - `GET /api/auth/me` — get the signed-in account
 - `POST /api/auth/logout` — revoke the current session
+
+The web UI includes Login and Create account screens and checks the current session on page load. Account creation/login requires a configured PostgreSQL database; cloud chat history is a separate integration still in progress.
 - `GET /api/conversations` — list the signed-in user's conversations
 - `POST /api/conversations` — create a conversation
 - `GET /api/conversations/:id/messages` — read messages from an owned conversation
