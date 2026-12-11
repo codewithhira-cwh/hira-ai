@@ -19,13 +19,26 @@ async function loadFiles(){
    const item=document.createElement("article");item.className="file-item";
    const details=document.createElement("div");const name=document.createElement("b");name.textContent=file.original_name;
    const meta=document.createElement("small");meta.textContent=formatSize(Number(file.file_size))+" · "+new Date(file.created_at).toLocaleDateString();details.append(name,meta);
+   const actions=document.createElement("div");actions.className="file-actions";
+   const extract=document.createElement("button");extract.type="button";extract.className="file-extract";extract.textContent=file.extraction_status==="completed"?"Re-extract text":"Extract text";
    const remove=document.createElement("button");remove.type="button";remove.className="file-delete";remove.textContent="Delete";
    remove.addEventListener("click",async()=>{
     if(!window.confirm("Permanently delete this uploaded file?"))return;remove.disabled=true;
     try{await fileRequest("/api/files/"+encodeURIComponent(file.id),{method:"DELETE"});message.textContent="File deleted.";await loadFiles();}
     catch(error){message.textContent=error.message||"Could not delete file.";remove.disabled=false;}
    });
-   item.append(details,remove);list.append(item);
+   extract.addEventListener("click",async()=>{
+    extract.disabled=true;extract.textContent="Extracting…";message.textContent="Reading document text…";
+    try{
+     const result=await fileRequest("/api/files/"+encodeURIComponent(file.id)+"/extract",{method:"POST"});
+     message.textContent="Text extracted: "+result.file.extracted_chars.toLocaleString()+" characters. AI chat attachment is the next step.";
+     const preview=document.createElement("pre");preview.className="file-preview";preview.textContent=result.preview+(result.previewTruncated?"\\n\\n[Preview shortened. Full text is stored privately.]":"");
+     const old=item.querySelector(".file-preview");if(old)old.remove();item.append(preview);
+     extract.textContent="Re-extract text";
+    }catch(error){message.textContent=error.message||"Text extraction failed.";extract.textContent="Retry extraction";}
+    finally{extract.disabled=false;}
+   });
+   actions.append(extract,remove);item.append(details,actions);list.append(item);
   }
  }catch(error){const note=document.createElement("p");note.textContent=error.message||"File storage is unavailable until database and private storage are configured.";list.append(note);}
 }
