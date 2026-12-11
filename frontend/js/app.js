@@ -186,7 +186,13 @@ let lastUserPrompt = "";
 let currentConversationId = null;
 const recentChatsEl = document.querySelector("#recent-chats");
 const chatSearchInput = document.querySelector("#chat-search");
+const loadMoreChatsButton = document.querySelector("#load-more-chats");
+const loadOlderMessagesButton = document.querySelector("#load-older-messages");
 let cloudSearchSequence = 0;
+let cloudHasMore = false;
+let cloudLoadingMore = false;
+let hasOlderMessages = false;
+let olderMessagesLoading = false;
 const CHAT_STORAGE_KEY = "hira-ai-conversations-v1";
 
 function readSavedConversations() {
@@ -216,26 +222,33 @@ async function cloudRequest(path, options = {}) {
   return data;
 }
 
-async function refreshCloudConversations(search = "") {
-  if (!signedInUser) return;
+async function refreshCloudConversations(search = "", append = false) {
+  if (!signedInUser || (append && (cloudLoadingMore || !cloudHasMore))) return;
   const sequence = ++cloudSearchSequence;
+  const offset = append ? cloudConversations.length : 0;
+  if (append) cloudLoadingMore = true;
   try {
-    const query = new URLSearchParams({ limit: "50" });
+    const query = new URLSearchParams({ limit: "50", offset: String(offset) });
     if (search.trim()) query.set("q", search.trim());
     const data = await cloudRequest("/api/conversations?" + query.toString());
     if (sequence !== cloudSearchSequence || !signedInUser) return;
-    cloudConversations = Array.isArray(data.conversations) ? data.conversations : [];
+    const page = Array.isArray(data.conversations) ? data.conversations : [];
+    cloudConversations = append ? [...cloudConversations, ...page] : page;
+    cloudHasMore = Boolean(data.hasMore);
     cloudHistoryEnabled = true;
     renderRecentChats();
   } catch (error) {
     if (sequence !== cloudSearchSequence) return;
     cloudHistoryEnabled = false;
+    cloudHasMore = false;
     chatNote.textContent = error.status === 503
       ? "Account is signed in, but cloud history needs PostgreSQL setup."
       : error.status === 401
         ? "Your session expired. Sign in again to sync chat history."
         : "Cloud history is temporarily unavailable. This chat can still continue.";
     renderRecentChats();
+  } finally {
+    if (sequence === cloudSearchSequence) cloudLoadingMore = false;
   }
 }
 
@@ -311,6 +324,11 @@ function persistCurrentConversation() {
 function renderRecentChats() {
   if (!recentChatsEl) return;
   recentChatsEl.replaceChildren();
+  if (loadMoreChatsButton) {
+    loadMoreChatsButton.hidden = !signedInUser || !cloudHasMore || !cloudHistoryEnabled;
+    loadMoreChatsButton.disabled = cloudLoadingMore;
+    loadMoreChatsButton.textContent = cloudLoadingMore ? "Loading…" : "Load older chats";
+  }
   const term = chatSearchInput?.value.trim().toLowerCase() || "";
   const chats = signedInUser
     ? cloudConversations
@@ -346,7 +364,8 @@ async function loadConversation(id) {
       currentConversationId = id;
       history.splice(0, history.length, ...(data.messages || [])
         .filter((item) => ["user", "assistant"].includes(item.role) && typeof item.content === "string")
-        .map((item) => ({ id: item.id, role: item.role, content: item.content })));
+        .map((item) => ({ id: item.id, role: item.role, content: item.content, created_at: item.created_at })));
+      hasOlderMessages = Boolean(data.hasMore);
     } catch (error) {
       chatNote.textContent = error.status === 503
         ? "Cloud history unavailable until PostgreSQL is configured."
@@ -358,16 +377,59 @@ async function loadConversation(id) {
     if (!chat) return;
     currentConversationId = chat.id;
     history.splice(0, history.length, ...chat.messages.filter((item) => ["user", "assistant"].includes(item.role) && typeof item.content === "string"));
+    hasOlderMessages = false;
   }
   lastUserPrompt = [...history].reverse().find((item) => item.role === "user")?.content || "";
+  renderHistoryMessages();
+  updateShareButton();
+  closeSidebar();
+}
+
+function renderHistoryMessages() {
   messagesEl.replaceChildren();
   history.forEach((item, index) => {
     const article = addMessage(item.role, item.content);
     if (item.role === "user") { article.dataset.historyIndex = String(index); addUserActions(article, index); }
-    else { const previousUser = [...history.slice(0, index)].reverse().find((entry) => entry.role === "user"); addAssistantActions(article, previousUser?.content || ""); }
+    else {
+      const previousUser = [...history.slice(0, index)].reverse().find((entry) => entry.role === "user");
+      addAssistantActions(article, previousUser?.content || "");
+    }
   });
-  updateShareButton();
-  closeSidebar();
+  if (loadOlderMessagesButton) {
+    loadOlderMessagesButton.hidden = !signedInUser || !hasOlderMessages || !currentConversationId;
+    loadOlderMessagesButton.disabled = olderMessagesLoading;
+    loadOlderMessagesButton.textContent = olderMessagesLoading ? "Loading…" : "↑ Load older messages";
+  }
+}
+
+async function loadOlderMessages() {
+  if (!signedInUser || !currentConversationId || !hasOlderMessages || olderMessagesLoading || !history.length) return;
+  const first = history[0];
+  if (!first.created_at || !first.id) return;
+  olderMessagesLoading = true;
+  renderHistoryMessages();
+  const previousHeight = messagesEl.scrollHeight;
+  const previousTop = messagesEl.scrollTop;
+  try {
+    const query = new URLSearchParams({
+      limit: "50",
+      before: first.created_at,
+      beforeId: first.id
+    });
+    const data = await cloudRequest("/api/conversations/" + encodeURIComponent(currentConversationId) + "/messages?" + query.toString());
+    const older = (data.messages || [])
+      .filter((item) => ["user", "assistant"].includes(item.role) && typeof item.content === "string")
+      .map((item) => ({ id: item.id, role: item.role, content: item.content, created_at: item.created_at }));
+    history.unshift(...older);
+    hasOlderMessages = Boolean(data.hasMore);
+    renderHistoryMessages();
+    messagesEl.scrollTop = messagesEl.scrollHeight - previousHeight + previousTop;
+  } catch {
+    chatNote.textContent = "Could not load older messages. Please retry.";
+  } finally {
+    olderMessagesLoading = false;
+    renderHistoryMessages();
+  }
 }
 
 async function renameConversation(id) {
@@ -926,6 +988,9 @@ form.addEventListener("submit", (event) => {
 
 function startNewChat() {
   generationId++;
+  hasOlderMessages = false;
+  olderMessagesLoading = false;
+  if (loadOlderMessagesButton) loadOlderMessagesButton.hidden = true;
   if (isSending) {
     activeReader?.cancel().catch(() => {});
     activeController?.abort();
@@ -969,6 +1034,8 @@ document.querySelector("#sidebar-open")?.addEventListener("click", openSidebar);
 document.querySelector("#sidebar-close")?.addEventListener("click", closeSidebar);
 sidebarScrim?.addEventListener("click", closeSidebar);
 document.querySelector("#side-new-chat")?.addEventListener("click", () => { startNewChat(); closeSidebar(); });
+loadMoreChatsButton?.addEventListener("click", () => refreshCloudConversations(chatSearchInput?.value || "", true));
+loadOlderMessagesButton?.addEventListener("click", loadOlderMessages);
 chatSearchInput?.addEventListener("input", () => {
   renderRecentChats();
   if (signedInUser) {
