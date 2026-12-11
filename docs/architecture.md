@@ -60,3 +60,8 @@ Repository methods use parameterized SQL. Conversation/message reads and deletes
 
 ## History pagination
 Cloud conversation lists use bounded limit/offset pages, with one extra row to determine whether another page exists. Message history uses descending keyset pagination on the composite (created_at, id) ordering; the API returns messages in chronological order and a hasMore flag. Both endpoints remain scoped to the authenticated user.
+
+
+## Email verification and password recovery
+
+The auth API supports one-time email verification and password-reset tokens. Only SHA-256 token hashes are stored; verification tokens expire after 24 hours and reset tokens after 30 minutes. Resetting a password invalidates all active sessions. Email delivery uses the optional SMTP transport configured with SMTP_HOST, SMTP_PORT, MAIL_FROM, and optional SMTP_USER/SMTP_PASS; APP_BASE_URL supplies links. Without SMTP configuration, email cannot be delivered. Email verification is not yet enforced as a login prerequisite, and browser forms remain to be added.
