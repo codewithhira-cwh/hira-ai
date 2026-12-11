@@ -1,0 +1,179 @@
+const overlay = document.querySelector("#auth-overlay");
+const openButton = document.querySelector("#auth-open");
+const closeButton = document.querySelector("#auth-close");
+const form = document.querySelector("#auth-form");
+const loginTab = document.querySelector("#login-tab");
+const signupTab = document.querySelector("#signup-tab");
+const displayName = document.querySelector("#auth-display-name");
+const displayNameLabel = document.querySelector("#display-name-label");
+const email = document.querySelector("#auth-email");
+const password = document.querySelector("#auth-password");
+const message = document.querySelector("#auth-message");
+const submit = document.querySelector("#auth-submit");
+const account = document.querySelector("#auth-account");
+const accountName = document.querySelector("#auth-user-name");
+const accountEmail = document.querySelector("#auth-user-email");
+const accountAvatar = document.querySelector("#auth-user-avatar");
+const logoutButton = document.querySelector("#auth-logout");
+const title = document.querySelector("#auth-title");
+const subtitle = document.querySelector("#auth-subtitle");
+
+let mode = "login";
+let currentUser = null;
+let busy = false;
+
+function setMessage(text, success = false) {
+  message.textContent = text;
+  message.classList.toggle("success", success);
+}
+
+function setMode(nextMode) {
+  mode = nextMode === "signup" ? "signup" : "login";
+  const signup = mode === "signup";
+  loginTab.classList.toggle("active", !signup);
+  signupTab.classList.toggle("active", signup);
+  loginTab.setAttribute("aria-selected", String(!signup));
+  signupTab.setAttribute("aria-selected", String(signup));
+  displayName.hidden = !signup;
+  displayNameLabel.hidden = !signup;
+  displayName.required = signup;
+  password.autocomplete = signup ? "new-password" : "current-password";
+  password.minLength = signup ? 12 : 1;
+  password.placeholder = signup ? "At least 12 characters" : "Your password";
+  submit.textContent = signup ? "Create account" : "Sign in";
+  title.textContent = signup ? "Create your HIRA AI account" : "Welcome to HIRA AI";
+  subtitle.textContent = signup ? "Create an account to access your workspace." : "Sign in to your personal AI workspace.";
+  setMessage("");
+}
+
+function renderAccount(user) {
+  currentUser = user || null;
+  const signedIn = Boolean(currentUser);
+  form.hidden = signedIn;
+  document.querySelector(".auth-tabs").hidden = signedIn;
+  account.hidden = !signedIn;
+  if (signedIn) {
+    const name = currentUser.displayName || currentUser.email?.split("@")[0] || "HIRA AI user";
+    accountName.textContent = name;
+    accountEmail.textContent = currentUser.email || "";
+    accountAvatar.textContent = name.trim().charAt(0).toUpperCase() || "H";
+    openButton.textContent = name;
+    openButton.setAttribute("aria-label", "Account: " + name);
+    title.textContent = "Your account";
+    subtitle.textContent = "Signed in to HIRA AI.";
+  } else {
+    openButton.textContent = "Sign in";
+    openButton.setAttribute("aria-label", "Sign in to HIRA AI");
+    setMode("login");
+  }
+  document.dispatchEvent(new CustomEvent("hira-auth-changed", { detail: { user: currentUser } }));
+}
+
+function openAuth() {
+  overlay.hidden = false;
+  if (currentUser) {
+    form.hidden = true;
+    document.querySelector(".auth-tabs").hidden = true;
+    account.hidden = false;
+  } else {
+    form.hidden = false;
+    document.querySelector(".auth-tabs").hidden = false;
+    account.hidden = true;
+    setMode(mode);
+  }
+  closeButton.focus();
+}
+
+function closeAuth() {
+  overlay.hidden = true;
+  openButton.focus();
+}
+
+async function requestJson(url, options = {}) {
+  const response = await fetch(url, {
+    credentials: "same-origin",
+    ...options,
+    headers: { "Content-Type": "application/json", ...(options.headers || {}) }
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.error || "Account request failed.");
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+async function loadCurrentUser() {
+  try {
+    const data = await requestJson("/api/auth/me", { method: "GET", headers: {} });
+    renderAccount(data.user);
+  } catch (error) {
+    if (error.status === 401) renderAccount(null);
+    else if (error.status === 503) {
+      openButton.title = "Database setup is required before accounts can be used.";
+    } else {
+      openButton.title = "Could not verify account status.";
+    }
+  }
+}
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (busy) return;
+  if (!form.reportValidity()) return;
+  busy = true;
+  submit.disabled = true;
+  setMessage(mode === "signup" ? "Creating your account…" : "Signing in…");
+  try {
+    const payload = {
+      email: email.value.trim(),
+      password: password.value,
+      ...(mode === "signup" ? { displayName: displayName.value.trim() } : {})
+    };
+    const data = await requestJson("/api/auth/" + mode, {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+    password.value = "";
+    renderAccount(data.user);
+    setMessage(mode === "signup" ? "Account created successfully." : "Signed in successfully.", true);
+    window.setTimeout(() => { if (!overlay.hidden) closeAuth(); }, 650);
+  } catch (error) {
+    setMessage(error.message || "Could not complete account request.");
+  } finally {
+    busy = false;
+    submit.disabled = false;
+  }
+});
+
+logoutButton.addEventListener("click", async () => {
+  if (busy) return;
+  busy = true;
+  logoutButton.disabled = true;
+  try {
+    await requestJson("/api/auth/logout", { method: "POST", body: "{}" });
+    password.value = "";
+    renderAccount(null);
+    closeAuth();
+  } catch (error) {
+    setMessage(error.message || "Could not sign out.");
+  } finally {
+    busy = false;
+    logoutButton.disabled = false;
+  }
+});
+
+openButton.addEventListener("click", openAuth);
+closeButton.addEventListener("click", closeAuth);
+overlay.addEventListener("click", (event) => {
+  if (event.target === overlay) closeAuth();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !overlay.hidden) closeAuth();
+});
+loginTab.addEventListener("click", () => setMode("login"));
+signupTab.addEventListener("click", () => setMode("signup"));
+
+renderAccount(null);
+loadCurrentUser();
