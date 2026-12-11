@@ -106,6 +106,20 @@
           <div id="provider-credential-list" class="provider-credential-list" aria-live="polite"><p>Sign in to manage saved providers.</p></div>
           <p id="provider-vault-message" class="account-settings-message" role="status" aria-live="polite"></p>
         </section>
+        <section class="memory-manager" aria-label="Saved memory controls">
+          <h3>My Memory</h3>
+          <p>Only save details you choose to add. HIRA AI does not silently create memories. You can pause or delete any item.</p>
+          <label class="provider-use-toggle" for="memory-enabled"><input id="memory-enabled" type="checkbox" disabled> Allow saved memory in my chats</label>
+          <form id="memory-form" class="account-settings-form">
+            <label for="memory-content">Add a memory (max 500 characters)</label>
+            <textarea id="memory-content" maxlength="500" rows="3" required placeholder="Write a preference or project detail you want HIRA AI to remember."></textarea>
+            <label for="memory-category">Category</label>
+            <select id="memory-category"><option value="general">General</option><option value="preference">Preference</option><option value="project">Project</option></select>
+            <button class="auth-submit" type="submit">Save memory</button>
+          </form>
+          <div id="memory-list" class="memory-list" aria-live="polite"><p>Sign in to manage saved memory.</p></div>
+          <p id="memory-message" class="account-settings-message" role="status" aria-live="polite"></p>
+        </section>
         <form class="account-settings-form" id="profile-form">
           <label for="profile-display-name">Display name</label>
           <input id="profile-display-name" type="text" maxlength="80" required>
