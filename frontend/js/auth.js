@@ -17,6 +17,10 @@ const accountAvatar = document.querySelector("#auth-user-avatar");
 const verificationStatus = document.querySelector("#auth-verification-status");
 const verifyEmailButton = document.querySelector("#auth-verify-email");
 const logoutButton = document.querySelector("#auth-logout");
+const profileForm = document.querySelector("#profile-form");
+const profileDisplayName = document.querySelector("#profile-display-name");
+const changePasswordForm = document.querySelector("#change-password-form");
+const accountSettingsMessage = document.querySelector("#account-settings-message");
 const title = document.querySelector("#auth-title");
 const subtitle = document.querySelector("#auth-subtitle");
 
@@ -57,6 +61,7 @@ function renderAccount(user) {
   if (signedIn) {
     const name = currentUser.displayName || currentUser.email?.split("@")[0] || "HIRA AI user";
     accountName.textContent = name;
+    profileDisplayName.value = currentUser.displayName || "";
     accountEmail.textContent = currentUser.email || "";
     accountAvatar.textContent = name.trim().charAt(0).toUpperCase() || "H";
     const verified = Boolean(currentUser.emailVerifiedAt);
@@ -198,4 +203,40 @@ verifyEmailButton.addEventListener("click", async () => {
     busy = false;
     verifyEmailButton.disabled = false;
   }
+});
+
+profileForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (busy || !profileForm.reportValidity()) return;
+  busy = true;
+  const button = profileForm.querySelector("button");
+  button.disabled = true;
+  try {
+    const data = await requestJson("/api/auth/profile", { method: "PATCH", body: JSON.stringify({ displayName: profileDisplayName.value.trim() }) });
+    renderAccount(data.user);
+    accountSettingsMessage.textContent = "Profile updated.";
+  } catch (error) {
+    accountSettingsMessage.textContent = error.message || "Profile update failed.";
+  } finally { busy = false; button.disabled = false; }
+});
+
+changePasswordForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (busy || !changePasswordForm.reportValidity()) return;
+  const currentPassword = document.querySelector("#current-password").value;
+  const newPassword = document.querySelector("#new-account-password").value;
+  if (currentPassword === newPassword) {
+    accountSettingsMessage.textContent = "Choose a different new password.";
+    return;
+  }
+  busy = true;
+  const button = changePasswordForm.querySelector("button");
+  button.disabled = true;
+  try {
+    await requestJson("/api/auth/change-password", { method: "POST", body: JSON.stringify({ currentPassword, newPassword }) });
+    changePasswordForm.reset();
+    accountSettingsMessage.textContent = "Password changed. Other sessions have been signed out.";
+  } catch (error) {
+    accountSettingsMessage.textContent = error.message || "Password change failed.";
+  } finally { busy = false; button.disabled = false; }
 });
