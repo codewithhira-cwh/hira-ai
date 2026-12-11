@@ -132,3 +132,8 @@ Project memories are scoped by an explicit project name. Chats include general p
 ### Private file storage
 
 Apply migration 006 before using the file manager. The account panel supports private PDF, DOCX, and TXT uploads, up to 10 MB each and 25 files per account. The API checks the declared type and file content, stores files outside the public frontend directory, and keeps owner-scoped metadata plus a SHA-256 checksum. Uploaded files are not yet extracted, downloadable, or attached to AI prompts. Configure `FILE_STORAGE_DIR` to a private persistent volume in production; some hosting filesystems are ephemeral and can lose uploads during redeploys or restarts. Do not store user uploads in the public static directory.
+
+
+### Document text extraction
+
+Apply migration 007 to enable the authenticated `POST /api/files/:id/extract` endpoint. PDF files are limited to 100 pages per extraction; extracted output is capped at 200,000 characters per file. DOCX and UTF-8 TXT are supported. The API returns a short preview while keeping the full extracted text private in PostgreSQL. Scanned-image PDF OCR and sending document content to AI chat are not included yet. Treat extracted document content as untrusted data when later attaching it to AI prompts.
