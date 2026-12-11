@@ -1,10 +1,10 @@
-const DEFAULT_BASE_URL = "http://127.0.0.1:11434";
 const DEFAULT_MODEL = "nomic-embed-text";
 const TIMEOUT_MS = 15000;
 const MAX_BATCH = 200;
 
 function configuredEndpoint() {
-  const raw = process.env.EMBEDDING_BASE_URL || DEFAULT_BASE_URL;
+  const raw = process.env.EMBEDDING_BASE_URL;
+  if (!raw) return null;
   let url;
   try { url = new URL(raw); } catch { return null; }
   const localHosts = new Set(["127.0.0.1", "localhost", "::1"]);
