@@ -195,6 +195,87 @@ function readSavedConversations() {
 }
 let savedConversations = readSavedConversations();
 
+let signedInUser = null;
+let cloudConversations = [];
+let cloudHistoryEnabled = false;
+
+async function cloudRequest(path, options = {}) {
+  const response = await fetch(path, {
+    credentials: "same-origin",
+    ...options,
+    headers: { "Content-Type": "application/json", ...(options.headers || {}) }
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.error || "Cloud history request failed.");
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+async function refreshCloudConversations() {
+  if (!signedInUser) return;
+  try {
+    const data = await cloudRequest("/api/conversations?limit=50");
+    cloudConversations = Array.isArray(data.conversations) ? data.conversations : [];
+    cloudHistoryEnabled = true;
+    renderRecentChats();
+  } catch (error) {
+    cloudHistoryEnabled = false;
+    chatNote.textContent = error.status === 503
+      ? "Account is signed in, but cloud history needs PostgreSQL setup."
+      : error.status === 401
+        ? "Your session expired. Sign in again to sync chat history."
+        : "Cloud history is temporarily unavailable. This chat can still continue.";
+    renderRecentChats();
+  }
+}
+
+async function ensureCloudConversation() {
+  if (!signedInUser) return null;
+  if (currentConversationId && cloudHistoryEnabled) return currentConversationId;
+  const firstPrompt = history.find((item) => item.role === "user")?.content || "New conversation";
+  const data = await cloudRequest("/api/conversations", {
+    method: "POST",
+    body: JSON.stringify({ title: firstPrompt.replace(/\\s+/g, " ").trim().slice(0, 42) || "New conversation" })
+  });
+  currentConversationId = data.conversation.id;
+  cloudConversations.unshift(data.conversation);
+  cloudConversations = cloudConversations.slice(0, 50);
+  cloudHistoryEnabled = true;
+  renderRecentChats();
+  return currentConversationId;
+}
+
+async function saveCloudMessage(role, content) {
+  if (!signedInUser || !content?.trim()) return;
+  const id = await ensureCloudConversation();
+  await cloudRequest("/api/conversations/" + encodeURIComponent(id) + "/messages", {
+    method: "POST",
+    body: JSON.stringify({ role, content: content.trim() })
+  });
+  const item = cloudConversations.find((chat) => chat.id === id);
+  if (item) item.updatedAt = new Date().toISOString();
+  cloudConversations.sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
+  renderRecentChats();
+}
+
+document.addEventListener("hira-auth-changed", (event) => {
+  signedInUser = event.detail?.user || null;
+  cloudConversations = [];
+  cloudHistoryEnabled = false;
+  currentConversationId = null;
+  history.length = 0;
+  messagesEl.replaceChildren();
+  addMessage("assistant", signedInUser
+    ? "Signed in. Your cloud conversations will appear here."
+    : "New conversation started. What shall we build?");
+  if (signedInUser) refreshCloudConversations();
+  else renderRecentChats();
+});
+
+
 function persistCurrentConversation() {
   if (!currentConversationId || !history.some((item) => item.role === "user")) return;
   const firstPrompt = history.find((item) => item.role === "user")?.content || "New chat";
@@ -210,10 +291,17 @@ function persistCurrentConversation() {
 function renderRecentChats() {
   if (!recentChatsEl) return;
   recentChatsEl.replaceChildren();
-  if (!savedConversations.length) {
-    const empty = document.createElement("p"); empty.className = "recent-empty"; empty.textContent = "Your recent chats will appear here."; recentChatsEl.append(empty); return;
+  const chats = signedInUser ? cloudConversations : savedConversations;
+  if (!chats.length) {
+    const empty = document.createElement("p");
+    empty.className = "recent-empty";
+    empty.textContent = signedInUser
+      ? (cloudHistoryEnabled ? "Your cloud chats will appear here." : "Cloud history is waiting for database setup.")
+      : "Your recent chats will appear here.";
+    recentChatsEl.append(empty);
+    return;
   }
-  savedConversations.forEach((chat) => {
+  chats.forEach((chat) => {
     const item = document.createElement("div"); item.className = "recent-chat-item";
     const open = document.createElement("button"); open.type = "button"; open.className = "recent-chat-open"; open.textContent = chat.title || "New chat"; open.title = chat.title || "New chat";
     open.addEventListener("click", () => loadConversation(chat.id));
@@ -223,11 +311,27 @@ function renderRecentChats() {
   });
 }
 
-function loadConversation(id) {
+async function loadConversation(id) {
   if (isSending) return;
-  const chat = savedConversations.find((item) => item.id === id); if (!chat) return;
-  currentConversationId = chat.id;
-  history.splice(0, history.length, ...chat.messages.filter((item) => ["user", "assistant"].includes(item.role) && typeof item.content === "string"));
+  if (signedInUser) {
+    try {
+      const data = await cloudRequest("/api/conversations/" + encodeURIComponent(id) + "/messages?limit=200");
+      currentConversationId = id;
+      history.splice(0, history.length, ...(data.messages || [])
+        .filter((item) => ["user", "assistant"].includes(item.role) && typeof item.content === "string")
+        .map((item) => ({ role: item.role, content: item.content })));
+    } catch (error) {
+      chatNote.textContent = error.status === 503
+        ? "Cloud history unavailable until PostgreSQL is configured."
+        : "Could not load this cloud conversation. Please retry.";
+      return;
+    }
+  } else {
+    const chat = savedConversations.find((item) => item.id === id);
+    if (!chat) return;
+    currentConversationId = chat.id;
+    history.splice(0, history.length, ...chat.messages.filter((item) => ["user", "assistant"].includes(item.role) && typeof item.content === "string"));
+  }
   lastUserPrompt = [...history].reverse().find((item) => item.role === "user")?.content || "";
   messagesEl.replaceChildren();
   history.forEach((item, index) => {
@@ -239,7 +343,19 @@ function loadConversation(id) {
   closeSidebar();
 }
 
-function deleteConversation(id) {
+async function deleteConversation(id) {
+  if (signedInUser) {
+    if (!window.confirm("Delete this cloud conversation permanently?")) return;
+    try {
+      await cloudRequest("/api/conversations/" + encodeURIComponent(id), { method: "DELETE" });
+      cloudConversations = cloudConversations.filter((chat) => chat.id !== id);
+      if (currentConversationId === id) startNewChat();
+      renderRecentChats();
+    } catch {
+      chatNote.textContent = "Could not delete the cloud conversation.";
+    }
+    return;
+  }
   savedConversations = savedConversations.filter((chat) => chat.id !== id);
   try { localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(savedConversations)); } catch {}
   if (currentConversationId === id) startNewChat();
@@ -595,7 +711,16 @@ async function sendMessage(content, { retry = false } = {}) {
     if (!currentConversationId) currentConversationId = (crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`);
     history.push({ role: "user", content });
     updateShareButton();
-    persistCurrentConversation();
+    if (signedInUser) {
+      try { await saveCloudMessage("user", content); }
+      catch (error) {
+        chatNote.textContent = error.status === 503
+          ? "Cloud history could not save: PostgreSQL is not configured. AI chat can still continue."
+          : "Cloud history save failed. Your current chat can still continue.";
+      }
+    } else {
+      persistCurrentConversation();
+    }
     const userArticle = addMessage("user", content);
     userArticle.dataset.historyIndex = String(historyIndex);
     addUserActions(userArticle, historyIndex);
@@ -654,7 +779,12 @@ async function sendMessage(content, { retry = false } = {}) {
     else answer.querySelector(".message-content").textContent = "Generation stopped.";
     if (received.trim()) {
       history.push({ role: "assistant", content: received.trim() });
-      persistCurrentConversation();
+      if (signedInUser) {
+        try { await saveCloudMessage("assistant", received.trim()); }
+        catch { chatNote.textContent = "AI reply is ready, but cloud history could not save it."; }
+      } else {
+        persistCurrentConversation();
+      }
       addAssistantActions(answer, lastUserPrompt || content);
     } else {
       answer.remove();
@@ -666,7 +796,12 @@ async function sendMessage(content, { retry = false } = {}) {
       else answer.querySelector(".message-content").textContent = "Generation stopped.";
       if (received.trim()) {
         history.push({ role: "assistant", content: received.trim() });
-        persistCurrentConversation();
+        if (signedInUser) {
+          try { await saveCloudMessage("assistant", received.trim()); }
+          catch { chatNote.textContent = "AI reply is ready, but cloud history could not save it."; }
+        } else {
+          persistCurrentConversation();
+        }
         addAssistantActions(answer, lastUserPrompt || content);
       } else {
         answer.remove();
