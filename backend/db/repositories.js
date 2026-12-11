@@ -104,17 +104,24 @@ export async function createConversation({ userId, title = "New conversation" })
   return result.rows[0];
 }
 
-export async function listConversations({ userId, limit = 30, offset = 0 }) {
+export async function listConversations({ userId, limit = 30, offset = 0, search = "" }) {
   const db = requireDatabase();
   const safeLimit = Math.min(Math.max(Number.parseInt(limit, 10) || 30, 1), 100);
   const safeOffset = Math.max(Number.parseInt(offset, 10) || 0, 0);
+  const safeSearch = typeof search === "string" ? search.trim().slice(0, 100) : "";
   const result = await db.query(
-    `SELECT id, user_id, title, created_at, updated_at, archived_at
-     FROM conversations
-     WHERE user_id = $1 AND archived_at IS NULL
-     ORDER BY updated_at DESC
+    `SELECT c.id, c.user_id, c.title, c.created_at, c.updated_at, c.archived_at
+     FROM conversations c
+     WHERE c.user_id = $1 AND c.archived_at IS NULL
+       AND ($4::text = '' OR c.title ILIKE '%' || $4 || '%'
+         OR EXISTS (
+           SELECT 1 FROM messages m
+           WHERE m.conversation_id = c.id AND m.user_id = c.user_id
+             AND m.content ILIKE '%' || $4 || '%'
+         ))
+     ORDER BY c.updated_at DESC
      LIMIT $2 OFFSET $3`,
-    [userId, safeLimit, safeOffset]
+    [userId, safeLimit, safeOffset, safeSearch]
   );
   return result.rows;
 }
