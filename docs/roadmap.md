@@ -1,31 +1,95 @@
-# HIRA AI Roadmap
+# HIRA AI Development Roadmap
+
+This roadmap tracks the planned open-source HIRA AI project. A checkbox means the work is implemented in the repository; deployment, credentials, device verification, or end-to-end checks are tracked separately and are not implied by code completion.
 
 ## Phase 0 — Repository foundation
-- [x] Create repository and folder structure
-- [x] Add responsive frontend and Express server
-- [x] Add API health endpoint
+- [x] Create the public GitHub repository and project structure
+- [x] Add MIT license, README, contribution and security guidance
+- [x] Add Express backend, static frontend, and health endpoint
+- [x] Add Android native Java/XML project and GitHub Actions debug-APK workflow
 
-## Phase 1 — AI Chat MVP
-- [x] Build mobile-friendly chat interface
-- [x] Add server-side OpenAI-compatible provider adapter
-- [x] Validate message roles, size, history length, and basic request rate
-- [ ] Configure provider credentials in a secure server environment
+## Phase 1 — AI Core and real chat
+- [x] Add OpenAI-compatible server-side provider adapter
+- [x] Validate chat roles, message size, history length, and request rate
+- [x] Add non-streaming chat endpoint
+- [x] Add NDJSON streaming endpoint and browser stream reader
+- [x] Add stop-generation and client-disconnect cancellation
+- [x] Enforce provider request/stream timeouts
+- [x] Handle provider connection, authentication, rate-limit, empty-response, and malformed-response errors
+- [ ] Add automated provider-adapter tests with mocked upstream responses
+- [ ] Configure a provider securely on a hosted backend (guardian assistance required for any account or billing setup)
 - [ ] Run end-to-end tests with a configured provider
-- [ ] Add streaming responses
-- [ ] Persist conversations in the database
+- [ ] Add persistent conversation storage (database phase)
 
-## Phase 2 — Core ecosystem
-- [ ] Authentication and user profiles
-- [ ] Multi-model provider hub
-- [ ] Conversation memory controls
+## Phase 2 — ChatGPT-style web experience
+- [x] Build responsive chat layout, sidebar, welcome prompts, and composer
+- [x] Render safe basic Markdown and fenced code blocks
+- [x] Add syntax highlighting and copy-code action
+- [x] Add copy response, edit user message, and regenerate response actions
+- [x] Add stop generation, retry/error states, and streaming display
+- [x] Save, restore, and delete up to 30 conversations in local browser storage
+- [x] Add conversation sharing through device share sheet or clipboard
+- [x] Add dark/light themes and persistent appearance preference
+- [x] Add settings panel and Enter-to-send preference
+- [x] Add responsive mobile layout, keyboard shortcuts, focus handling, and reduced-motion support
+- [ ] Add public share links after server-side conversation storage is available
+- [ ] Add attachment UI and upload flow (file-system phase)
+- [ ] Add functional model picker (multi-model phase)
 
-## Phase 3 — Advanced tools
-- [ ] Voice input/output
-- [ ] Task agents
-- [ ] PDF knowledge base and retrieval
-- [ ] Coding and research tools
+## Phase 3 — Database and authentication
+- [ ] Select and configure PostgreSQL
+- [ ] Add schema, migrations, and database access layer
+- [ ] Add signup, login, logout, and secure session handling
+- [ ] Add email verification and password reset
+- [ ] Add user profiles and account settings
+- [ ] Store conversations per user with strict data isolation
+- [ ] Add cloud conversation sync and account-level deletion/export controls
 
-## Phase 4 — Operations and mobile
-- [ ] Production-grade abuse protection and monitoring
-- [ ] Admin and usage dashboard
-- [ ] Android app packaging
+## Phase 4 — Multi-model provider hub
+- [ ] Design provider and model registry
+- [ ] Add provider adapters for OpenAI, Gemini, Claude, and DeepSeek
+- [ ] Add custom OpenAI-compatible provider support
+- [ ] Add model selection and provider status UI
+- [ ] Add provider fallback and clear error handling
+- [ ] Add side-by-side model comparison
+- [ ] Add secure per-user provider configuration where appropriate
+
+## Phase 5 — Memory and file system
+- [ ] Add user-controlled memory with view, edit, pause, and delete controls
+- [ ] Add project-specific context and memory boundaries
+- [ ] Add file upload validation, size limits, and safe storage
+- [ ] Extract text from PDF, DOCX, and TXT files
+- [ ] Add image understanding through supported providers
+- [ ] Add document chunking, embeddings, retrieval, and source references (RAG)
+- [ ] Add file and knowledge-base management controls
+
+## Phase 6 — Voice and AI agents
+- [ ] Add speech-to-text input
+- [ ] Add text-to-speech output and voice selection
+- [ ] Add read-aloud and conversation voice controls
+- [ ] Design permissioned agent/tool execution
+- [ ] Add research and coding workflows with user confirmation for external actions
+- [ ] Add task progress, cancellation, and action history
+
+## Phase 7 — Native Android application
+- [x] Create native Java/XML Android project
+- [x] Add chat screen foundation and backend API client
+- [x] Add automated debug-APK build workflow
+- [ ] Complete ChatGPT-style Android UI and navigation
+- [ ] Add login, account sync, and conversation history
+- [ ] Add model selection, files, and voice features
+- [ ] Add app icon, splash screen, accessibility, and offline/error states
+- [ ] Verify on supported Android devices
+- [ ] Configure signing and produce a release APK
+
+## Phase 8 — Security, administration, and launch
+- [ ] Add production CORS, CSRF/session protections, and secure headers as applicable
+- [ ] Add robust abuse protection, quotas, and request-cost controls
+- [ ] Add secrets management, encryption, and key rotation
+- [ ] Add privacy policy, terms, and data-retention documentation
+- [ ] Add admin authentication and role-based access
+- [ ] Add user, model, usage, token, and cost dashboards
+- [ ] Add structured logs, monitoring, and alerting
+- [ ] Deploy backend and frontend to production with HTTPS
+- [ ] Complete security review, regression tests, and launch checklist
+- [ ] Publish project documentation and contribution guide
