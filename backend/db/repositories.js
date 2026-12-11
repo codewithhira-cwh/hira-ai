@@ -624,8 +624,44 @@ export async function renameUserFile({userId,fileId,originalName}) {
   return result.rows[0]||null;
 }
 export async function listUserFiles({userId,limit=25}) {
-  const db=requireDatabase();const safeLimit=Math.min(Math.max(Number.parseInt(limit,10)||25,1),26);
-  const result=await db.query(`SELECT id,original_name,mime_type,file_size,sha256,extraction_status,extracted_chars,collection_id,created_at FROM user_files WHERE user_id=$1 ORDER BY created_at DESC LIMIT $2`,[userId,safeLimit]);return result.rows;
+  const db=requireDatabase();const safeLimit=Math.min(Math.max(Number.parseInt(limit,10)||25,1),101);
+  const result=await db.query(`SELECT id,original_name,mime_type,file_size,sha256,extraction_status,extracted_chars,collection_id,created_at FROM user_files WHERE user_id=$1 ORDER BY created_at DESC,id DESC LIMIT $2`,[userId,safeLimit]);return result.rows;
+}
+
+export async function browseUserFiles({userId,query="",collection="all",cursor=null,limit=50}) {
+  const db=requireDatabase();
+  const cleanQuery=typeof query==="string"?query.trim().slice(0,200):"";
+  const safeLimit=Math.min(Math.max(Number.parseInt(limit,10)||50,1),100);
+  if(!userId||!["all","unsorted"].includes(collection)&&! /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(collection))
+    throw new TypeError("A valid account and collection filter are required.");
+  let before=null;
+  if(cursor){
+    try{
+      const decoded=JSON.parse(Buffer.from(cursor,"base64url").toString("utf8"));
+      if(!decoded||typeof decoded.createdAt!=="string"||Number.isNaN(Date.parse(decoded.createdAt))||
+         typeof decoded.id!=="string"||! /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i.test(decoded.id))
+        throw new Error("Invalid cursor");
+      before=decoded;
+    }catch{throw new TypeError("Invalid file pagination cursor.");}
+  }
+  const result=await db.query(
+    `SELECT id,original_name,mime_type,file_size,sha256,extraction_status,extracted_chars,collection_id,created_at,
+       CASE WHEN $2::text='' THEN 0 ELSE ts_rank(search_vector,websearch_to_tsquery('simple',$2)) END AS search_rank
+     FROM user_files
+     WHERE user_id=$1
+       AND ($2::text='' OR search_vector @@ websearch_to_tsquery('simple',$2))
+       AND ($3::text='all' OR ($3::text='unsorted' AND collection_id IS NULL)
+            OR collection_id=$3::uuid)
+       AND ($4::timestamptz IS NULL OR (created_at,id)<($4::timestamptz,$5::uuid))
+     ORDER BY created_at DESC,id DESC
+     LIMIT $6`,
+    [userId,cleanQuery,collection,before?.createdAt||null,before?.id||null,safeLimit+1]
+  );
+  const hasMore=result.rows.length>safeLimit;
+  const files=result.rows.slice(0,safeLimit).map(({search_rank,...file})=>file);
+  const last=files.at(-1);
+  const nextCursor=hasMore&&last?Buffer.from(JSON.stringify({createdAt:last.created_at,id:last.id})).toString("base64url"):null;
+  return {files,nextCursor,hasMore};
 }
 export async function getUserFileTextPreview({ userId, fileId, offset = 0, limit = 12000 }) {
   const db = requireDatabase();
