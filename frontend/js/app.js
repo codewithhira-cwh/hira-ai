@@ -1,10 +1,96 @@
 const status = document.querySelector("#api-status");
+const form = document.querySelector("#chat-form");
+const promptInput = document.querySelector("#prompt");
+const sendButton = document.querySelector("#send-button");
+const messagesEl = document.querySelector("#messages");
+const clearButton = document.querySelector("#clear-chat");
+const chatNote = document.querySelector("#chat-note");
 
-try {
-  const response = await fetch("/api/health");
-  if (!response.ok) throw new Error("API unavailable");
-  const data = await response.json();
-  status.textContent = data.ok ? "API connected · foundation ready" : "API status unavailable";
-} catch {
-  status.textContent = "API not reachable · start the server with npm run dev";
+const history = [];
+let isSending = false;
+
+function addMessage(role, content) {
+  const article = document.createElement("article");
+  article.className = `message ${role === "user" ? "user-message" : "assistant-message"}`;
+
+  const label = document.createElement("div");
+  label.className = "message-label";
+  label.textContent = role === "user" ? "YOU" : "HIRA AI";
+
+  const body = document.createElement("p");
+  body.textContent = content;
+
+  article.append(label, body);
+  messagesEl.append(article);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+  return article;
 }
+
+function setBusy(busy) {
+  isSending = busy;
+  sendButton.disabled = busy;
+  promptInput.disabled = busy;
+  sendButton.querySelector("span:first-child").textContent = busy ? "Thinking…" : "Send";
+}
+
+async function checkApi() {
+  try {
+    const response = await fetch("/api/health");
+    if (!response.ok) throw new Error("API unavailable");
+    const data = await response.json();
+    status.textContent = data.ok ? "API ONLINE" : "API OFFLINE";
+    status.classList.toggle("status-online", Boolean(data.ok));
+  } catch {
+    status.textContent = "API OFFLINE";
+    chatNote.textContent = "Start the HIRA AI server to use chat.";
+  }
+}
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const content = promptInput.value.trim();
+  if (!content || isSending) return;
+
+  history.push({ role: "user", content });
+  addMessage("user", content);
+  promptInput.value = "";
+  setBusy(true);
+  const thinking = addMessage("assistant", "Thinking…");
+
+  try {
+    const response = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: history })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Request failed");
+
+    thinking.querySelector("p").textContent = data.reply;
+    history.push({ role: "assistant", content: data.reply });
+  } catch (error) {
+    thinking.querySelector("p").textContent = error.message || "Could not reach HIRA AI. Please try again.";
+    history.pop();
+  } finally {
+    setBusy(false);
+    promptInput.focus();
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+});
+
+clearButton.addEventListener("click", () => {
+  if (isSending) return;
+  history.length = 0;
+  messagesEl.replaceChildren();
+  addMessage("assistant", "New conversation started. What shall we build?");
+  promptInput.focus();
+});
+
+promptInput.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    form.requestSubmit();
+  }
+});
+
+checkApi();
