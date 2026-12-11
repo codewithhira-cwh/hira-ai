@@ -84,7 +84,7 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [x] Add named project scopes for project memories and exact-match context selection, isolated by authenticated account
 - [x] Add authenticated private upload API for PDF, DOCX, and TXT with signature checks, 10 MB limit, 25-file account limit, checksums, and owner-scoped metadata
 - [x] Store uploads outside the public frontend path using random storage names
-- [ ] Add account UI to list and delete uploaded files
+- [x] Add account UI to list and delete uploaded files
 - [ ] Add durable object-storage adapter and production retention/backup policy
 - [ ] Extract text from PDF, DOCX, and TXT files
 - [ ] Add image understanding through supported providers
