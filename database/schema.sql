@@ -170,11 +170,6 @@ ALTER TABLE user_files ADD COLUMN IF NOT EXISTS collection_id UUID;
 ALTER TABLE user_files ADD CONSTRAINT user_files_collection_owner_fk
   FOREIGN KEY (collection_id, user_id) REFERENCES user_file_collections(id, user_id);
 CREATE INDEX IF NOT EXISTS user_files_owner_collection_idx ON user_files(user_id, collection_id, created_at DESC);
-ALTER TABLE user_files ADD COLUMN IF NOT EXISTS search_vector tsvector
-  GENERATED ALWAYS AS (to_tsvector('simple', coalesce(original_name, '') || ' ' || coalesce(extracted_text, ''))) STORED;
-CREATE INDEX IF NOT EXISTS user_files_search_vector_idx ON user_files USING GIN(search_vector);
-CREATE INDEX IF NOT EXISTS user_files_owner_created_id_idx ON user_files(user_id, created_at DESC, id DESC);
-
 -- HIRA AI extracted document text (migration 007).
 ALTER TABLE user_files
   ADD COLUMN IF NOT EXISTS extraction_status TEXT NOT NULL DEFAULT 'pending'
@@ -193,6 +188,11 @@ ALTER TABLE user_files
     OR (extraction_status IN ('pending','failed') AND extracted_text IS NULL
       AND extracted_chars = 0 AND extracted_at IS NULL)
   );
+
+ALTER TABLE user_files ADD COLUMN IF NOT EXISTS search_vector tsvector
+  GENERATED ALWAYS AS (to_tsvector('simple', coalesce(original_name, '') || ' ' || coalesce(extracted_text, ''))) STORED;
+CREATE INDEX IF NOT EXISTS user_files_search_vector_idx ON user_files USING GIN(search_vector);
+CREATE INDEX IF NOT EXISTS user_files_owner_created_id_idx ON user_files(user_id, created_at DESC, id DESC);
 
 -- HIRA AI owner-scoped document chunks (migration 008).
 ALTER TABLE user_files
