@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "node --watch backend/server.js",
     "start": "node backend/server.js",
+    "db:migrate": "node backend/db/migrate.js",
     "test": "node --test"
   },
   "engines": {
