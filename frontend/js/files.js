@@ -138,9 +138,20 @@ function renderFiles(){
      const panel=document.createElement("div");panel.className="file-version-list";
      for(const version of data.versions||[]){
       const row=document.createElement("div");row.className="file-version-row";
-      const label=document.createElement("span");label.textContent="v"+version.version_number+" · "+version.original_name+(version.version_number===Math.max(...data.versions.map(entry=>entry.version_number))?" · Current":"");
+      const label=document.createElement("span");label.textContent="v"+version.version_number+" · "+version.original_name+(version.is_current?" · Current":"");
       const info=document.createElement("small");info.textContent=formatSize(Number(version.file_size))+" · "+new Date(version.created_at).toLocaleString();
-      row.append(label,info);panel.append(row);
+      row.append(label,info);
+      if(!version.is_current){
+       const restore=document.createElement("button");restore.type="button";restore.className="file-version-restore";restore.textContent="Restore";
+       restore.addEventListener("click",async()=>{
+        if(!window.confirm("Restore version "+version.version_number+" as the current document?"))return;
+        restore.disabled=true;restore.textContent="Restoring…";
+        try{await fileRequest("/api/files/"+encodeURIComponent(file.id)+"/versions/"+encodeURIComponent(version.id)+"/restore",{method:"POST"});message.textContent="Version "+version.version_number+" restored.";await loadFiles();}
+        catch(error){message.textContent=error.message||"Version could not be restored.";restore.disabled=false;restore.textContent="Restore";}
+       });
+       row.append(restore);
+      }
+      panel.append(row);
      }
      if(!data.versions?.length){const empty=document.createElement("small");empty.textContent="No version history yet.";panel.append(empty);}
      item.append(panel);
