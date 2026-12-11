@@ -115,7 +115,7 @@
             <textarea id="memory-content" maxlength="500" rows="3" required placeholder="Write a preference or project detail you want HIRA AI to remember."></textarea>
             <label for="memory-category">Category</label>
             <select id="memory-category"><option value="general">General</option><option value="preference">Preference</option><option value="project">Project</option></select>
-            <label for="memory-project-name">Project name (required for project memories)</label>
+            <label id="memory-project-name-label" for="memory-project-name" hidden>Project name (required for project memories)</label>
             <input id="memory-project-name" type="text" maxlength="80" placeholder="e.g. HIRA AI" hidden>
             <button class="auth-submit" type="submit">Save memory</button>
           </form>
