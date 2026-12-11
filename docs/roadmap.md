@@ -84,7 +84,8 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [ ] Configure signing and produce a release APK
 
 ## Phase 8 — Security, administration, and launch
-- [ ] Add production CORS, CSRF/session protections, and secure headers as applicable
+- [x] Add configurable CORS allowlist, same-origin handling, and baseline HTTP security headers
+- [ ] Add CSRF/session protections when cookie-based authentication is introduced
 - [ ] Add robust abuse protection, quotas, and request-cost controls
 - [ ] Add secrets management, encryption, and key rotation
 - [ ] Add privacy policy, terms, and data-retention documentation
