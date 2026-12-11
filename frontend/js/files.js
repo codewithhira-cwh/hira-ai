@@ -35,7 +35,16 @@ async function loadFiles(){
    const meta=document.createElement("small");meta.textContent=formatSize(Number(file.file_size))+" · "+new Date(file.created_at).toLocaleDateString();details.append(name,meta);
    const actions=document.createElement("div");actions.className="file-actions";
    const extract=document.createElement("button");extract.type="button";extract.className="file-extract";extract.textContent=file.extraction_status==="completed"?"Re-extract text":"Extract text";
+   const renameFileButton=document.createElement("button");renameFileButton.type="button";renameFileButton.className="file-rename";renameFileButton.textContent="Rename";
    const remove=document.createElement("button");remove.type="button";remove.className="file-delete";remove.textContent="Delete";
+   renameFileButton.addEventListener("click",async()=>{
+    const currentName=file.original_name;
+    const nextName=window.prompt("Rename document (keep "+(currentName.match(/\\.[^.]+$/)?.[0]||"the file extension")+"):",currentName);
+    if(nextName===null||!nextName.trim()||nextName.trim()===currentName)return;
+    renameFileButton.disabled=true;renameFileButton.textContent="Saving…";
+    try{await fileRequest("/api/files/"+encodeURIComponent(file.id),{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({originalName:nextName.trim()})});message.textContent="File renamed.";await loadFiles();}
+    catch(error){message.textContent=error.message||"Could not rename file.";renameFileButton.disabled=false;renameFileButton.textContent="Rename";}
+   });
    let chunkButton=null;
    if(file.extraction_status==="completed")chunkButton=addChunkButton(file,actions);
    remove.addEventListener("click",async()=>{
@@ -55,7 +64,7 @@ async function loadFiles(){
     }catch(error){message.textContent=error.message||"Text extraction failed.";extract.textContent="Retry extraction";}
     finally{extract.disabled=false;}
    });
-   actions.append(extract);if(chunkButton)actions.append(chunkButton);actions.append(remove);item.append(details,actions);list.append(item);
+   actions.append(extract);if(chunkButton)actions.append(chunkButton);actions.append(renameFileButton,remove);item.append(details,actions);list.append(item);
   }
  }catch(error){const note=document.createElement("p");note.textContent=error.message||"File storage is unavailable until database and private storage are configured.";list.append(note);}
 }
