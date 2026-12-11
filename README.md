@@ -11,6 +11,8 @@ HIRA AI is a modular AI workspace. The first milestone is a mobile-friendly chat
 - `backend/server.js` — Express server and static frontend hosting
 - `backend/routes/chat.js` — validated AI generation API and basic per-IP rate limit
 - `backend/routes/conversations.js` — authenticated, owner-scoped cloud conversation and message API
+- `backend/routes/provider-credentials.js` — authenticated per-user encrypted provider credential vault API
+- `backend/services/provider-vault.js` — AES-256-GCM credential encryption/decryption
 - `backend/middleware/require-auth.js` — database-backed session verification and same-origin mutation guard
 - `backend/services/ai-provider.js` — server-side AI provider adapter
 - `backend/db/` — PostgreSQL pool, migration runner, and parameterized repositories
