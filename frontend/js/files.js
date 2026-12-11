@@ -39,7 +39,7 @@ async function loadFiles(){
    const remove=document.createElement("button");remove.type="button";remove.className="file-delete";remove.textContent="Delete";
    renameFileButton.addEventListener("click",async()=>{
     const currentName=file.original_name;
-    const nextName=window.prompt("Rename document (keep "+(currentName.match(/\\.[^.]+$/)?.[0]||"the file extension")+"):",currentName);
+    const nextName=window.prompt("Rename document (keep "+(currentName.match(/\.[^.]+$/)?.[0]||"the file extension")+"):",currentName);
     if(nextName===null||!nextName.trim()||nextName.trim()===currentName)return;
     renameFileButton.disabled=true;renameFileButton.textContent="Saving…";
     try{await fileRequest("/api/files/"+encodeURIComponent(file.id),{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({originalName:nextName.trim()})});message.textContent="File renamed.";await loadFiles();}
