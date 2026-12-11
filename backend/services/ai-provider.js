@@ -58,11 +58,12 @@ function safeEndpoint(value, suffix) {
   let base;
   try { base = new URL(value); }
   catch { throw providerError("The AI provider URL is invalid.", 500); }
+  const localHttp = base.protocol === "http:" && ["localhost", "127.0.0.1"].includes(base.hostname);
   if (base.username || base.password || base.search || base.hash ||
-    (base.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(base.hostname))) {
+    (base.protocol !== "https:" && !localHttp)) {
     throw providerError("Remote AI provider URLs must use HTTPS and cannot contain credentials, query strings, or fragments.", 500);
   }
-  base.pathname = base.pathname.replace(/\\/+$/, "");
+  while (base.pathname.endsWith("/")) base.pathname = base.pathname.slice(0, -1);
   base.pathname += suffix;
   return base;
 }
