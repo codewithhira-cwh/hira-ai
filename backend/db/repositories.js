@@ -366,12 +366,18 @@ export async function exportUserData({ userId }) {
      FROM messages WHERE user_id = $1 ORDER BY created_at ASC, id ASC`,
     [userId]
   );
+  const memories = await db.query(
+    `SELECT id, content, category, active, created_at, updated_at
+     FROM user_memories WHERE user_id = $1 ORDER BY created_at ASC`,
+    [userId]
+  );
   return {
     exportedAt: new Date().toISOString(),
-    format: "hira-ai-account-export-v1",
+    format: "hira-ai-account-export-v2",
     user: safeUser(userResult.rows[0]),
     conversations: conversations.rows,
-    messages: messages.rows
+    messages: messages.rows,
+    memories: memories.rows
   };
 }
 
@@ -444,7 +450,7 @@ export async function createUserMemory({ userId, content, category = "general" }
   try {
     await client.query("BEGIN");
     const count = await client.query(
-      "SELECT COUNT(*)::int AS count, COALESCE(SUM(char_length(content)), 0)::int AS chars FROM user_memories WHERE user_id = $1 AND active = TRUE",
+      "SELECT COUNT(*)::int AS count, COALESCE(SUM(char_length(content)) FILTER (WHERE active = TRUE), 0)::int AS chars FROM user_memories WHERE user_id = $1",
       [userId]
     );
     if (count.rows[0].count >= 20 || count.rows[0].chars + clean.length > 4000) {
@@ -477,10 +483,10 @@ export async function updateUserMemory({ userId, memoryId, content, category, ac
   try {
     await client.query("BEGIN");
     const totals = await client.query(
-      "SELECT COALESCE(SUM(char_length(content)), 0)::int AS chars FROM user_memories WHERE user_id = $1 AND active = TRUE AND id <> $2",
+      "SELECT COUNT(*) FILTER (WHERE active = TRUE)::int AS count, COALESCE(SUM(char_length(content)) FILTER (WHERE active = TRUE), 0)::int AS chars FROM user_memories WHERE user_id = $1 AND id <> $2",
       [userId, memoryId]
     );
-    if (active && totals.rows[0].chars + clean.length > 4000) {
+    if (active && (totals.rows[0].count >= 20 || totals.rows[0].chars + clean.length > 4000)) {
       const error = new Error("Active memory is limited to 4,000 total characters.");
       error.code = "MEMORY_LIMIT";
       throw error;
