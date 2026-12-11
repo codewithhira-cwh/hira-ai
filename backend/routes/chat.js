@@ -1,7 +1,14 @@
 import { Router } from "express";
 import { generateReply, streamReply } from "../services/ai-provider.js";
+import { requireAuth, requireSameOrigin } from "../middleware/require-auth.js";
 
 const router = Router();
+
+// Keep guest chat available by default; deployments can require a verified session.
+router.use((req, res, next) => {
+  if (process.env.CHAT_AUTH_REQUIRED !== "true") return next();
+  return requireSameOrigin(req, res, () => requireAuth(req, res, next));
+});
 const requestBuckets = new Map();
 const WINDOW_MS = 60_000;
 const MAX_REQUESTS = 20;
