@@ -5,3 +5,6 @@ node_modules/
 .DS_Store
 coverage/
 dist/
+
+# Private uploaded user files
+var/private-files/
