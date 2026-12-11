@@ -72,7 +72,10 @@ export async function generateReply(messages, { signal } = {}) {
   let data;
   try {
     data = await response.json();
-  } catch {
+  } catch (error) {
+    if (error?.name === "TimeoutError") {
+      throw providerError("The AI provider response timed out. Please try again.", 504);
+    }
     throw providerError("The AI provider returned an invalid response.");
   }
   const reply = data?.choices?.[0]?.message?.content;
