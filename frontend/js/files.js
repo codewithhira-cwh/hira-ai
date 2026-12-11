@@ -32,7 +32,7 @@ async function loadFiles(){
     try{
      const result=await fileRequest("/api/files/"+encodeURIComponent(file.id)+"/extract",{method:"POST"});
      message.textContent="Text extracted: "+result.file.extracted_chars.toLocaleString()+" characters. AI chat attachment is the next step.";
-     const preview=document.createElement("pre");preview.className="file-preview";preview.textContent=result.preview+(result.previewTruncated?"\\n\\n[Preview shortened. Full text is stored privately.]":"");
+     const preview=document.createElement("pre");preview.className="file-preview";preview.textContent=result.preview+(result.previewTruncated?"\n\n[Preview shortened. Full text is stored privately.]":"");
      const old=item.querySelector(".file-preview");if(old)old.remove();item.append(preview);
      extract.textContent="Re-extract text";
     }catch(error){message.textContent=error.message||"Text extraction failed.";extract.textContent="Retry extraction";}
