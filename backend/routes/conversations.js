@@ -32,8 +32,10 @@ router.get("/", async (req, res) => {
     const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
     const search = typeof req.query.q === "string" ? req.query.q.trim() : "";
     if (search.length > 100) return res.status(400).json({ error: "Search query must be 100 characters or fewer." });
-    const conversations = await listConversations({ userId: req.user.id, limit, offset, search });
-    return res.json({ ok: true, conversations });
+    const rows = await listConversations({ userId: req.user.id, limit: Math.min(limit, 100) + 1, offset, search });
+    const hasMore = rows.length > Math.min(limit, 100);
+    const conversations = hasMore ? rows.slice(0, Math.min(limit, 100)) : rows;
+    return res.json({ ok: true, conversations, hasMore });
   } catch (error) {
     return safeFailure(res, error, "conversation list");
   }
@@ -66,17 +68,26 @@ router.get("/:conversationId/messages", async (req, res) => {
     });
     if (!conversation) return res.status(404).json({ error: "Conversation not found." });
 
-    const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 100, 1), 200);
+    const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 50, 1), 100);
     if (req.query.before !== undefined && (typeof req.query.before !== "string" || !Number.isFinite(Date.parse(req.query.before)))) {
       return res.status(400).json({ error: "The before cursor must be a valid date/time." });
     }
-    const messages = await listMessages({
+    if (req.query.beforeId !== undefined && (typeof req.query.beforeId !== "string" || !validId(req.query.beforeId))) {
+      return res.status(400).json({ error: "The beforeId cursor must be a valid message ID." });
+    }
+    if ((req.query.before === undefined) !== (req.query.beforeId === undefined)) {
+      return res.status(400).json({ error: "Both before and beforeId cursors are required together." });
+    }
+    const rows = await listMessages({
       userId: req.user.id,
       conversationId: req.params.conversationId,
       limit,
-      before: typeof req.query.before === "string" ? req.query.before : undefined
+      before: typeof req.query.before === "string" ? req.query.before : undefined,
+      beforeId: typeof req.query.beforeId === "string" ? req.query.beforeId : undefined
     });
-    return res.json({ ok: true, conversation, messages });
+    const hasMore = rows.length > limit;
+    const messages = hasMore ? rows.slice(1) : rows;
+    return res.json({ ok: true, conversation, messages, hasMore });
   } catch (error) {
     return safeFailure(res, error, "message list");
   }
