@@ -231,3 +231,36 @@ body[data-theme="light"] .auth-tab.active{background:#ddd5f2;color:#35245d}
   cursor: pointer;
 }
 .recent-chat-rename:hover { color: var(--text); background: var(--hover, #303030); }
+
+
+/* Conversation and message pagination */
+.load-more-chats {
+  display: block;
+  width: calc(100% - 28px);
+  margin: 8px 14px 12px;
+  padding: 9px 10px;
+  border: 1px solid var(--border, #383838);
+  border-radius: 8px;
+  color: var(--muted);
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.load-more-chats:hover:not(:disabled) { color: var(--text); background: var(--hover, #303030); }
+.load-more-chats:disabled { opacity: .6; cursor: wait; }
+.load-older-messages {
+  display: block;
+  margin: 10px auto;
+  padding: 8px 14px;
+  border: 1px solid var(--border, #383838);
+  border-radius: 999px;
+  color: var(--muted);
+  background: var(--surface, #202020);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.load-older-messages:hover:not(:disabled) { color: var(--text); }
+.load-older-messages:disabled { opacity: .6; cursor: wait; }
+.load-older-messages[hidden], .load-more-chats[hidden] { display: none; }
