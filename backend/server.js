@@ -53,7 +53,7 @@ app.get("/api/models", (_req, res) => {
 });
 
 app.get("/api/health", (_req, res) => {
-  const providerConfigured = Boolean(process.env.AI_API_KEY && process.env.AI_MODEL);
+  const providerConfigured = getAvailableModels().some((provider) => provider.configured);
   res.json({
     ok: true,
     name: "HIRA AI API",
