@@ -267,7 +267,11 @@ async function streamWithConfig(config, messages, onDelta, signal) {
     buffer += decoder.decode();
     if (!finished && buffer.trim()) consumeEvent(buffer);
   } catch (error) {
-    if (error?.name === "TimeoutError") throw providerError("The AI provider stream timed out. Please try again.", 504);
+    if (error?.name === "TimeoutError") {
+      const timeoutError = providerError("The AI provider stream timed out. Please try again.", 504);
+      timeoutError.hiraStreamEmitted = emitted;
+      throw timeoutError;
+    }
     error.hiraStreamEmitted = emitted;
     throw error;
   } finally {
