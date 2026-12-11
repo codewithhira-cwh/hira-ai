@@ -86,3 +86,13 @@ body[data-theme="light"] .file-item{border-color:#00000020}
 .file-item{flex-wrap:wrap}
 .file-item .file-preview{flex-basis:100%;width:100%;box-sizing:border-box}
 body[data-theme="light"] .file-preview{background:#00000008}
+
+
+/* Chat document attachments */
+.chat-attachment-picker{display:grid;gap:8px;margin:8px 0 0;padding:12px;border:1px solid var(--border-color,#ffffff25);border-radius:10px;background:var(--surface,#242424)}
+.chat-attachment-picker[hidden]{display:none}
+.chat-attachment-picker label{font-size:12px;font-weight:600}
+.chat-attachment-picker select{width:100%;min-height:76px;padding:8px;border:1px solid #ffffff25;border-radius:8px;background:#202020;color:inherit;font:inherit;font-size:12px}
+.chat-attachment-picker p{margin:0;font-size:11px;line-height:1.45;opacity:.72}
+body[data-theme="light"] .chat-attachment-picker{background:#fff;border-color:#00000020}
+body[data-theme="light"] .chat-attachment-picker select{background:#fff;color:#222;border-color:#00000025}
