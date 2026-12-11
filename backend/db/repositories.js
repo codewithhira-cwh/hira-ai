@@ -856,11 +856,13 @@ export async function deleteUserFiles({userId,fileIds}) {
   const client=await db.connect();
   try{
     await client.query("BEGIN");
-    const versions=await client.query("SELECT storage_key FROM user_file_versions WHERE user_id=$1 AND file_id=ANY($2::uuid[])",[userId,fileIds]);
+    const versions=await client.query("SELECT file_id,storage_key FROM user_file_versions WHERE user_id=$1 AND file_id=ANY($2::uuid[])",[userId,fileIds]);
     const deleted=await client.query("DELETE FROM user_files WHERE user_id=$1 AND id=ANY($2::uuid[]) RETURNING id,storage_key",[userId,fileIds]);
     await client.query("COMMIT");
-    const keys=[...versions.rows.map(row=>row.storage_key),...deleted.rows.map(row=>row.storage_key)];
-    return [...new Set(keys)].map(storage_key=>({storage_key}));
+    return deleted.rows.map(file=>({
+      id:file.id,
+      storageKeys:[...new Set([...versions.rows.filter(version=>version.file_id===file.id).map(version=>version.storage_key),file.storage_key])]
+    }));
   }catch(error){await client.query("ROLLBACK");throw error;}
   finally{client.release();}
 }
