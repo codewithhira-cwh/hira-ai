@@ -614,7 +614,7 @@ export async function listUserFiles({userId,limit=25}) {
   const result=await db.query(`SELECT id,original_name,mime_type,file_size,sha256,extraction_status,extracted_chars,created_at FROM user_files WHERE user_id=$1 ORDER BY created_at DESC LIMIT $2`,[userId,safeLimit]);return result.rows;
 }
 export async function getUserFile({userId,fileId}) {
-  const db=requireDatabase();const result=await db.query(`SELECT id,original_name,storage_key,mime_type,file_size,sha256,extraction_status,extracted_chars,extracted_text,created_at FROM user_files WHERE id=$1 AND user_id=$2 LIMIT 1`,[fileId,userId]);return result.rows[0]||null;
+  const db=requireDatabase();const result=await db.query(`SELECT id,original_name,storage_key,mime_type,file_size,sha256,extraction_status,extracted_chars,created_at FROM user_files WHERE id=$1 AND user_id=$2 LIMIT 1`,[fileId,userId]);return result.rows[0]||null;
 }
 export async function deleteUserFile({userId,fileId}) {
   const db=requireDatabase();const result=await db.query("DELETE FROM user_files WHERE id=$1 AND user_id=$2 RETURNING storage_key",[fileId,userId]);return result.rows[0]||null;
