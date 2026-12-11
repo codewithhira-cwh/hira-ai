@@ -115,8 +115,13 @@
             <textarea id="memory-content" maxlength="500" rows="3" required placeholder="Write a preference or project detail you want HIRA AI to remember."></textarea>
             <label for="memory-category">Category</label>
             <select id="memory-category"><option value="general">General</option><option value="preference">Preference</option><option value="project">Project</option></select>
+            <label for="memory-project-name">Project name (required for project memories)</label>
+            <input id="memory-project-name" type="text" maxlength="80" placeholder="e.g. HIRA AI" hidden>
             <button class="auth-submit" type="submit">Save memory</button>
           </form>
+          <label for="memory-project-context">Project context used in chats</label>
+          <select id="memory-project-context"><option value="">General memories only (no project)</option></select>
+          <p>Only memories for the selected project are added. Memories from other projects stay separate.</p>
           <div id="memory-list" class="memory-list" aria-live="polite"><p>Sign in to manage saved memory.</p></div>
           <p id="memory-message" class="account-settings-message" role="status" aria-live="polite"></p>
         </section>
