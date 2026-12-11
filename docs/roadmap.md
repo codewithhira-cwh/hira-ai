@@ -43,7 +43,9 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [x] Add numbered SQL migration runner with advisory lock and per-migration transaction
 - [x] Add parameterized user, session, conversation, and message repository methods
 - [ ] Provision and connect a PostgreSQL database
-- [ ] Add signup, login, logout, and secure session handling
+- [x] Add signup, login, logout, password hashing, and opaque database-backed sessions
+- [x] Add HttpOnly SameSite session cookies, production Secure flag, and basic authentication throttling
+- [ ] Protect chat and conversation API routes with authenticated user sessions
 - [ ] Add email verification and password reset
 - [ ] Add user profiles and account settings
 - [ ] Store conversations per user through authenticated API routes
