@@ -5,8 +5,8 @@ import { compareDocumentText } from "../backend/services/document-diff.js";
 test("document comparison finds inserted and removed lines",()=>{
   const result=compareDocumentText("alpha\nbeta\ngamma","alpha\nnew\ngamma");
   assert.equal(result.identical,false);
-  assert.equal(result.removedLines,1);
-  assert.equal(result.addedLines,1);
+  assert.equal(result.beforeChangedLines,1);
+  assert.equal(result.afterChangedLines,1);
   assert.deepEqual(result.beforeChanged,["beta"]);
   assert.deepEqual(result.afterChanged,["new"]);
   assert.equal(result.commonPrefixLines,1);
@@ -16,8 +16,8 @@ test("document comparison finds inserted and removed lines",()=>{
 test("document comparison handles identical text and newline normalization",()=>{
   const result=compareDocumentText("one\r\ntwo","one\ntwo");
   assert.equal(result.identical,true);
-  assert.equal(result.removedLines,0);
-  assert.equal(result.addedLines,0);
+  assert.equal(result.beforeChangedLines,0);
+  assert.equal(result.afterChangedLines,0);
 });
 
 test("document comparison handles complete replacement and empty documents",()=>{
