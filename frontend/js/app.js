@@ -416,7 +416,9 @@ async function sendMessage(content, { retry = false } = {}) {
   if (!retry) {
     lastUserPrompt = content;
     const historyIndex = history.length;
+    if (!currentConversationId) currentConversationId = (crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`);
     history.push({ role: "user", content });
+    persistCurrentConversation();
     const userArticle = addMessage("user", content);
     userArticle.dataset.historyIndex = String(historyIndex);
     addUserActions(userArticle, historyIndex);
@@ -475,6 +477,7 @@ async function sendMessage(content, { retry = false } = {}) {
     else answer.querySelector(".message-content").textContent = "Generation stopped.";
     if (received.trim()) {
       history.push({ role: "assistant", content: received.trim() });
+      persistCurrentConversation();
       addAssistantActions(answer, lastUserPrompt || content);
     } else {
       answer.remove();
@@ -486,6 +489,7 @@ async function sendMessage(content, { retry = false } = {}) {
       else answer.querySelector(".message-content").textContent = "Generation stopped.";
       if (received.trim()) {
         history.push({ role: "assistant", content: received.trim() });
+        persistCurrentConversation();
         addAssistantActions(answer, lastUserPrompt || content);
       } else {
         answer.remove();
