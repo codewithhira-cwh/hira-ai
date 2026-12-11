@@ -103,6 +103,20 @@
           <button class="auth-submit" type="submit">Change password</button>
         </form>
         <p class="account-settings-message" id="account-settings-message" role="status" aria-live="polite"></p>
+        <section class="account-data-tools" aria-label="Account data controls">
+          <h3>Your data</h3>
+          <p>Download a JSON copy of your profile and cloud conversations.</p>
+          <button class="auth-submit" id="export-account-data" type="button">Export my data</button>
+        </section>
+        <form class="account-settings-form account-delete-form" id="delete-account-form">
+          <h3>Delete account</h3>
+          <p>This permanently deletes your account, cloud conversations, messages and sessions. This cannot be undone.</p>
+          <label for="delete-account-password">Confirm your password</label>
+          <input id="delete-account-password" type="password" maxlength="128" autocomplete="current-password" required>
+          <label for="delete-account-confirmation">Type DELETE MY ACCOUNT</label>
+          <input id="delete-account-confirmation" type="text" maxlength="32" autocomplete="off" required>
+          <button class="settings-danger account-delete-submit" type="submit">Permanently delete account</button>
+        </form>
         <button class="auth-submit auth-logout" id="auth-logout" type="button">Sign out</button>
       </div>
       <p class="auth-footnote">Your password is securely hashed on the server. Never share it with anyone.</p>
