@@ -75,8 +75,9 @@ router.post("/", async (req, res) => {
   const messages = validateMessages(req.body.messages);
   if (!messages) return res.status(400).json({ error: "Messages must contain valid user/assistant text, ending with a user message, with no more than 100 incoming messages and 8,000 characters each." });
   try {
-    const reply = await generateReply(messages);
-    return res.json({ reply, model: process.env.AI_MODEL });
+    const selection = { providerId: req.body?.providerId, model: req.body?.model };
+    const reply = await generateReply(messages, selection);
+    return res.json({ reply, model: req.body?.model || process.env.AI_MODEL, providerId: req.body?.providerId || "default" });
   } catch (error) {
     return sendError(res, error);
   }
@@ -103,11 +104,12 @@ router.post("/stream", async (req, res) => {
       "Cache-Control": "no-cache, no-transform",
       "X-Accel-Buffering": "no"
     });
+    const selection = { providerId: req.body?.providerId, model: req.body?.model };
     const reply = await streamReply(messages, (delta) => {
       if (!clientDisconnected && !res.destroyed) res.write(JSON.stringify({ delta }) + "\n");
-    }, { signal: controller.signal });
+    }, { signal: controller.signal, ...selection });
     if (!clientDisconnected && !res.destroyed) {
-      res.write(JSON.stringify({ done: true, model: process.env.AI_MODEL, reply }) + "\n");
+      res.write(JSON.stringify({ done: true, model: selection.model || process.env.AI_MODEL, providerId: selection.providerId || "default", reply }) + "\n");
       res.end();
     }
   } catch (error) {
