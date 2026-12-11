@@ -48,7 +48,7 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [x] Protect conversation API routes with authenticated database-backed sessions and same-origin mutation checks
 - [x] Add frontend signup/login UI and connect it to the session APIs
 - [x] Connect signed-in frontend conversation list, message loading, append, edit, retry/regeneration, search, rename, pagination, and deletion to the protected API (database provisioning still pending)
-- [ ] Decide and implement authenticated access for AI generation
+- [x] Add configurable database-backed authentication requirement for regular and streaming AI generation (`CHAT_AUTH_REQUIRED=true`; guest mode remains default)
 - [ ] Add email verification and password reset
 - [ ] Add user profiles and account settings
 - [x] Store, list, rename, paginate, and delete conversations/messages through owner-scoped authenticated API routes
