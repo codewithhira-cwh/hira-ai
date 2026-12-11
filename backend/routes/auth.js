@@ -13,10 +13,12 @@ import {
   updateUserProfile,
   updatePasswordAndRevokeSessions,
   exportUserData,
-  permanentlyDeleteUser
+  permanentlyDeleteUser,
+  listUserFileStorageKeys
 } from "../db/repositories.js";
 import { sendAccountEmail } from "../services/email.js";
 import { isDatabaseConfigured } from "../db/pool.js";
+import { removeStoredUpload } from "../services/file-storage.js";
 
 const router = Router();
 const scrypt = promisify(scryptCallback);
@@ -393,8 +395,12 @@ router.delete("/account", allowRequest, databaseRequired, async (req, res) => {
     if (!user || !(await verifyPassword(password, user.passwordHash))) {
       return res.status(400).json({ error: "Password is incorrect." });
     }
+    const fileKeys = await listUserFileStorageKeys({ userId: session.user_id });
     const deleted = await permanentlyDeleteUser({ userId: session.user_id });
     if (!deleted) return res.status(404).json({ error: "Account not found." });
+    await Promise.all(fileKeys.map((key) => removeStoredUpload(key).catch((fileError) => {
+      console.error("[HIRA AI account file cleanup]", fileError.message);
+    })));
     clearSessionCookie(res);
     return res.json({ ok: true, accountDeleted: true, associatedDataDeleted: true });
   } catch (error) {
