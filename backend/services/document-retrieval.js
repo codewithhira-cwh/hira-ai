@@ -42,7 +42,7 @@ export function rankDocumentChunks(chunks, query, {
     }
     return { ...doc.chunk, score };
   }).filter((item) => item.score > 0)
-    .sort((a, b) => b.score - a.score || a.chunkIndex - b.chunkIndex);
+    .sort((a, b) => b.score - a.score || (a.chunkIndex ?? a.chunk_index ?? 0) - (b.chunkIndex ?? b.chunk_index ?? 0));
   const selected = [];
   let used = 0;
   for (const item of ranked) {
