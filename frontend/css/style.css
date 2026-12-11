@@ -202,3 +202,32 @@ body[data-theme="light"] .auth-tabs{background:#eee}
 body[data-theme="light"] .auth-tab{color:#666}
 body[data-theme="light"] .auth-tab.active{background:#ddd5f2;color:#35245d}
 @media(max-width:700px){.account-button{padding:6px 8px;font-size:10px}.auth-panel{padding:18px}}
+
+
+/* Conversation search and sidebar actions */
+.chat-search {
+  display: block;
+  width: calc(100% - 28px);
+  margin: 0 14px 10px;
+  padding: 9px 11px;
+  color: var(--text);
+  background: var(--surface, #202020);
+  border: 1px solid var(--border, #383838);
+  border-radius: 9px;
+  font: inherit;
+  font-size: 13px;
+}
+.chat-search:focus { outline: 2px solid var(--accent, #777); outline-offset: 1px; }
+.recent-chat-item { display: flex; align-items: center; gap: 2px; }
+.recent-chat-item .recent-chat-open { min-width: 0; flex: 1; }
+.recent-chat-rename {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 30px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+}
+.recent-chat-rename:hover { color: var(--text); background: var(--hover, #303030); }
