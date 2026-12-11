@@ -83,6 +83,43 @@ router.post("/", async (req, res) => {
   }
 });
 
+
+router.post("/compare", async (req, res) => {
+  const ip = req.ip || req.socket.remoteAddress || "unknown";
+  if (!withinRateLimit(ip)) return rateLimitResponse(res);
+  const messages = validateMessages(req.body?.messages);
+  if (!messages || messages.length !== 1 || messages[0].role !== "user") {
+    return res.status(400).json({ error: "Comparison requires one user prompt with up to 8,000 characters." });
+  }
+  const selections = req.body?.models;
+  if (!Array.isArray(selections) || selections.length < 2 || selections.length > 3 ||
+      !selections.every((item) => item && typeof item.providerId === "string" &&
+        /^[a-z0-9_-]{1,40}$/i.test(item.providerId) &&
+        typeof item.model === "string" && item.model.length > 0 && item.model.length <= 120)) {
+    return res.status(400).json({ error: "Choose between two and three valid provider/model pairs." });
+  }
+  const unique = new Set(selections.map((item) => item.providerId + "::" + item.model));
+  if (unique.size !== selections.length) return res.status(400).json({ error: "Choose different models to compare." });
+  try {
+    const results = await Promise.all(selections.map(async (selection) => {
+      try {
+        const result = await generateReplyWithMetadata(messages, { ...selection, allowFallback: false });
+        return { ...result, ok: true };
+      } catch (error) {
+        return {
+          providerId: selection.providerId,
+          model: selection.model,
+          ok: false,
+          error: publicErrorMessage(error)
+        };
+      }
+    }));
+    return res.json({ results });
+  } catch (error) {
+    return sendError(res, error);
+  }
+});
+
 router.post("/stream", async (req, res) => {
   const ip = req.ip || req.socket.remoteAddress || "unknown";
   if (!withinRateLimit(ip)) return res.status(429).json({ error: "Too many requests. Please wait a minute and try again." });
