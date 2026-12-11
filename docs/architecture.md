@@ -1,22 +1,23 @@
 # HIRA AI Architecture
 
-## Initial shape
+## Current MVP
 
-- **Frontend:** responsive HTML, CSS, and browser JavaScript.
-- **Backend:** Node.js + Express API. Provider calls remain server-side.
-- **Database:** relational schema outline in `database/schema.sql`; production provider to be selected later.
-- **Deployment:** frontend and API can be deployed together initially; split only when needed.
+- **Frontend:** responsive HTML, CSS, browser JavaScript.
+- **Backend:** Node.js 20+ and Express.
+- **Provider adapter:** OpenAI-compatible Chat Completions endpoint, called only from the server.
+- **Secrets:** environment variables on the server; never in browser code or Git.
+- **Persistence:** conversation schema is planned; chat history currently lives in the browser session only.
 
-## Request flow
+## Chat request flow
 
-1. Browser sends a request to the HIRA AI API.
-2. API validates the request and user/session.
-3. A provider adapter calls the selected AI service using server-side secrets.
-4. API returns the response and persists conversation history.
+1. Browser posts a message history to `POST /api/chat`.
+2. Express validates roles, message lengths, history size, and a basic per-IP request limit.
+3. The provider adapter sends the request using server-side credentials.
+4. The API returns the assistant response to the browser.
 
-## Security boundaries
+## Security and production gaps
 
-- Never put provider API keys in frontend JavaScript.
-- Validate input size and request shape.
-- Add authentication, rate limits, and ownership checks before storing real user data.
-- Keep secrets in local environment variables or deployment secret storage.
+- The current per-IP rate limiter is in-memory and resets on restart; replace it with a shared store for production.
+- Add authentication, per-user quotas, CSRF/origin protections as appropriate, and durable conversation storage before public launch.
+- Configure secrets in the deployment platform, not in the repository.
+- Provider errors are sanitized before returning to the browser.
