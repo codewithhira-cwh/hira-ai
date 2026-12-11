@@ -699,7 +699,9 @@ export async function replaceUserFileChunks({ userId, fileId, chunks }) {
   if (!userId || !fileId || !Array.isArray(chunks) || chunks.length < 1 || chunks.length > 200 ||
       !chunks.every((chunk, index) => chunk && chunk.chunkIndex === index &&
         typeof chunk.content === "string" && chunk.content.trim().length > 0 &&
-        chunk.content.length <= 4000 && chunk.charCount === chunk.content.length)) {
+        chunk.content.length <= 4000 && chunk.charCount === chunk.content.length &&
+        (chunk.embedding === null || chunk.embedding === undefined ||
+          (Array.isArray(chunk.embedding) && chunk.embedding.length >= 8 && chunk.embedding.length <= 8192 && chunk.embedding.every(Number.isFinite))))) {
     throw new TypeError("A valid bounded list of document chunks is required.");
   }
   const client = await db.connect();
@@ -719,9 +721,10 @@ export async function replaceUserFileChunks({ userId, fileId, chunks }) {
     await client.query("DELETE FROM user_file_chunks WHERE file_id = $1 AND user_id = $2", [fileId, userId]);
     for (const chunk of chunks) {
       await client.query(
-        `INSERT INTO user_file_chunks (id, file_id, user_id, chunk_index, content, char_count)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
-        [randomUUID(), fileId, userId, chunk.chunkIndex, chunk.content, chunk.charCount]
+        `INSERT INTO user_file_chunks (id, file_id, user_id, chunk_index, content, char_count, embedding, embedding_model)
+         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)`,
+        [randomUUID(), fileId, userId, chunk.chunkIndex, chunk.content, chunk.charCount,
+          chunk.embedding ? JSON.stringify(chunk.embedding) : null, chunk.embedding ? (chunk.embeddingModel || null) : null]
       );
     }
     await client.query("COMMIT");
@@ -754,7 +757,7 @@ export async function getUserFileChunksForChat({ userId, fileIds }) {
     throw new TypeError("One to three valid file IDs are required.");
   }
   const result = await db.query(
-    `SELECT c.file_id, c.chunk_index, c.content, f.original_name
+    `SELECT c.file_id, c.chunk_index, c.content, c.embedding, c.embedding_model, f.original_name
      FROM user_file_chunks c
      INNER JOIN user_files f ON f.id = c.file_id AND f.user_id = c.user_id
      WHERE c.user_id = $1 AND c.file_id = ANY($2::uuid[])
