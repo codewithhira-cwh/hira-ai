@@ -43,6 +43,7 @@ export const uploadUserFile=multer({
   fileFilter:(_req,file,cb)=>{const ext=path.extname(file.originalname||"").toLowerCase();if(!TYPES[ext]||file.mimetype!==TYPES[ext]){const error=new Error("Choose a PDF, DOCX, or TXT file with a matching file type.");error.code="UNSUPPORTED_FILE";return cb(error);}cb(null,true);}
 }).single("file");
 export async function validateStoredUpload(file){
+  await chmod(file.path,0o600);
   const ext=path.extname(file.filename).toLowerCase();const bytes=await readFile(file.path);const type=inspectFileBuffer(bytes,ext);
   return{storageKey:file.filename,mimeType:type.mime,size:bytes.length,sha256:createHash("sha256").update(bytes).digest("hex")};
 }
