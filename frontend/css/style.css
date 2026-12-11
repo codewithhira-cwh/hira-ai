@@ -58,3 +58,9 @@ body[data-theme="light"] .provider-vault,body[data-theme="light"] .provider-cred
 .memory-actions .memory-delete{color:#e89b9b;border-color:#b85a5a66}
 body[data-theme="light"] .memory-manager textarea,body[data-theme="light"] .memory-manager select{background:#fff;color:#222;border-color:#00000025}
 body[data-theme="light"] .memory-item{border-color:#00000020}
+
+
+.memory-manager #memory-project-name,.memory-manager #memory-project-context{box-sizing:border-box;width:100%;padding:10px;border:1px solid #ffffff25;border-radius:8px;background:#202020;color:inherit;font:inherit}
+.memory-manager #memory-project-context{margin:5px 0 8px}
+.memory-manager #memory-project-name[hidden]{display:none}
+body[data-theme="light"] .memory-manager #memory-project-name,body[data-theme="light"] .memory-manager #memory-project-context{background:#fff;color:#222;border-color:#00000025}
