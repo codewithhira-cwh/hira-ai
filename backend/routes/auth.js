@@ -6,8 +6,12 @@ import {
   findUserByEmail,
   createSession,
   findActiveSession,
-  revokeSession
+  revokeSession,
+  createOneTimeToken,
+  consumeEmailVerificationToken,
+  consumePasswordResetToken
 } from "../db/repositories.js";
+import { sendAccountEmail } from "../services/email.js";
 import { isDatabaseConfigured } from "../db/pool.js";
 
 const router = Router();
@@ -26,6 +30,19 @@ router.use((_req, res, next) => {
 
 function hashToken(token) {
   return createHash("sha256").update(token).digest("hex");
+}
+
+function createOneTimeSecret() {
+  const token = randomBytes(32).toString("base64url");
+  return { token, tokenHash: hashToken(token) };
+}
+
+async function sendVerification(user) {
+  const { token, tokenHash } = createOneTimeSecret();
+  await createOneTimeToken({ kind: "verification", userId: user.id, tokenHash, expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000) });
+  if (!process.env.APP_BASE_URL) return false;
+  const link = new URL("/verify-email?token=" + encodeURIComponent(token), process.env.APP_BASE_URL).toString();
+  return sendAccountEmail({ to: user.email, subject: "Verify your HIRA AI email", text: "Verify your HIRA AI email within 24 hours: " + link });
 }
 
 async function hashPassword(password) {
@@ -148,7 +165,10 @@ router.post("/signup", allowRequest, async (req, res) => {
     const passwordHash = await hashPassword(password);
     const user = await createUser({ email, passwordHash, displayName });
     await issueSession(user, res);
-    return res.status(201).json({ ok: true, user });
+    let verificationEmailSent = false;
+    try { verificationEmailSent = await sendVerification(user); }
+    catch (mailError) { console.error("[HIRA AI verification email]", mailError.message); }
+    return res.status(201).json({ ok: true, user, verificationEmailSent });
   } catch (error) {
     if (error.code === "23505") return res.status(409).json({ error: "An account with that email already exists." });
     console.error("[HIRA AI auth signup]", error.message);
@@ -227,6 +247,70 @@ router.post("/logout", allowRequest, databaseRequired, async (req, res) => {
   } catch (error) {
     console.error("[HIRA AI auth logout]", error.message);
     return res.status(500).json({ error: "Logout could not be completed." });
+  }
+});
+
+router.post("/request-verification", allowRequest, databaseRequired, async (req, res) => {
+  const token = getCookie(req, SESSION_COOKIE);
+  if (!token || !/^[A-Za-z0-9_-]{40,50}$/.test(token)) return res.status(401).json({ error: "Sign in to request email verification." });
+  try {
+    const session = await findActiveSession(hashToken(token));
+    if (!session) return res.status(401).json({ error: "Your session is invalid or expired." });
+    if (session.email_verified_at) return res.json({ ok: true, alreadyVerified: true });
+    const sent = await sendVerification({ id: session.user_id, email: session.email });
+    return res.status(202).json({ ok: true, emailSent: sent });
+  } catch (error) {
+    console.error("[HIRA AI verification request]", error.message);
+    return res.status(500).json({ error: "Could not request email verification." });
+  }
+});
+
+router.post("/verify-email", allowRequest, databaseRequired, async (req, res) => {
+  const token = req.body?.token;
+  if (typeof token !== "string" || !/^[A-Za-z0-9_-]{40,50}$/.test(token)) return res.status(400).json({ error: "A valid verification token is required." });
+  try {
+    const verified = await consumeEmailVerificationToken(hashToken(token));
+    if (!verified) return res.status(400).json({ error: "This verification link is invalid, expired, or already used." });
+    return res.json({ ok: true, emailVerified: true });
+  } catch (error) {
+    console.error("[HIRA AI email verification]", error.message);
+    return res.status(500).json({ error: "Email verification could not be completed." });
+  }
+});
+
+router.post("/forgot-password", allowRequest, databaseRequired, async (req, res) => {
+  const email = req.body?.email;
+  if (typeof email !== "string" || email.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email.trim())) return res.status(400).json({ error: "Enter a valid email address." });
+  try {
+    const user = await findUserByEmail(email);
+    if (user && user.status === "active") {
+      const { token, tokenHash } = createOneTimeSecret();
+      await createOneTimeToken({ kind: "password-reset", userId: user.id, tokenHash, expiresAt: new Date(Date.now() + 30 * 60 * 1000) });
+      if (process.env.APP_BASE_URL) {
+        const link = new URL("/reset-password?token=" + encodeURIComponent(token), process.env.APP_BASE_URL).toString();
+        try { await sendAccountEmail({ to: user.email, subject: "Reset your HIRA AI password", text: "This reset link expires in 30 minutes: " + link }); }
+        catch (mailError) { console.error("[HIRA AI password email]", mailError.message); }
+      }
+    }
+    return res.status(202).json({ ok: true, message: "If an active account exists, reset instructions will be sent when email delivery is configured." });
+  } catch (error) {
+    console.error("[HIRA AI password reset request]", error.message);
+    return res.status(500).json({ error: "Could not process the password reset request." });
+  }
+});
+
+router.post("/reset-password", allowRequest, databaseRequired, async (req, res) => {
+  const { token, password } = req.body || {};
+  if (typeof token !== "string" || !/^[A-Za-z0-9_-]{40,50}$/.test(token) || typeof password !== "string" || password.length < PASSWORD_MIN_LENGTH || password.length > 128) return res.status(400).json({ error: "Provide a valid reset token and a password of 12–128 characters." });
+  try {
+    const passwordHash = await hashPassword(password);
+    const changed = await consumePasswordResetToken({ tokenHash: hashToken(token), passwordHash });
+    if (!changed) return res.status(400).json({ error: "This password reset link is invalid, expired, or already used." });
+    clearSessionCookie(res);
+    return res.json({ ok: true, passwordReset: true, sessionsRevoked: true });
+  } catch (error) {
+    console.error("[HIRA AI password reset]", error.message);
+    return res.status(500).json({ error: "Password could not be reset. Please try again." });
   }
 });
 
