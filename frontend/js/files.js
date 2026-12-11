@@ -148,7 +148,7 @@ function renderFiles(){
     finally{versionsButton.disabled=false;versionsButton.textContent="Versions";}
    });
    newVersionButton.addEventListener("click",()=>{
-    const picker=document.createElement("input");picker.type="file";picker.accept="."+((file.original_name.match(/\\.([^.]+)$/)||[])[1]||"");
+    const picker=document.createElement("input");picker.type="file";picker.accept="."+((file.original_name.split(".").pop()||"").toLowerCase());
     picker.addEventListener("change",async()=>{
      if(!picker.files?.length)return;
      newVersionButton.disabled=true;newVersionButton.textContent="Uploading…";
