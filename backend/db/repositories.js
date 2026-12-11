@@ -634,6 +634,7 @@ export async function browseUserFiles({userId,query="",collection="all",cursor=n
   const safeLimit=Math.min(Math.max(Number.parseInt(limit,10)||50,1),100);
   if(!userId||!["all","unsorted"].includes(collection)&&! /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(collection))
     throw new TypeError("A valid account and collection filter are required.");
+  const collectionId=collection!=="all"&&collection!=="unsorted"?collection:null;
   let before=null;
   if(cursor){
     try{
@@ -651,11 +652,11 @@ export async function browseUserFiles({userId,query="",collection="all",cursor=n
      WHERE user_id=$1
        AND ($2::text='' OR search_vector @@ websearch_to_tsquery('simple',$2))
        AND ($3::text='all' OR ($3::text='unsorted' AND collection_id IS NULL)
-            OR collection_id=$3::uuid)
-       AND ($4::timestamptz IS NULL OR (created_at,id)<($4::timestamptz,$5::uuid))
+            OR ($3::text NOT IN ('all','unsorted') AND collection_id=$4::uuid))
+       AND ($5::timestamptz IS NULL OR (created_at,id)<($5::timestamptz,$6::uuid))
      ORDER BY created_at DESC,id DESC
-     LIMIT $6`,
-    [userId,cleanQuery,collection,before?.createdAt||null,before?.id||null,safeLimit+1]
+     LIMIT $7`,
+    [userId,cleanQuery,collection,collectionId,before?.createdAt||null,before?.id||null,safeLimit+1]
   );
   const hasMore=result.rows.length>safeLimit;
   const files=result.rows.slice(0,safeLimit).map(({search_rank,...file})=>file);
