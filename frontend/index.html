@@ -32,7 +32,7 @@
           <span class="mobile-brand">HIRA AI</span>
           <button class="model-select" type="button" aria-label="Current model">HIRA AI <span>⌄</span></button>
         </div>
-        <div class="top-actions"><button class="settings-toggle" id="settings-open" type="button" aria-keyshortcuts="Control+, Meta+," aria-label="Open settings" title="Settings">⚙</button><button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to light mode" title="Switch to light mode" aria-pressed="false">☼</button><span class="status" id="api-status"><i></i> CONNECTING</span><button class="share-button" id="share-button" type="button" title="Share this conversation" aria-label="Share this conversation" disabled>↗ <span>Share</span></button></div>
+        <div class="top-actions"><button class="account-button" id="auth-open" type="button">Sign in</button><button class="settings-toggle" id="settings-open" type="button" aria-keyshortcuts="Control+, Meta+," aria-label="Open settings" title="Settings">⚙</button><button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to light mode" title="Switch to light mode" aria-pressed="false">☼</button><span class="status" id="api-status"><i></i> CONNECTING</span><button class="share-button" id="share-button" type="button" title="Share this conversation" aria-label="Share this conversation" disabled>↗ <span>Share</span></button></div>
       </header>
       <section class="chat-area" aria-label="AI chat">
         <div class="messages" id="messages" aria-live="polite" aria-relevant="additions text" aria-atomic="false">
@@ -59,6 +59,36 @@
     </main>
   </div>
 
+  <div class="auth-overlay" id="auth-overlay" hidden>
+    <section class="auth-panel" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+      <header class="auth-header">
+        <div><span class="auth-brand-mark">H</span><h2 id="auth-title">Welcome to HIRA AI</h2><p id="auth-subtitle">Sign in to your personal AI workspace.</p></div>
+        <button class="auth-close" id="auth-close" type="button" aria-label="Close account window">×</button>
+      </header>
+      <div class="auth-tabs" role="tablist" aria-label="Account action">
+        <button class="auth-tab active" id="login-tab" type="button" role="tab" aria-selected="true">Login</button>
+        <button class="auth-tab" id="signup-tab" type="button" role="tab" aria-selected="false">Create account</button>
+      </div>
+      <form class="auth-form" id="auth-form">
+        <label id="display-name-label" for="auth-display-name" hidden>Display name</label>
+        <input id="auth-display-name" name="displayName" type="text" maxlength="80" autocomplete="name" placeholder="Your name" hidden>
+        <label for="auth-email">Email</label>
+        <input id="auth-email" name="email" type="email" maxlength="254" autocomplete="email" placeholder="you@example.com" required>
+        <label for="auth-password">Password</label>
+        <input id="auth-password" name="password" type="password" minlength="12" maxlength="128" autocomplete="current-password" placeholder="At least 12 characters" required>
+        <p class="auth-message" id="auth-message" role="status" aria-live="polite"></p>
+        <button class="auth-submit" id="auth-submit" type="submit">Sign in</button>
+      </form>
+      <div class="auth-account" id="auth-account" hidden>
+        <div class="auth-user-avatar" id="auth-user-avatar">H</div>
+        <b id="auth-user-name">Account</b>
+        <span id="auth-user-email"></span>
+        <button class="auth-submit auth-logout" id="auth-logout" type="button">Sign out</button>
+      </div>
+      <p class="auth-footnote">Your password is securely hashed on the server. Never share it with anyone.</p>
+    </section>
+  </div>
+
   <div class="settings-overlay" id="settings-overlay" hidden>
     <section class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settings-title">
       <header class="settings-header">
@@ -81,6 +111,6 @@
     </section>
   </div>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js" defer></script>
-  <script src="/js/app.js" type="module"></script>
+  <script src="/js/auth.js" type="module"></script>\n  <script src="/js/app.js" type="module"></script>
 </body>
 </html>
