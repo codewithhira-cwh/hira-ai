@@ -12,6 +12,7 @@ let allFiles=[];
 let collections=[];
 let nextFileCursor=null;
 let filePageLoading=false;
+let pendingFileReload=false;
 const selectedFileIds=new Set();
 async function fileRequest(url,options={}){
  const response=await fetch(url,{credentials:"same-origin",...options});
@@ -67,7 +68,7 @@ function addChunkButton(file,actions){
  return chunkButton;
 }
 async function loadFiles({append=false}={}){
- if(filePageLoading)return;
+ if(filePageLoading){if(!append)pendingFileReload=true;return;}
  filePageLoading=true;
  if(!append){nextFileCursor=null;allFiles=[];list.replaceChildren();selectedFileIds.clear();}
  try{
@@ -80,7 +81,10 @@ async function loadFiles({append=false}={}){
  }catch(error){
   if(!append)allFiles=[];
   const note=document.createElement("p");note.textContent=error.message||"File storage is unavailable until database and private storage are configured.";list.replaceChildren(note);
- }finally{filePageLoading=false;}
+ }finally{
+  filePageLoading=false;
+  if(pendingFileReload){pendingFileReload=false;loadFiles();}
+ }
 }
 function renderFiles(){
  list.replaceChildren();selectedFileIds.clear();
@@ -97,7 +101,14 @@ function renderFiles(){
   bulkDelete.addEventListener("click",async()=>{
    const ids=[...selectedFileIds];if(!ids.length||!window.confirm("Permanently delete "+ids.length+" selected file(s)? Their searchable chunks will also be removed."))return;
    bulkDelete.disabled=true;bulkDelete.textContent="Deleting…";
-   try{const result=await fileRequest("/api/files/bulk-delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileIds:ids})});message.textContent=result.deletedCount+" file(s) deleted."+(result.failedCleanup?" "+result.failedCleanup+" storage cleanup(s) need attention.":"");await loadFiles();}
+   try{
+    let deletedCount=0,failedCleanup=0;
+    for(let index=0;index<ids.length;index+=25){
+     const result=await fileRequest("/api/files/bulk-delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileIds:ids.slice(index,index+25)})});
+     deletedCount+=result.deletedCount||0;failedCleanup+=result.failedCleanup||0;
+    }
+    message.textContent=deletedCount+" file(s) deleted."+(failedCleanup?" "+failedCleanup+" storage cleanup(s) need attention.":"");await loadFiles();
+   }
    catch(error){message.textContent=error.message||"Bulk delete failed.";bulkDelete.disabled=false;bulkDelete.textContent="Delete selected";}
   });
   toolbar.append(selectAllLabel,count,bulkDelete);list.append(toolbar);
