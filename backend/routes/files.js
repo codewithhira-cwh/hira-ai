@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
-import { createUserFile, listUserFiles, getUserFile, renameUserFile, getUserFileTextPreview, deleteUserFile, saveUserFileExtraction, markUserFileExtractionFailed, getExtractedUserFileForChunking, replaceUserFileChunks, getUserFileChunkSummary } from "../db/repositories.js";
+import { createUserFile, listUserFiles, getUserFile, renameUserFile, deleteUserFiles, getUserFileTextPreview, deleteUserFile, saveUserFileExtraction, markUserFileExtractionFailed, getExtractedUserFileForChunking, replaceUserFileChunks, getUserFileChunkSummary } from "../db/repositories.js";
 import { extractDocumentText } from "../services/document-extractor.js";
 import { chunkDocumentText } from "../services/document-chunker.js";
 import { createLocalEmbeddings, isLocalEmbeddingConfigured } from "../services/local-embeddings.js";
@@ -136,6 +136,21 @@ router.get("/:fileId", async(req,res)=>{
   if(!UUID.test(req.params.fileId)) return res.status(400).json({error:"A valid file ID is required."});
   try { const file=await getUserFile({userId:req.user.id,fileId:req.params.fileId}); if(!file)return res.status(404).json({error:"File not found."}); const {storage_key,...publicFile}=file; return res.set("Cache-Control","no-store").json({ok:true,file:publicFile}); }
   catch(error){console.error("[HIRA AI file metadata]",error.message);return res.status(503).json({error:"File metadata is unavailable."});}
+});
+router.post("/bulk-delete",async(req,res)=>{
+  const fileIds=req.body?.fileIds;
+  if(!Array.isArray(fileIds)||fileIds.length<1||fileIds.length>25)
+    return res.status(400).json({error:"Select between 1 and 25 files."});
+  try {
+    const deleted=await deleteUserFiles({userId:req.user.id,fileIds});
+    const results=await Promise.allSettled(deleted.map(file=>removeStoredUpload(file.storage_key)));
+    const failedCleanup=results.filter(result=>result.status==="rejected").length;
+    return res.set("Cache-Control","no-store").json({ok:true,deletedCount:deleted.length,failedCleanup});
+  } catch(error) {
+    if(error instanceof TypeError)return res.status(400).json({error:error.message});
+    console.error("[HIRA AI bulk file delete]",error.message);
+    return res.status(503).json({error:"Selected files could not be deleted."});
+  }
 });
 router.delete("/:fileId",async(req,res)=>{
   if(!UUID.test(req.params.fileId))return res.status(400).json({error:"A valid file ID is required."});
