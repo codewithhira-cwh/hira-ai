@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, readFile, unlink } from "node:fs/promises";
+import { chmod, mkdir, readFile, unlink } from "node:fs/promises";
 import path from "node:path";
 import multer from "multer";
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -33,7 +33,7 @@ export function inspectFileBuffer(buffer,extension) {
   }
   throw new Error("Only PDF, DOCX, and TXT files are supported.");
 }
-async function ensurePrivateDirectory(){const dir=getPrivateFileDirectory();await mkdir(dir,{recursive:true,mode:0o700});return dir;}
+async function ensurePrivateDirectory(){const dir=getPrivateFileDirectory();await mkdir(dir,{recursive:true,mode:0o700});await chmod(dir,0o700);return dir;}
 const disk=multer.diskStorage({
   destination:async(_req,_file,cb)=>{try{cb(null,await ensurePrivateDirectory());}catch(error){cb(error);}},
   filename:(_req,file,cb)=>cb(null,randomUUID()+path.extname(file.originalname||"").toLowerCase())
