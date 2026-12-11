@@ -79,3 +79,10 @@ body[data-theme="light"] .memory-manager #memory-project-name,body[data-theme="l
 .file-delete{flex:none;border:1px solid #b85a5a66;border-radius:7px;background:transparent;color:#e89b9b;padding:6px 9px;font-size:12px}
 body[data-theme="light"] .file-manager input[type=file]{background:#fff;color:#222;border-color:#00000025}
 body[data-theme="light"] .file-item{border-color:#00000020}
+
+.file-actions{display:flex;align-items:center;gap:7px;flex:none}
+.file-extract{border:1px solid #ffffff30;border-radius:7px;background:transparent;color:inherit;padding:6px 9px;font-size:12px}
+.file-preview{grid-column:1/-1;max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;border-radius:8px;background:#00000025;font-size:11px;line-height:1.5}
+.file-item{flex-wrap:wrap}
+.file-item .file-preview{flex-basis:100%;width:100%;box-sizing:border-box}
+body[data-theme="light"] .file-preview{background:#00000008}
