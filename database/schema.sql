@@ -208,8 +208,6 @@ CREATE TABLE IF NOT EXISTS user_file_versions (
   mime_type TEXT NOT NULL CHECK (mime_type IN ('application/pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document','text/plain')),
   file_size BIGINT NOT NULL CHECK (file_size BETWEEN 1 AND 10485760),
   sha256 CHAR(64) NOT NULL CHECK (sha256 ~ '^[a-f0-9]{64}-- HIRA AI owner-scoped document chunks (migration 008).
-ALTER TABLE user_files
-  ADD CONSTRAINT user_files_id_user_unique UNIQUE (id, user_id);
 CREATE TABLE IF NOT EXISTS user_file_chunks (
   id UUID PRIMARY KEY,
   file_id UUID NOT NULL,
