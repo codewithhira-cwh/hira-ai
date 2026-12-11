@@ -19,6 +19,11 @@ const authBuckets = new Map();
 const AUTH_WINDOW_MS = 15 * 60 * 1000;
 const AUTH_MAX_ATTEMPTS = 10;
 
+router.use((_req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  next();
+});
+
 function hashToken(token) {
   return createHash("sha256").update(token).digest("hex");
 }
@@ -124,7 +129,7 @@ async function issueSession(user, res) {
   setSessionCookie(res, token);
 }
 
-router.post("/signup", allowRequest, databaseRequired, async (req, res) => {
+router.post("/signup", allowRequest, async (req, res) => {
   const { email, password, displayName = "" } = req.body || {};
   if (typeof email !== "string" || email.length > 254 ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
@@ -133,6 +138,10 @@ router.post("/signup", allowRequest, databaseRequired, async (req, res) => {
     return res.status(400).json({
       error: "Enter a valid email, a password of 12–128 characters, and a display name up to 80 characters."
     });
+  }
+
+  if (!isDatabaseConfigured()) {
+    return res.status(503).json({ error: "Account services are not available until the database is configured." });
   }
 
   try {
@@ -147,11 +156,14 @@ router.post("/signup", allowRequest, databaseRequired, async (req, res) => {
   }
 });
 
-router.post("/login", allowRequest, databaseRequired, async (req, res) => {
+router.post("/login", allowRequest, async (req, res) => {
   const { email, password } = req.body || {};
   if (typeof email !== "string" || email.length > 254 ||
       typeof password !== "string" || password.length > 128) {
     return res.status(400).json({ error: "Enter your email and password." });
+  }
+  if (!isDatabaseConfigured()) {
+    return res.status(503).json({ error: "Account services are not available until the database is configured." });
   }
 
   try {
