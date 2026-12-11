@@ -616,6 +616,35 @@ export async function listUserFiles({userId,limit=25}) {
 export async function getUserFile({userId,fileId}) {
   const db=requireDatabase();const result=await db.query(`SELECT id,original_name,storage_key,mime_type,file_size,sha256,extraction_status,extracted_chars,created_at FROM user_files WHERE id=$1 AND user_id=$2 LIMIT 1`,[fileId,userId]);return result.rows[0]||null;
 }
+
+export async function getCompletedUserFilesForChat({ userId, fileIds, maxChars = 20000 }) {
+  const db = requireDatabase();
+  if (!userId || !Array.isArray(fileIds) || fileIds.length < 1 || fileIds.length > 3 ||
+      !fileIds.every((id) => typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) ||
+      new Set(fileIds).size !== fileIds.length || !Number.isInteger(maxChars) || maxChars < 1 || maxChars > 20000) {
+    throw new TypeError("One to three valid file IDs and a bounded context size are required.");
+  }
+  const result = await db.query(
+    `SELECT id, original_name, extracted_text, extracted_chars
+     FROM user_files
+     WHERE user_id = $1 AND id = ANY($2::uuid[]) AND extraction_status = 'completed'
+       AND extracted_text IS NOT NULL
+     ORDER BY array_position($2::uuid[], id)`,
+    [userId, fileIds]
+  );
+  if (result.rows.length !== fileIds.length) {
+    const error = new Error("One or more selected files are unavailable or have not been extracted.");
+    error.status = 400;
+    throw error;
+  }
+  const totalChars = result.rows.reduce((sum, file) => sum + file.extracted_text.length, 0);
+  if (totalChars > maxChars) {
+    const error = new Error("Selected document text exceeds the 20,000-character chat limit. Attach fewer or shorter documents.");
+    error.status = 413;
+    throw error;
+  }
+  return result.rows;
+}
 export async function deleteUserFile({userId,fileId}) {
   const db=requireDatabase();const result=await db.query("DELETE FROM user_files WHERE id=$1 AND user_id=$2 RETURNING storage_key",[fileId,userId]);return result.rows[0]||null;
 }
