@@ -299,3 +299,6 @@ body[data-theme="light"] .source-card{background:#fff;border-color:#00000020}
 .file-version-list{grid-column:2/-1;display:grid;gap:7px;margin:8px 0;padding:10px;border:1px solid var(--border);border-radius:9px;background:var(--surface)}
 .file-version-row{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px}
 .file-version-row small{color:var(--muted)}
+
+.file-version-restore{border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--text);padding:5px 8px;font-size:11px}
+.file-version-restore:disabled{opacity:.55;cursor:wait}
