@@ -212,3 +212,23 @@ test("authentication rejects weak signup passwords before database access", asyn
   assert.equal(response.status, 400);
   assert.match((await response.json()).error, /12–128 characters/i);
 });
+
+
+test("conversation API requires a configured database before session lookup", async () => {
+  const response = await fetch(`${baseUrl}/api/conversations`);
+  assert.equal(response.status, 503);
+  assert.match((await response.json()).error, /database is configured/i);
+});
+
+test("conversation mutations reject cross-origin requests", async () => {
+  const response = await fetch(`${baseUrl}/api/conversations`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      origin: "https://attacker.example.test"
+    },
+    body: JSON.stringify({ title: "Should not be created" })
+  });
+  assert.equal(response.status, 403);
+  assert.match((await response.json()).error, /origin/i);
+});
