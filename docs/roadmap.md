@@ -88,7 +88,9 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [ ] Add durable object-storage adapter and production retention/backup policy
 - [x] Extract text from PDF, DOCX, and TXT files with 100-page PDF and 200,000-character output limits; keep full extracted text private per account\n- [x] Attach up to three owner-scoped extracted documents to regular and streaming chat with a 20,000-character context limit and untrusted-document boundaries
 - [ ] Add image understanding through supported providers
-- [x] Add deterministic overlapping document chunking with a 200-chunk bound and authenticated owner-scoped chunk storage (migration 008; tests added, not run)\n- [x] Add local keyword relevance ranking with bounded retrieved context and document/chunk source labels (tests added, not run)\n- [ ] Add semantic embeddings and vector retrieval
+- [x] Add deterministic overlapping document chunking with a 200-chunk bound and authenticated owner-scoped chunk storage (migration 008; tests added, not run)
+- [x] Add local keyword relevance ranking with bounded retrieved context and document/chunk source labels (tests added, not run)
+- [ ] Add semantic embeddings and vector retrieval
 - [ ] Add file and knowledge-base management controls
 
 ## Phase 6 — Voice and AI agents
