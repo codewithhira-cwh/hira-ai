@@ -96,7 +96,7 @@ router.get("/:fileId/preview", async (req, res) => {
   if (!UUID.test(req.params.fileId)) return res.status(400).json({ error: "A valid file ID is required." });
   const rawOffset = req.query.offset === undefined ? "0" : String(req.query.offset);
   const rawLimit = req.query.limit === undefined ? "12000" : String(req.query.limit);
-  if (!/^\\d{1,6}$/.test(rawOffset) || !/^\\d{1,5}$/.test(rawLimit)) return res.status(400).json({ error: "Invalid preview range." });
+  if (!/^\d{1,6}$/.test(rawOffset) || !/^\d{1,5}$/.test(rawLimit)) return res.status(400).json({ error: "Invalid preview range." });
   const offset = Number(rawOffset);
   const limit = Number(rawLimit);
   if (offset > 200000 || limit < 1 || limit > 12000) return res.status(400).json({ error: "Preview range is outside the allowed limit." });
