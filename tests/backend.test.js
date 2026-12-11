@@ -263,3 +263,36 @@ test("conversation mutations reject cross-origin requests", async () => {
   assert.equal(response.status, 403);
   assert.match((await response.json()).error, /origin/i);
 });
+
+
+test("memory API requires a database-backed signed-in session", async () => {
+  const response = await fetch(`${baseUrl}/api/memory`);
+  assert.equal(response.status, 503);
+  assert.match((await response.json()).error, /database is configured/i);
+});
+
+test("memory mutations reject cross-origin requests before account access", async () => {
+  const response = await fetch(`${baseUrl}/api/memory/settings`, {
+    method: "PATCH",
+    headers: {
+      "content-type": "application/json",
+      origin: "https://attacker.example.test"
+    },
+    body: JSON.stringify({ enabled: true })
+  });
+  assert.equal(response.status, 403);
+  assert.match((await response.json()).error, /origin/i);
+});
+
+test("requesting memory context requires a database-backed session", async () => {
+  const response = await fetch(`${baseUrl}/api/chat`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-forwarded-for": "198.51.100.51" },
+    body: JSON.stringify({
+      useMemory: true,
+      messages: [{ role: "user", content: "Hello" }]
+    })
+  });
+  assert.equal(response.status, 503);
+  assert.match((await response.json()).error, /database is configured/i);
+});
