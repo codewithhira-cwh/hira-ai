@@ -1,16 +1,16 @@
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
-import { createUserFile, listUserFiles, browseUserFiles, getUserFile, renameUserFile, deleteUserFiles, listUserFileCollections, createUserFileCollection, renameUserFileCollection, deleteUserFileCollection, assignUserFileCollection, getUserFileTextPreview, deleteUserFile, saveUserFileExtraction, markUserFileExtractionFailed, getExtractedUserFileForChunking, replaceUserFileChunks, getUserFileChunkSummary } from "../db/repositories.js";
+import { createUserFile, addUserFileVersion, listUserFileVersions, listUserFiles, browseUserFiles, getUserFile, renameUserFile, deleteUserFiles, listUserFileCollections, createUserFileCollection, renameUserFileCollection, deleteUserFileCollection, assignUserFileCollection, getUserFileTextPreview, deleteUserFile, saveUserFileExtraction, markUserFileExtractionFailed, getExtractedUserFileForChunking, replaceUserFileChunks, getUserFileChunkSummary } from "../db/repositories.js";
 import { extractDocumentText } from "../services/document-extractor.js";
 import { chunkDocumentText } from "../services/document-chunker.js";
 import { createLocalEmbeddings, isLocalEmbeddingConfigured } from "../services/local-embeddings.js";
 import { requireAuth, requireSameOrigin } from "../middleware/require-auth.js";
-import { uploadUserFile, validateStoredUpload, discardUpload, safeOriginalName, removeStoredUpload, MAX_FILES_PER_ACCOUNT } from "../services/file-storage.js";
+import { uploadUserFile, validateStoredUpload, discardUpload, safeOriginalName, removeStoredUpload } from "../services/file-storage.js";
 const router = Router();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 router.use(requireSameOrigin, requireAuth);
 router.get("/", async (req,res) => {
-  try { const files=await listUserFiles({userId:req.user.id}); return res.set("Cache-Control","no-store").json({ok:true,files,limit:MAX_FILES_PER_ACCOUNT}); }
+  try { const files=await listUserFiles({userId:req.user.id,limit:100}); return res.set("Cache-Control","no-store").json({ok:true,files}); }
   catch(error) { console.error("[HIRA AI files]",error.message); return res.status(503).json({error:"Files are unavailable. Check database setup."}); }
 });
 router.get("/browse",async(req,res)=>{
@@ -40,10 +40,12 @@ router.post("/", (req,res,next) => uploadUserFile(req,res,error => {
   let stored=false;
   try {
     const meta=await validateStoredUpload(req.file);
-    const files=await listUserFiles({userId:req.user.id,limit:MAX_FILES_PER_ACCOUNT+1});
-    if(files.length>=MAX_FILES_PER_ACCOUNT) { await discardUpload(req.file); return res.status(409).json({error:"Your account has reached the 25-file limit."}); }
-    const file=await createUserFile({id:randomUUID(),userId:req.user.id,originalName:safeOriginalName(req.file.originalname),...meta,fileSize:meta.size});
-    stored=true; return res.status(201).json({ok:true,file});
+    const result=await createUserFile({id:randomUUID(),userId:req.user.id,originalName:safeOriginalName(req.file.originalname),...meta,fileSize:meta.size});
+    if(result.duplicate){
+      await discardUpload(req.file);stored=true;
+      return res.status(409).json({error:"This exact file content already exists in your account.",duplicate:true,existingFileId:result.existingFileId});
+    }
+    stored=true; return res.status(201).json({ok:true,file:result.file,version:result.version});
   } catch(error) {
     if(!stored) await discardUpload(req.file).catch(()=>{});
     if(/valid PDF|valid DOCX|valid UTF-8|empty or exceeds/i.test(error.message)) return res.status(415).json({error:error.message});
@@ -71,6 +73,55 @@ router.patch("/:fileId",async(req,res)=>{
     if(error instanceof TypeError)return res.status(400).json({error:error.message});
     console.error("[HIRA AI file rename]",error.message);
     return res.status(503).json({error:"File could not be renamed."});
+  }
+});
+router.get("/:fileId/versions",async(req,res)=>{
+  if(!UUID.test(req.params.fileId))return res.status(400).json({error:"A valid file ID is required."});
+  try{
+    const file=await getUserFile({userId:req.user.id,fileId:req.params.fileId});
+    if(!file)return res.status(404).json({error:"File not found."});
+    const versions=await listUserFileVersions({userId:req.user.id,fileId:req.params.fileId});
+    return res.set("Cache-Control","no-store").json({ok:true,versions});
+  }catch(error){
+    console.error("[HIRA AI file versions]",error.message);
+    return res.status(503).json({error:"File version history is unavailable. Apply database migration 012."});
+  }
+});
+router.post("/:fileId/versions",(req,res,next)=>uploadUserFile(req,res,error=>{
+  if(!error)return next();
+  if(error.code==="LIMIT_FILE_SIZE")return res.status(413).json({error:"File exceeds the 10 MB per-upload limit."});
+  if(error.code==="LIMIT_FILE_COUNT"||error.code==="LIMIT_UNEXPECTED_FILE")return res.status(400).json({error:"Upload exactly one file using the file field."});
+  if(error.code==="UNSUPPORTED_FILE")return res.status(415).json({error:error.message});
+  return res.status(400).json({error:"Version upload failed."});
+}),async(req,res)=>{
+  if(!UUID.test(req.params.fileId)) {if(req.file)await discardUpload(req.file).catch(()=>{});return res.status(400).json({error:"A valid file ID is required."});}
+  if(!req.file)return res.status(400).json({error:"Choose a replacement file."});
+  let stored=false;
+  try{
+    const current=await getUserFile({userId:req.user.id,fileId:req.params.fileId});
+    if(!current){await discardUpload(req.file);stored=true;return res.status(404).json({error:"File not found."});}
+    const meta=await validateStoredUpload(req.file);
+    const extension=current.original_name.match(/\\.[^.]+$/)?.[0]?.toLowerCase()||"";
+    const incoming=safeOriginalName(req.file.originalname);
+    const incomingExtension=incoming.match(/\\.[^.]+$/)?.[0]?.toLowerCase()||"";
+    if(!extension||extension!==incomingExtension||current.mime_type!==meta.mimeType){
+      await discardUpload(req.file);stored=true;
+      return res.status(415).json({error:"A new version must use the same document type and file extension."});
+    }
+    const result=await addUserFileVersion({userId:req.user.id,fileId:req.params.fileId,originalName:incoming,...meta,fileSize:meta.size});
+    if(result.duplicate){
+      await discardUpload(req.file);stored=true;
+      return res.status(409).json({error:"This exact content already exists in your account history.",duplicate:true,existingFileId:result.existingFileId});
+    }
+    if(result.notFound){await discardUpload(req.file);stored=true;return res.status(404).json({error:"File not found."});}
+    stored=true;
+    const versions=await listUserFileVersions({userId:req.user.id,fileId:req.params.fileId});
+    return res.status(201).set("Cache-Control","no-store").json({ok:true,file:result.file,version:result.version,versions});
+  }catch(error){
+    if(!stored)await discardUpload(req.file).catch(()=>{});
+    if(/valid PDF|valid DOCX|valid UTF-8|empty or exceeds/i.test(error.message))return res.status(415).json({error:error.message});
+    console.error("[HIRA AI file version upload]",error.message);
+    return res.status(503).json({error:"New file version could not be saved. Check migration 012 and private storage."});
   }
 });
 router.post("/:fileId/extract",async(req,res)=>{
