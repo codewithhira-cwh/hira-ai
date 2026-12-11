@@ -2,7 +2,7 @@
 
 ## Current MVP
 
-- **Frontend:** responsive HTML, CSS, browser JavaScript.
+- **Frontend:** responsive HTML, CSS, browser JavaScript; account modal calls signup/login/session/logout endpoints using same-origin cookies.
 - **Backend:** Node.js 20+ and Express.
 - **Provider adapter:** OpenAI-compatible Chat Completions endpoint, called only from the server.
 - **Database:** PostgreSQL connection pool is optional and enabled with `DATABASE_URL`.
@@ -21,7 +21,7 @@
 4. Repository queries include that user ID for every conversation/message operation. A conversation owned by another account is returned as not found.
 5. Mutation requests with an `Origin` header must match the request's exact origin.
 
-Endpoints: `GET/POST /api/conversations`, `GET/POST /api/conversations/:id/messages`, `PATCH/DELETE /api/conversations/:id`. The stateless `/api/chat` generation endpoint does not persist history; the frontend still needs to connect sign-in and cloud history to these APIs.
+Endpoints: `GET/POST /api/conversations`, `GET/POST /api/conversations/:id/messages`, `PATCH/DELETE /api/conversations/:id`. The browser has Login/Create account UI and restores the current session with `GET /api/auth/me`. The stateless `/api/chat` generation endpoint does not persist history; cloud history UI and message synchronization remain pending.
 
 ## Chat request flow
 
