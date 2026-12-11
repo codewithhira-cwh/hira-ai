@@ -261,3 +261,8 @@ body[data-theme="light"] .source-card{background:#fff;border-color:#00000020}
 .source-open-button{justify-self:start;padding:7px 10px;border:1px solid var(--border);border-radius:8px;background:transparent;color:var(--text);font-size:11px}
 .source-open-button:disabled{opacity:.55;cursor:default}
 .source-full-document{max-height:360px;overflow:auto;margin:5px 0 0;padding:12px;border-radius:8px;background:#111;color:#ddd;font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+
+
+/* Private file manager rename action */
+.file-rename{flex:none;border:1px solid var(--border);border-radius:7px;background:transparent;color:var(--text);padding:6px 9px;font-size:12px}
+.file-rename:disabled{opacity:.55;cursor:default}
