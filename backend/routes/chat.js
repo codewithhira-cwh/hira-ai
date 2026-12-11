@@ -41,7 +41,8 @@ function sendError(res, error) {
 router.post("/", async (req, res) => {
   const ip = req.ip || req.socket.remoteAddress || "unknown";
   if (!withinRateLimit(ip)) return res.status(429).json({ error: "Too many requests. Please wait a minute and try again." });
-  const messages = validateMessages(req.body?.messages);
+  if (!Array.isArray(req.body?.messages)) return res.status(400).json({ error: "A messages array is required." });
+  const messages = validateMessages(req.body.messages);
   if (!messages) return res.status(400).json({ error: "Messages must contain valid user/assistant text, ending with a user message (maximum 8,000 characters each)." });
   try {
     const reply = await generateReply(messages);
@@ -54,7 +55,8 @@ router.post("/", async (req, res) => {
 router.post("/stream", async (req, res) => {
   const ip = req.ip || req.socket.remoteAddress || "unknown";
   if (!withinRateLimit(ip)) return res.status(429).json({ error: "Too many requests. Please wait a minute and try again." });
-  const messages = validateMessages(req.body?.messages);
+  if (!Array.isArray(req.body?.messages)) return res.status(400).json({ error: "A messages array is required." });
+  const messages = validateMessages(req.body.messages);
   if (!messages) return res.status(400).json({ error: "Messages must contain valid user/assistant text, ending with a user message (maximum 8,000 characters each)." });
 
   const controller = new AbortController();
