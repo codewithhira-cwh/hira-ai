@@ -3,6 +3,7 @@ import express from "express";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import chatRouter from "./routes/chat.js";
+import authRouter from "./routes/auth.js";
 import { checkDatabaseConnection, isDatabaseConfigured } from "./db/pool.js";
 
 const app = express();
@@ -68,6 +69,7 @@ app.get("/api/health/database", async (_req, res) => {
 });
 
 app.use("/api/chat", chatRouter);
+app.use("/api/auth", authRouter);
 
 app.use((error, _req, res, _next) => {
   if (res.headersSent) return;
