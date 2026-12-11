@@ -75,3 +75,8 @@ Signed-in users can update their display name through `PATCH /api/auth/profile`.
 ## Account data export and deletion
 
 `GET /api/auth/export` returns a signed-in user's profile, conversations, and messages as a downloadable JSON document. It excludes password hashes, session tokens, and one-time token records. `DELETE /api/auth/account` requires the current password and the exact confirmation phrase `DELETE MY ACCOUNT`; the database deletes the user row in a transaction, and foreign-key cascades remove sessions, conversations, messages, and account tokens. The browser adds a second confirmation prompt. Account deletion is permanent.
+
+
+## Multi-provider registry (initial implementation)
+
+The backend exposes `GET /api/models` with provider and model labels plus configured status; it never returns API keys. Optional `AI_PROVIDERS_JSON` entries define provider IDs, display names, OpenAI-compatible base URLs, an `apiKeyEnv` secret-variable name, and model IDs/labels. The actual key is read only from the named server environment variable. Chat and streaming requests may select a provider/model pair, which is validated against this registry. The legacy `AI_BASE_URL`, `AI_API_KEY`, and `AI_MODEL` configuration remains supported when no registry is supplied. This initial adapter expects OpenAI-compatible Chat Completions APIs; native Gemini and Claude protocol support is not yet implemented.
