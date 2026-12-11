@@ -13,6 +13,8 @@ HIRA AI is a modular AI workspace. The first milestone is a mobile-friendly chat
 - `backend/routes/conversations.js` — authenticated, owner-scoped cloud conversation and message API
 - `backend/routes/provider-credentials.js` — authenticated per-user encrypted provider credential vault API
 - `backend/routes/memory.js` — authenticated, owner-scoped user memory management API
+- `backend/routes/files.js` — authenticated private file upload and metadata API
+- `backend/services/file-storage.js` — private storage and file-content validation
 - `backend/services/provider-vault.js` — versioned AES-256-GCM credential encryption/decryption
 - `backend/db/rotate-provider-keys.js` — transactional re-encryption of saved provider credentials
 - `backend/middleware/require-auth.js` — database-backed session verification and same-origin mutation guard
