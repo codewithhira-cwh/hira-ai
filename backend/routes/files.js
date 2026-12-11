@@ -56,7 +56,7 @@ router.post("/:fileId/extract",async(req,res)=>{
 });
 router.get("/:fileId", async(req,res)=>{
   if(!UUID.test(req.params.fileId)) return res.status(400).json({error:"A valid file ID is required."});
-  try { const file=await getUserFile({userId:req.user.id,fileId:req.params.fileId}); if(!file)return res.status(404).json({error:"File not found."}); return res.set("Cache-Control","no-store").json({ok:true,file}); }
+  try { const file=await getUserFile({userId:req.user.id,fileId:req.params.fileId}); if(!file)return res.status(404).json({error:"File not found."}); const {storage_key,...publicFile}=file; return res.set("Cache-Control","no-store").json({ok:true,file:publicFile}); }
   catch(error){console.error("[HIRA AI file metadata]",error.message);return res.status(503).json({error:"File metadata is unavailable."});}
 });
 router.delete("/:fileId",async(req,res)=>{
