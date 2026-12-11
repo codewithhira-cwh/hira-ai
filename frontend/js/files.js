@@ -24,6 +24,14 @@ async function loadCollections(){
  for(const collection of collections){
   const item=document.createElement("div");item.className="collection-item";
   const name=document.createElement("span");name.textContent=collection.name+" · "+collection.file_count+" files";
+  const rename=document.createElement("button");rename.type="button";rename.textContent="Rename";rename.className="collection-rename";
+  rename.addEventListener("click",async()=>{
+   const nextName=window.prompt("Rename collection:",collection.name);
+   if(nextName===null||!nextName.trim()||nextName.trim()===collection.name)return;
+   rename.disabled=true;
+   try{await fileRequest("/api/files/collections/"+encodeURIComponent(collection.id),{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:nextName.trim()})});message.textContent="Collection renamed.";await loadFiles();}
+   catch(error){message.textContent=error.message||"Collection could not be renamed.";rename.disabled=false;}
+  });
   const remove=document.createElement("button");remove.type="button";remove.textContent="Delete";remove.className="collection-delete";
   remove.addEventListener("click",async()=>{
    if(!window.confirm("Delete collection "+collection.name+"? Files will remain in your account as unfiled."))return;
@@ -31,7 +39,7 @@ async function loadCollections(){
    try{await fileRequest("/api/files/collections/"+encodeURIComponent(collection.id),{method:"DELETE"});message.textContent="Collection deleted. Its files remain safe in My Files.";await loadFiles();}
    catch(error){message.textContent=error.message||"Collection could not be deleted.";remove.disabled=false;}
   });
-  item.append(name,remove);collectionList?.append(item);
+  item.append(name,rename,remove);collectionList?.append(item);
  }
 }
 collectionForm?.addEventListener("submit",async event=>{
