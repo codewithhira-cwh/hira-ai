@@ -108,3 +108,13 @@ promptInput.addEventListener("input", () => {
   promptInput.style.height = "auto";
   promptInput.style.height = Math.min(promptInput.scrollHeight, 130) + "px";
 });
+
+
+const sidebar = document.querySelector("#sidebar");
+const sidebarScrim = document.querySelector("#sidebar-scrim");
+const openSidebar = () => { sidebar?.classList.add("open"); sidebarScrim?.classList.add("show"); };
+const closeSidebar = () => { sidebar?.classList.remove("open"); sidebarScrim?.classList.remove("show"); };
+document.querySelector("#sidebar-open")?.addEventListener("click", openSidebar);
+document.querySelector("#sidebar-close")?.addEventListener("click", closeSidebar);
+sidebarScrim?.addEventListener("click", closeSidebar);
+document.querySelector("#side-new-chat")?.addEventListener("click", () => { clearButton.click(); closeSidebar(); });
