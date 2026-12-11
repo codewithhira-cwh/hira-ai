@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
-import { createUserFile, addUserFileVersion, listUserFileVersions, restoreUserFileVersion, listUserFiles, browseUserFiles, getUserFile, renameUserFile, deleteUserFiles, listUserFileCollections, createUserFileCollection, renameUserFileCollection, deleteUserFileCollection, assignUserFileCollection, getUserFileTextPreview, deleteUserFile, saveUserFileExtraction, markUserFileExtractionFailed, getExtractedUserFileForChunking, replaceUserFileChunks, getUserFileChunkSummary } from "../db/repositories.js";
+import { createUserFile, addUserFileVersion, listUserFileVersions, restoreUserFileVersion, listUserFiles, browseUserFiles, getUserFile, renameUserFile, deleteUserFiles, listUserFileCollections, createUserFileCollection, renameUserFileCollection, deleteUserFileCollection, assignUserFileCollection, getUserFileTextPreview, getUserFileVersionComparison, deleteUserFile, saveUserFileExtraction, markUserFileExtractionFailed, getExtractedUserFileForChunking, replaceUserFileChunks, getUserFileChunkSummary } from "../db/repositories.js";
 import { extractDocumentText } from "../services/document-extractor.js";
+import { compareDocumentText } from "../services/document-diff.js";
 import { chunkDocumentText } from "../services/document-chunker.js";
 import { createLocalEmbeddings, isLocalEmbeddingConfigured } from "../services/local-embeddings.js";
 import { requireAuth, requireSameOrigin } from "../middleware/require-auth.js";
@@ -85,6 +86,29 @@ router.get("/:fileId/versions",async(req,res)=>{
   }catch(error){
     console.error("[HIRA AI file versions]",error.message);
     return res.status(503).json({error:"File version history is unavailable. Apply database migration 012."});
+  }
+});
+router.get("/:fileId/versions/compare",async(req,res)=>{
+  if(!UUID.test(req.params.fileId)||!UUID.test(req.query.left||"")||!UUID.test(req.query.right||"")||req.query.left===req.query.right)
+    return res.status(400).json({error:"Choose two different versions of this file."});
+  try{
+    const comparison=await getUserFileVersionComparison({
+      userId:req.user.id,fileId:req.params.fileId,
+      leftVersionId:req.query.left,rightVersionId:req.query.right
+    });
+    if(!comparison)return res.status(404).json({error:"One or both versions were not found for this file."});
+    if(comparison.notExtracted)return res.status(409).json({error:"Extract text from both versions before comparing them."});
+    const diff=compareDocumentText(comparison.left.extracted_text,comparison.right.extracted_text);
+    return res.set("Cache-Control","no-store").json({
+      ok:true,
+      left:{id:comparison.left.id,versionNumber:comparison.left.version_number,originalName:comparison.left.original_name,createdAt:comparison.left.created_at},
+      right:{id:comparison.right.id,versionNumber:comparison.right.version_number,originalName:comparison.right.original_name,createdAt:comparison.right.created_at},
+      diff
+    });
+  }catch(error){
+    if(error instanceof TypeError)return res.status(400).json({error:error.message});
+    console.error("[HIRA AI file version comparison]",error.message);
+    return res.status(503).json({error:"Document versions could not be compared."});
   }
 });
 router.post("/:fileId/versions/:versionId/restore",async(req,res)=>{
