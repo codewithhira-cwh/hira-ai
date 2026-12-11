@@ -157,3 +157,6 @@ The backend includes a deterministic evaluation helper for labeled retrieval fix
 ## Private file metadata management
 
 The authenticated file manager supports renaming a stored document's display name through `PATCH /api/files/:fileId`. The route validates the UUID, confirms the file belongs to the signed-in account, sanitizes the submitted name, and requires the original extension to remain unchanged. The repository update includes both `file_id` and `user_id` in its predicate and returns metadata only; the private storage key and physical upload path are not changed or exposed. Bulk actions and collection organization remain future work.
+
+
+Bulk file deletion is available through `POST /api/files/bulk-delete`. The authenticated route accepts 1–25 unique UUIDs, deletes only rows owned by the current account in one database statement, and relies on the composite ownership foreign key to cascade associated chunks. Private disk objects are removed after the database deletion; cleanup failures are reported as a count for operational follow-up. The frontend supports selecting individual files or all listed files and requires confirmation before deletion.
