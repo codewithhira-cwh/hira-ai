@@ -8,9 +8,9 @@ test("evaluation computes precision, recall, F1, MRR and hit rate at k", () => {
     { query: "private file storage", relevantChunkIds: ["c"], retrievedChunkIds: ["c", "z"] }
   ], { k: 2 });
   assert.equal(report.caseCount, 2);
-  assert.equal(report.precisionAtK, 0.75);
+  assert.equal(report.precisionAtK, 0.5);
   assert.equal(report.recallAtK, 0.75);
-  assert.equal(report.f1AtK, 0.75);
+  assert.equal(report.f1AtK, 0.6);
   assert.equal(report.meanReciprocalRank, 0.75);
   assert.equal(report.hitRateAtK, 1);
 });
