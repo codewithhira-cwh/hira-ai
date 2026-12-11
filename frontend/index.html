@@ -24,6 +24,7 @@
       <label class="sr-only" for="chat-search">Search conversations</label>
       <input class="chat-search" id="chat-search" type="search" maxlength="100" placeholder="Search chats…" autocomplete="off">
       <div class="recent-chats" id="recent-chats"><p class="recent-empty">Your recent chats will appear here.</p></div>
+      <button class="load-more-chats" id="load-more-chats" type="button" hidden>Load older chats</button>
       <div class="side-bottom"><div class="profile-avatar">H</div><div class="profile-text"><b>Hiralal</b><small>HIRA AI account</small></div><span class="profile-menu">···</span></div>
     </aside>
     <div class="sidebar-scrim" id="sidebar-scrim"></div>
@@ -37,6 +38,7 @@
         <div class="top-actions"><button class="account-button" id="auth-open" type="button">Sign in</button><button class="settings-toggle" id="settings-open" type="button" aria-keyshortcuts="Control+, Meta+," aria-label="Open settings" title="Settings">⚙</button><button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to light mode" title="Switch to light mode" aria-pressed="false">☼</button><span class="status" id="api-status"><i></i> CONNECTING</span><button class="share-button" id="share-button" type="button" title="Share this conversation" aria-label="Share this conversation" disabled>↗ <span>Share</span></button></div>
       </header>
       <section class="chat-area" aria-label="AI chat">
+        <button class="load-older-messages" id="load-older-messages" type="button" hidden>↑ Load older messages</button>
         <div class="messages" id="messages" aria-live="polite" aria-relevant="additions text" aria-atomic="false">
           <div class="welcome-block">
             <div class="welcome-mark">H</div>
