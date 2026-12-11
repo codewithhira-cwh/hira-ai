@@ -9,6 +9,7 @@
 - **Schema:** users, hashed-token sessions, conversations, messages, password-reset tokens, and email-verification tokens.
 - **Migrations:** ordered SQL files in `database/migrations/`, tracked in `schema_migrations` and protected by a PostgreSQL advisory lock.
 - **Data access:** parameterized repository functions for users, sessions, conversations, and messages.
+- **Authentication:** signup/login/logout/session lookup routes; scrypt password hashes; random opaque session tokens stored only as SHA-256 hashes; HttpOnly, SameSite=Lax cookies; production Secure flag; basic per-IP auth throttling.
 - **Current persistence status:** database schema, migration runner, and repository layer are implemented. No database has been provisioned or connected yet, so no account or chat data is persisted remotely.
 
 ## Chat request flow
@@ -40,7 +41,7 @@ Repository methods use parameterized SQL. Conversation/message reads and deletes
 ## Security and production gaps
 
 - The current per-IP rate limiter is in-memory and resets on restart; replace it with a shared store for production.
-- Authentication routes, password hashing policy, secure cookie/session transport, CSRF protection, and email delivery are still pending.
+- Signup/login/logout routes and scrypt password hashing are implemented. Sessions use random tokens stored as SHA-256 hashes and HttpOnly SameSite cookies. Remaining: enforce authentication on chat/history routes, add CSRF token strategy, email verification/reset delivery, and stronger distributed abuse controls.
 - Session and one-time-token tables store token hashes, not raw bearer tokens.
 - Configure secrets in the deployment platform, not in the repository.
 - Provider errors are sanitized before returning to the browser.
