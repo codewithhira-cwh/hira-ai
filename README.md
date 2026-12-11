@@ -10,6 +10,7 @@ HIRA AI is a modular AI workspace. The first milestone is a mobile-friendly chat
 - `backend/server.js` — Express server and static frontend hosting
 - `backend/routes/chat.js` — validated chat API and basic per-IP rate limit
 - `backend/services/ai-provider.js` — server-side AI provider adapter
+- `android/` — native Java + XML Android chat client
 - `database/schema.sql` — initial relational schema
 - `docs/` — architecture and roadmap
 
@@ -30,20 +31,27 @@ npm run dev
 
 Open `http://localhost:3000`.
 
-The adapter uses the OpenAI-compatible `/chat/completions` API shape. For another provider, use its compatible endpoint or add a dedicated adapter. Provider credentials must stay in server environment variables—never put them in frontend files or commit them.
+The adapter uses the OpenAI-compatible `/chat/completions` API shape. Provider credentials must stay in server environment variables—never put them in frontend files, Android code, or commits.
+
+## Deploy backend
+
+A Render Blueprint is included in `render.yaml`. Open the [Render Blueprint dashboard](https://dashboard.render.com/blueprints), connect this GitHub repository, select the `main` branch, and apply the Blueprint. Render will create a Node web service and deploy it from this repository.
+
+After deployment, open the service's `/api/health` URL. It should return JSON with `ok: true`. The backend can be online before an AI provider is configured; `providerConfigured: false` means chat is not yet connected.
+
+To enable AI chat, configure `AI_BASE_URL`, `AI_API_KEY`, and `AI_MODEL` in the hosting service's Environment settings. Keep the API key in the host's secret settings only. Never send it in ChatGPT or commit it to GitHub. Any paid provider account or billing setup should be handled with a parent/guardian.
 
 ## API
 
-- `GET /api/health` — service health
+- `GET /api/health` — service health and provider configuration status
 - `POST /api/chat` — body: `{"messages":[{"role":"user","content":"Hello"}]}`
 
 Chat requests accept user/assistant messages, retain only the latest 20 messages, and enforce message-size and basic rate limits. The in-memory rate limit is a starter safeguard, not production-grade abuse protection.
 
+## Native Android app
+
+See [ANDROID_BUILD.md](ANDROID_BUILD.md). Set a GitHub Actions repository variable named `HIRA_API_BASE_URL` to the deployed HTTPS service origin (for example, the origin only, without `/api/chat`). Then run the **Build HIRA AI Android APK** workflow to create an APK configured for that backend.
+
 ## Roadmap
 
 See [docs/roadmap.md](docs/roadmap.md).
-
-
-## Native Android app
-
-A Java + XML Android client lives in `android/`. See [ANDROID_BUILD.md](ANDROID_BUILD.md) for local build instructions and backend URL configuration. GitHub Actions produces a debug APK artifact on Android source pushes.
