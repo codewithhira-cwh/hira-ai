@@ -122,3 +122,71 @@ test("stream endpoint reports missing provider configuration before streaming", 
   assert.equal(response.status, 503);
   assert.match((await response.json()).error, /not configured/i);
 });
+
+test("API responses include baseline security headers and hide Express", async () => {
+  const response = await fetch(`${baseUrl}/api/health`);
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(response.headers.get("x-frame-options"), "DENY");
+  assert.equal(response.headers.get("referrer-policy"), "strict-origin-when-cross-origin");
+  assert.equal(response.headers.get("permissions-policy"), "camera=(), microphone=(), geolocation=()");
+  assert.equal(response.headers.get("x-powered-by"), null);
+});
+
+test("CORS allows configured origins and rejects unknown origins", async () => {
+  const previousOrigins = process.env.CORS_ORIGINS;
+  process.env.CORS_ORIGINS = "https://app.example.test";
+  try {
+    const allowed = await fetch(`${baseUrl}/api/health`, {
+      headers: { origin: "https://app.example.test" }
+    });
+    assert.equal(allowed.status, 200);
+    assert.equal(allowed.headers.get("access-control-allow-origin"), "https://app.example.test");
+
+    const denied = await fetch(`${baseUrl}/api/health`, {
+      headers: { origin: "https://unknown.example.test" }
+    });
+    assert.equal(denied.status, 403);
+  } finally {
+    if (previousOrigins === undefined) delete process.env.CORS_ORIGINS;
+    else process.env.CORS_ORIGINS = previousOrigins;
+  }
+});
+
+test("CORS preflight returns allowed methods for a configured origin", async () => {
+  const previousOrigins = process.env.CORS_ORIGINS;
+  process.env.CORS_ORIGINS = "https://app.example.test";
+  try {
+    const response = await fetch(`${baseUrl}/api/chat`, {
+      method: "OPTIONS",
+      headers: {
+        origin: "https://app.example.test",
+        "access-control-request-method": "POST"
+      }
+    });
+    assert.equal(response.status, 204);
+    assert.match(response.headers.get("access-control-allow-methods"), /POST/);
+  } finally {
+    if (previousOrigins === undefined) delete process.env.CORS_ORIGINS;
+    else process.env.CORS_ORIGINS = previousOrigins;
+  }
+});
+
+test("malformed JSON receives a safe JSON error response", async () => {
+  const response = await fetch(`${baseUrl}/api/chat`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: "{invalid-json"
+  });
+  assert.equal(response.status, 400);
+  assert.match((await response.json()).error, /valid JSON/i);
+});
+
+test("request bodies over one megabyte receive a JSON 413 response", async () => {
+  const response = await fetch(`${baseUrl}/api/chat`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ padding: "x".repeat(1_050_000) })
+  });
+  assert.equal(response.status, 413);
+  assert.match((await response.json()).error, /1 MB/i);
+});
