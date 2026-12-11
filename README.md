@@ -42,3 +42,8 @@ Chat requests accept user/assistant messages, retain only the latest 20 messages
 ## Roadmap
 
 See [docs/roadmap.md](docs/roadmap.md).
+
+
+## Native Android app
+
+A Java + XML Android client lives in `android/`. See [ANDROID_BUILD.md](ANDROID_BUILD.md) for local build instructions and backend URL configuration. GitHub Actions produces a debug APK artifact on Android source pushes.
