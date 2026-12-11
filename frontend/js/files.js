@@ -6,6 +6,9 @@ const message=document.querySelector("#file-manager-message");
 const collectionForm=document.querySelector("#collection-create-form");
 const collectionNameInput=document.querySelector("#collection-name");
 const collectionList=document.querySelector("#collection-list");
+const fileSearch=document.querySelector("#file-search");
+const collectionFilter=document.querySelector("#file-collection-filter");
+let allFiles=[];
 let collections=[];
 const selectedFileIds=new Set();
 async function fileRequest(url,options={}){
@@ -16,6 +19,7 @@ async function fileRequest(url,options={}){
 }
 async function loadCollections(){
  const data=await fileRequest("/api/files/collections");collections=data.collections||[];
+ if(collectionFilter){const selected=collectionFilter.value;collectionFilter.replaceChildren();const all=document.createElement("option");all.value="";all.textContent="All collections";collectionFilter.append(all);const unsortedOption=document.createElement("option");unsortedOption.value="__unsorted__";unsortedOption.textContent="Unsorted";collectionFilter.append(unsortedOption);for(const collection of collections){const option=document.createElement("option");option.value=collection.id;option.textContent=collection.name;collectionFilter.append(option);}collectionFilter.value=[...collectionFilter.options].some(option=>option.value===selected)?selected:"";}
  collectionList?.replaceChildren();
  for(const collection of collections){
   const item=document.createElement("div");item.className="collection-item";
@@ -57,15 +61,28 @@ async function loadFiles(){
  selectedFileIds.clear();
  try{
   const [data]=await Promise.all([fileRequest("/api/files"),loadCollections()]);
-  if(!data.files?.length){const empty=document.createElement("p");empty.textContent="No uploaded files yet.";list.append(empty);return;}
+  allFiles=data.files||[];
+  renderFiles();
+ }catch(error){const note=document.createElement("p");note.textContent=error.message||"File storage is unavailable until database and private storage are configured.";list.append(note);}
+}
+function renderFiles(){
+ list.replaceChildren();selectedFileIds.clear();
+ const query=(fileSearch?.value||"").trim().toLocaleLowerCase();
+ const collectionId=collectionFilter?.value||"";
+ const visibleFiles=allFiles.filter(file=>{
+  const matchesName=!query||file.original_name.toLocaleLowerCase().includes(query);
+  const matchesCollection=!collectionId||(collectionId==="__unsorted__"?!file.collection_id:file.collection_id===collectionId);
+  return matchesName&&matchesCollection;
+ });
+ if(!visibleFiles.length){const empty=document.createElement("p");empty.textContent=allFiles.length?"No files match this search or collection.":"No uploaded files yet.";list.append(empty);return;}
   const toolbar=document.createElement("div");toolbar.className="file-bulk-toolbar";
   const selectAllLabel=document.createElement("label");selectAllLabel.className="file-select-all";
   const selectAll=document.createElement("input");selectAll.type="checkbox";selectAll.setAttribute("aria-label","Select all files");
   const selectText=document.createElement("span");selectText.textContent="Select all";selectAllLabel.append(selectAll,selectText);
   const count=document.createElement("span");count.className="file-selection-count";count.textContent="0 selected";
   const bulkDelete=document.createElement("button");bulkDelete.type="button";bulkDelete.className="file-bulk-delete";bulkDelete.textContent="Delete selected";bulkDelete.disabled=true;
-  const updateSelection=()=>{count.textContent=selectedFileIds.size+" selected";bulkDelete.disabled=selectedFileIds.size===0;selectAll.checked=selectedFileIds.size===data.files.length;selectAll.indeterminate=selectedFileIds.size>0&&selectedFileIds.size<data.files.length;};
-  selectAll.addEventListener("change",()=>{for(const file of data.files){if(selectAll.checked)selectedFileIds.add(file.id);else selectedFileIds.delete(file.id);}list.querySelectorAll(".file-select-checkbox").forEach(box=>box.checked=selectAll.checked);updateSelection();});
+  const updateSelection=()=>{count.textContent=selectedFileIds.size+" selected";bulkDelete.disabled=selectedFileIds.size===0;selectAll.checked=selectedFileIds.size===visibleFiles.length;selectAll.indeterminate=selectedFileIds.size>0&&selectedFileIds.size<visibleFiles.length;};
+  selectAll.addEventListener("change",()=>{for(const file of visibleFiles){if(selectAll.checked)selectedFileIds.add(file.id);else selectedFileIds.delete(file.id);}list.querySelectorAll(".file-select-checkbox").forEach(box=>box.checked=selectAll.checked);updateSelection();});
   bulkDelete.addEventListener("click",async()=>{
    const ids=[...selectedFileIds];if(!ids.length||!window.confirm("Permanently delete "+ids.length+" selected file(s)? Their searchable chunks will also be removed."))return;
    bulkDelete.disabled=true;bulkDelete.textContent="Deleting…";
@@ -73,7 +90,7 @@ async function loadFiles(){
    catch(error){message.textContent=error.message||"Bulk delete failed.";bulkDelete.disabled=false;bulkDelete.textContent="Delete selected";}
   });
   toolbar.append(selectAllLabel,count,bulkDelete);list.append(toolbar);
-  for(const file of data.files){
+  for(const file of visibleFiles){
    const item=document.createElement("article");item.className="file-item";
    const selectBox=document.createElement("input");selectBox.type="checkbox";selectBox.className="file-select-checkbox";selectBox.setAttribute("aria-label","Select "+file.original_name);
    selectBox.addEventListener("change",()=>{if(selectBox.checked)selectedFileIds.add(file.id);else selectedFileIds.delete(file.id);updateSelection();});
@@ -118,8 +135,9 @@ async function loadFiles(){
    });
    actions.append(collectionSelect,extract);if(chunkButton)actions.append(chunkButton);actions.append(renameFileButton,remove);item.append(selectBox,details,actions);list.append(item);updateSelection();
   }
- }catch(error){const note=document.createElement("p");note.textContent=error.message||"File storage is unavailable until database and private storage are configured.";list.append(note);}
 }
+fileSearch?.addEventListener("input",renderFiles);
+collectionFilter?.addEventListener("change",renderFiles);
 form?.addEventListener("submit",async event=>{
  event.preventDefault();if(!input.files?.length||!form.reportValidity())return;
  button.disabled=true;message.textContent="Uploading securely…";
