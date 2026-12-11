@@ -33,7 +33,7 @@
         <div class="top-left">
           <button class="icon-button menu-button" id="sidebar-open" type="button" aria-label="Open sidebar">☰</button>
           <span class="mobile-brand">HIRA AI</span>
-          <button class="model-select" type="button" aria-label="Current model">HIRA AI <span>⌄</span></button>
+          <label class="model-picker-label"><span class="sr-only">Choose AI model</span><select class="model-select" id="model-select" aria-label="Choose AI model"><option value="">HIRA AI · Loading models…</option></select></label>
         </div>
         <div class="top-actions"><button class="account-button" id="auth-open" type="button">Sign in</button><button class="settings-toggle" id="settings-open" type="button" aria-keyshortcuts="Control+, Meta+," aria-label="Open settings" title="Settings">⚙</button><button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to light mode" title="Switch to light mode" aria-pressed="false">☼</button><span class="status" id="api-status"><i></i> CONNECTING</span><button class="share-button" id="share-button" type="button" title="Share this conversation" aria-label="Share this conversation" disabled>↗ <span>Share</span></button></div>
       </header>
