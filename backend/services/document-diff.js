@@ -22,8 +22,8 @@ export function compareDocumentText(beforeText,afterText) {
     afterLineCount:after.length,
     commonPrefixLines:prefix,
     commonSuffixLines:suffix,
-    removedLines:beforeChanged.length,
-    addedLines:afterChanged.length,
+    beforeChangedLines:beforeChanged.length,
+    afterChangedLines:afterChanged.length,
     beforeChanged,
     afterChanged
   };
