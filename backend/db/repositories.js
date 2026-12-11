@@ -174,3 +174,31 @@ export async function deleteConversation({ userId, conversationId }) {
   );
   return result.rowCount > 0;
 }
+
+export async function getConversation({ userId, conversationId }) {
+  const db = requireDatabase();
+  const result = await db.query(
+    `SELECT id, user_id, title, created_at, updated_at, archived_at
+     FROM conversations
+     WHERE id = $1 AND user_id = $2 AND archived_at IS NULL
+     LIMIT 1`,
+    [conversationId, userId]
+  );
+  return result.rows[0] || null;
+}
+
+export async function renameConversation({ userId, conversationId, title }) {
+  const db = requireDatabase();
+  if (typeof title !== "string" || !title.trim()) {
+    throw new TypeError("A non-empty conversation title is required.");
+  }
+  const result = await db.query(
+    `UPDATE conversations
+     SET title = $3
+     WHERE id = $1 AND user_id = $2 AND archived_at IS NULL
+     RETURNING id, user_id, title, created_at, updated_at, archived_at`,
+    [conversationId, userId, title.trim().slice(0, 160)]
+  );
+  return result.rows[0] || null;
+}
+
