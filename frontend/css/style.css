@@ -35,3 +35,5 @@
 .message-content .code-block pre{margin:0;border:0;border-radius:0;background:#171717;padding:13px;overflow-x:auto}
 .message-content .code-block pre code{font-size:12px;line-height:1.65;white-space:pre;tab-size:2}
 @media(max-width:700px){.code-toolbar{min-height:34px}.message-content .code-block pre{padding:11px}.message-content .code-block pre code{font-size:11px}}
+
+.error-notice{margin-top:10px!important;color:#e6b0a9;font-size:12px!important}.retry-button{color:#d7c7ff!important;border-color:#8b70c8!important}.retry-button:hover{background:#7655cf22!important}
