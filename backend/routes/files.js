@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
-import { createUserFile, listUserFiles, getUserFile, deleteUserFile, saveUserFileExtraction, markUserFileExtractionFailed, getExtractedUserFileForChunking, replaceUserFileChunks, getUserFileChunkSummary } from "../db/repositories.js";
+import { createUserFile, listUserFiles, getUserFile, getUserFileTextPreview, deleteUserFile, saveUserFileExtraction, markUserFileExtractionFailed, getExtractedUserFileForChunking, replaceUserFileChunks, getUserFileChunkSummary } from "../db/repositories.js";
 import { extractDocumentText } from "../services/document-extractor.js";
 import { chunkDocumentText } from "../services/document-chunker.js";
 import { createLocalEmbeddings, isLocalEmbeddingConfigured } from "../services/local-embeddings.js";
@@ -89,6 +89,24 @@ router.get("/:fileId/chunks",async(req,res)=>{
   } catch(error) {
     console.error("[HIRA AI chunk summary]",error.message);
     return res.status(503).json({error:"Chunk status is unavailable. Check database migration 008."});
+  }
+});
+
+router.get("/:fileId/preview", async (req, res) => {
+  if (!UUID.test(req.params.fileId)) return res.status(400).json({ error: "A valid file ID is required." });
+  const rawOffset = req.query.offset === undefined ? "0" : String(req.query.offset);
+  const rawLimit = req.query.limit === undefined ? "12000" : String(req.query.limit);
+  if (!/^\\d{1,6}$/.test(rawOffset) || !/^\\d{1,5}$/.test(rawLimit)) return res.status(400).json({ error: "Invalid preview range." });
+  const offset = Number(rawOffset);
+  const limit = Number(rawLimit);
+  if (offset > 200000 || limit < 1 || limit > 12000) return res.status(400).json({ error: "Preview range is outside the allowed limit." });
+  try {
+    const preview = await getUserFileTextPreview({ userId: req.user.id, fileId: req.params.fileId, offset, limit });
+    if (!preview) return res.status(404).json({ error: "Extracted document not found." });
+    return res.set("Cache-Control", "no-store").json({ ok: true, preview });
+  } catch (error) {
+    console.error("[HIRA AI file preview]", error.message);
+    return res.status(503).json({ error: "Document preview is unavailable." });
   }
 });
 
