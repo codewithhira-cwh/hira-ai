@@ -69,12 +69,40 @@ function renderMarkdown(container, source) {
       index++;
       while (index < lines.length && !lines[index].trim().startsWith("```")) codeLines.push(lines[index++]);
       if (index < lines.length) index++;
+      const wrapper = document.createElement("div");
+      wrapper.className = "code-block";
+      const toolbar = document.createElement("div");
+      toolbar.className = "code-toolbar";
+      const languageLabel = document.createElement("span");
+      languageLabel.className = "code-language";
+      languageLabel.textContent = language || "code";
+      const copyCodeButton = document.createElement("button");
+      copyCodeButton.type = "button";
+      copyCodeButton.className = "copy-code-button";
+      copyCodeButton.textContent = "Copy code";
       const pre = document.createElement("pre");
       const code = document.createElement("code");
-      if (language) code.dataset.language = language;
+      if (language && /^[a-z0-9_+-]{1,24}$/i.test(language)) {
+        code.dataset.language = language.toLowerCase();
+        code.classList.add("language-" + language.toLowerCase());
+      }
       code.textContent = codeLines.join("\n");
+      copyCodeButton.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(code.textContent);
+          copyCodeButton.textContent = "Copied";
+          window.setTimeout(() => { copyCodeButton.textContent = "Copy code"; }, 1400);
+        } catch {
+          copyCodeButton.textContent = "Copy unavailable";
+        }
+      });
+      toolbar.append(languageLabel, copyCodeButton);
       pre.append(code);
-      container.append(pre);
+      wrapper.append(toolbar, pre);
+      container.append(wrapper);
+      if (window.hljs) {
+        try { window.hljs.highlightElement(code); } catch { /* Keep readable plain code if highlighting fails. */ }
+      }
       continue;
     }
 
@@ -228,7 +256,7 @@ function addAssistantActions(article, promptForThisAnswer) {
   copyButton.type = "button";
   copyButton.textContent = "Copy";
   copyButton.addEventListener("click", async () => {
-    const text = article.querySelector("p")?.textContent || "";
+    const text = article.querySelector(".message-content")?.innerText || "";
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
