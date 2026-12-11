@@ -192,8 +192,8 @@ function extractReply(data, protocol) {
 }
 
 
-export async function generateReplyWithMetadata(messages, { signal, providerId, model: selectedModel } = {}) {
-  const configs = getProviderConfigs({ providerId, model: selectedModel });
+export async function generateReplyWithMetadata(messages, { signal, providerId, model: selectedModel, allowFallback = true } = {}) {
+  const configs = allowFallback ? getProviderConfigs({ providerId, model: selectedModel }) : [getProviderConfig({ providerId, model: selectedModel })];
   let lastError;
   for (const config of configs) {
     try {
