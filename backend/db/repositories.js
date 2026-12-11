@@ -793,7 +793,16 @@ export async function getCompletedUserFilesForChat({ userId, fileIds, maxChars =
   return result.rows;
 }
 export async function deleteUserFile({userId,fileId}) {
-  const db=requireDatabase();const result=await db.query("DELETE FROM user_files WHERE id=$1 AND user_id=$2 RETURNING storage_key",[fileId,userId]);return result.rows[0]||null;
+  const db=requireDatabase();const client=await db.connect();
+  try{
+    await client.query("BEGIN");
+    const versions=await client.query("SELECT storage_key FROM user_file_versions WHERE file_id=$1 AND user_id=$2",[fileId,userId]);
+    const deleted=await client.query("DELETE FROM user_files WHERE id=$1 AND user_id=$2 RETURNING storage_key",[fileId,userId]);
+    if(!deleted.rows[0]){await client.query("ROLLBACK");return null;}
+    await client.query("COMMIT");
+    return {storageKeys:[...new Set([...versions.rows.map(row=>row.storage_key),deleted.rows[0].storage_key])]};
+  }catch(error){await client.query("ROLLBACK");throw error;}
+  finally{client.release();}
 }
 
 export async function deleteUserFiles({userId,fileIds}) {
@@ -803,11 +812,16 @@ export async function deleteUserFiles({userId,fileIds}) {
      !fileIds.every(id=>typeof id==="string"&&uuid.test(id))||new Set(fileIds).size!==fileIds.length) {
     throw new TypeError("Select between 1 and 25 unique valid files.");
   }
-  const result=await db.query(
-    "DELETE FROM user_files WHERE user_id=$1 AND id=ANY($2::uuid[]) RETURNING id,storage_key",
-    [userId,fileIds]
-  );
-  return result.rows;
+  const client=await db.connect();
+  try{
+    await client.query("BEGIN");
+    const versions=await client.query("SELECT storage_key FROM user_file_versions WHERE user_id=$1 AND file_id=ANY($2::uuid[])",[userId,fileIds]);
+    const deleted=await client.query("DELETE FROM user_files WHERE user_id=$1 AND id=ANY($2::uuid[]) RETURNING id,storage_key",[userId,fileIds]);
+    await client.query("COMMIT");
+    const keys=[...versions.rows.map(row=>row.storage_key),...deleted.rows.map(row=>row.storage_key)];
+    return [...new Set(keys)].map(storage_key=>({storage_key}));
+  }catch(error){await client.query("ROLLBACK");throw error;}
+  finally{client.release();}
 }
 export async function listUserFileStorageKeys({ userId }) {
   const db=requireDatabase();
