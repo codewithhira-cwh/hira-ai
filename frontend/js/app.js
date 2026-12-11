@@ -687,11 +687,16 @@ function addRetryAction(article, promptForThisAnswer) {
   retryButton.type = "button";
   retryButton.className = "retry-button";
   retryButton.textContent = "Retry";
-  retryButton.addEventListener("click", () => {
+  retryButton.addEventListener("click", async () => {
     if (isSending || !promptForThisAnswer) return;
     const historyIndex = history.map((item) => item.role === "user" && item.content === promptForThisAnswer).lastIndexOf(true);
     if (historyIndex < 0) return;
+    if (signedInUser && history[historyIndex]?.id) {
+      try { await reviseCloudMessage(historyIndex, history[historyIndex].content); }
+      catch { chatNote.textContent = "Cloud history could not prepare this retry."; return; }
+    }
     history.splice(historyIndex + 1);
+    if (!signedInUser) persistCurrentConversation();
     article.remove();
     sendMessage(promptForThisAnswer, { retry: true });
   });
