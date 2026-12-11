@@ -90,7 +90,9 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [ ] Add image understanding through supported providers
 - [x] Add deterministic overlapping document chunking with a 200-chunk bound and authenticated owner-scoped chunk storage (migration 008; tests added, not run)
 - [x] Add local keyword relevance ranking with bounded retrieved context and document/chunk source labels (tests added, not run)
-- [ ] Add semantic embeddings and vector retrieval
+- [x] Add optional local Ollama embeddings, stored per private chunk, with cosine-similarity retrieval and lexical fallback (migration 009; tests added, not run)
+- [ ] Add hosted/managed embedding options only after a safe cost and privacy design
+- [ ] Add semantic source-citation UI and retrieval evaluation
 - [ ] Add file and knowledge-base management controls
 
 ## Phase 6 — Voice and AI agents
