@@ -1,0 +1,225 @@
+import { Router } from "express";
+import { randomBytes, createHash, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
+import {
+  createUser,
+  findUserByEmail,
+  createSession,
+  findActiveSession,
+  revokeSession
+} from "../db/repositories.js";
+import { isDatabaseConfigured } from "../db/pool.js";
+
+const router = Router();
+const scrypt = promisify(scryptCallback);
+const SESSION_COOKIE = "hira_session";
+const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
+const PASSWORD_MIN_LENGTH = 12;
+const authBuckets = new Map();
+const AUTH_WINDOW_MS = 15 * 60 * 1000;
+const AUTH_MAX_ATTEMPTS = 10;
+
+function hashToken(token) {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+async function hashPassword(password) {
+  const salt = randomBytes(16);
+  const derived = await scrypt(password, salt, 64, { N: 16_384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
+  return `scrypt$16384$8$1$${salt.toString("hex")}$${Buffer.from(derived).toString("hex")}`;
+}
+
+async function verifyPassword(password, encoded) {
+  if (typeof encoded !== "string") return false;
+  const parts = encoded.split("$");
+  if (parts.length !== 6 || parts[0] !== "scrypt" ||
+      parts[1] !== "16384" || parts[2] !== "8" || parts[3] !== "1" ||
+      !/^[a-f0-9]{32}$/i.test(parts[4]) || !/^[a-f0-9]{128}$/i.test(parts[5])) {
+    return false;
+  }
+  const expected = Buffer.from(parts[5], "hex");
+  const actual = Buffer.from(await scrypt(password, Buffer.from(parts[4], "hex"), 64, {
+    N: 16_384, r: 8, p: 1, maxmem: 64 * 1024 * 1024
+  }));
+  return expected.length === actual.length && timingSafeEqual(expected, actual);
+}
+
+function getCookie(req, name) {
+  const header = req.headers.cookie || "";
+  for (const item of header.split(";")) {
+    const separator = item.indexOf("=");
+    if (separator < 0) continue;
+    if (item.slice(0, separator).trim() === name) {
+      return item.slice(separator + 1).trim();
+    }
+  }
+  return null;
+}
+
+function cookieOptions() {
+  return [
+    `${SESSION_COOKIE}= `.trim(),
+    "Path=/",
+    "HttpOnly",
+    "SameSite=Lax",
+    `Max-Age=${SESSION_TTL_SECONDS}`,
+    ...(process.env.NODE_ENV === "production" ? ["Secure"] : [])
+  ].join("; ");
+}
+
+function setSessionCookie(res, token) {
+  const attributes = cookieOptions().replace(`${SESSION_COOKIE}=;`, `${SESSION_COOKIE}=${token};`);
+  res.setHeader("Set-Cookie", attributes);
+}
+
+function clearSessionCookie(res) {
+  res.setHeader("Set-Cookie", [
+    `${SESSION_COOKIE}=`,
+    "Path=/",
+    "HttpOnly",
+    "SameSite=Lax",
+    "Max-Age=0",
+    ...(process.env.NODE_ENV === "production" ? ["Secure"] : [])
+  ].join("; "));
+}
+
+function allowRequest(req, res, next) {
+  const origin = req.get("Origin");
+  if (origin) {
+    let sameOrigin = false;
+    try { sameOrigin = new URL(origin).host === req.get("host"); } catch { sameOrigin = false; }
+    const allowed = (process.env.CORS_ORIGINS || "").split(",").map((value) => value.trim()).filter(Boolean);
+    if (!sameOrigin && !allowed.includes(origin)) {
+      return res.status(403).json({ error: "This origin is not allowed." });
+    }
+  }
+
+  const now = Date.now();
+  const ip = req.ip || req.socket.remoteAddress || "unknown";
+  for (const [key, bucket] of authBuckets) {
+    if (now - bucket.startedAt >= AUTH_WINDOW_MS) authBuckets.delete(key);
+  }
+  let bucket = authBuckets.get(ip);
+  if (!bucket || now - bucket.startedAt >= AUTH_WINDOW_MS) {
+    if (!bucket && authBuckets.size >= 5_000) {
+      return res.status(429).json({ error: "Too many authentication requests. Try again later." });
+    }
+    bucket = { startedAt: now, count: 0 };
+    authBuckets.set(ip, bucket);
+  }
+  bucket.count += 1;
+  if (bucket.count > AUTH_MAX_ATTEMPTS) {
+    res.set("Retry-After", String(Math.ceil(AUTH_WINDOW_MS / 1000)));
+    return res.status(429).json({ error: "Too many authentication attempts. Try again in 15 minutes." });
+  }
+  next();
+}
+
+function databaseRequired(_req, res, next) {
+  if (!isDatabaseConfigured()) {
+    return res.status(503).json({ error: "Account services are not available until the database is configured." });
+  }
+  next();
+}
+
+async function issueSession(user, res) {
+  const token = randomBytes(32).toString("base64url");
+  const expiresAt = new Date(Date.now() + SESSION_TTL_SECONDS * 1000);
+  await createSession({ userId: user.id, tokenHash: hashToken(token), expiresAt });
+  setSessionCookie(res, token);
+}
+
+router.post("/signup", allowRequest, databaseRequired, async (req, res) => {
+  const { email, password, displayName = "" } = req.body || {};
+  if (typeof email !== "string" || email.length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
+      typeof password !== "string" || password.length < PASSWORD_MIN_LENGTH ||
+      password.length > 128 || typeof displayName !== "string" || displayName.length > 80) {
+    return res.status(400).json({
+      error: "Enter a valid email, a password of 12–128 characters, and a display name up to 80 characters."
+    });
+  }
+
+  try {
+    const passwordHash = await hashPassword(password);
+    const user = await createUser({ email, passwordHash, displayName });
+    await issueSession(user, res);
+    return res.status(201).json({ ok: true, user });
+  } catch (error) {
+    if (error.code === "23505") return res.status(409).json({ error: "An account with that email already exists." });
+    console.error("[HIRA AI auth signup]", error.message);
+    return res.status(500).json({ error: "Account could not be created. Please try again." });
+  }
+});
+
+router.post("/login", allowRequest, databaseRequired, async (req, res) => {
+  const { email, password } = req.body || {};
+  if (typeof email !== "string" || email.length > 254 ||
+      typeof password !== "string" || password.length > 128) {
+    return res.status(400).json({ error: "Enter your email and password." });
+  }
+
+  try {
+    const user = await findUserByEmail(email);
+    const validPassword = await verifyPassword(password, user?.passwordHash);
+    if (!user || !validPassword || user.status !== "active") {
+      return res.status(401).json({ error: "Email or password is incorrect." });
+    }
+    await issueSession(user, res);
+    return res.json({
+      ok: true,
+      user: {
+        id: user.id,
+        email: user.email,
+        displayName: user.displayName,
+        emailVerifiedAt: user.emailVerifiedAt,
+        status: user.status
+      }
+    });
+  } catch (error) {
+    console.error("[HIRA AI auth login]", error.message);
+    return res.status(500).json({ error: "Login could not be completed. Please try again." });
+  }
+});
+
+router.get("/me", databaseRequired, async (req, res) => {
+  const token = getCookie(req, SESSION_COOKIE);
+  if (!token || !/^[A-Za-z0-9_-]{40,50}$/.test(token)) {
+    return res.status(401).json({ error: "You are not signed in." });
+  }
+  try {
+    const session = await findActiveSession(hashToken(token));
+    if (!session) {
+      clearSessionCookie(res);
+      return res.status(401).json({ error: "Your session is invalid or expired. Please sign in again." });
+    }
+    return res.json({
+      ok: true,
+      user: {
+        id: session.user_id,
+        email: session.email,
+        displayName: session.display_name,
+        status: session.status
+      }
+    });
+  } catch (error) {
+    console.error("[HIRA AI auth session]", error.message);
+    return res.status(500).json({ error: "Could not verify your session." });
+  }
+});
+
+router.post("/logout", databaseRequired, async (req, res) => {
+  const token = getCookie(req, SESSION_COOKIE);
+  try {
+    if (token && /^[A-Za-z0-9_-]{40,50}$/.test(token)) {
+      await revokeSession(hashToken(token));
+    }
+    clearSessionCookie(res);
+    return res.json({ ok: true });
+  } catch (error) {
+    console.error("[HIRA AI auth logout]", error.message);
+    return res.status(500).json({ error: "Logout could not be completed." });
+  }
+});
+
+export default router;
