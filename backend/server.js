@@ -2,6 +2,7 @@ import "dotenv/config";
 import express from "express";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { pathToFileURL } from "node:url";
 import chatRouter from "./routes/chat.js";
 
 const app = express();
@@ -25,6 +26,12 @@ app.get("/api/health", (_req, res) => {
 
 app.use("/api/chat", chatRouter);
 
-app.listen(port, "0.0.0.0", () => {
-  console.log(`HIRA AI listening on port ${port}`);
-});
+export default app;
+
+// Importing the app in tests must not start a background server.
+const isDirectRun = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (isDirectRun) {
+  app.listen(port, "0.0.0.0", () => {
+    console.log(`HIRA AI listening on port ${port}`);
+  });
+}
