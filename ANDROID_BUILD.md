@@ -1,6 +1,6 @@
 # HIRA AI — Native Android App
 
-The native Android client is built with Java and XML in the `android/` folder.
+The native Android client is built with Java + XML in `android/`.
 
 ## Build locally
 
@@ -13,16 +13,16 @@ gradle assembleDebug
 
 APK output: `android/app/build/outputs/apk/debug/app-debug.apk`
 
-GitHub Actions builds the debug APK on Android project pushes and manual workflow dispatch. Download the `hira-ai-debug-apk` artifact from the workflow run.
-
 ## Connect the backend
 
 The Android app calls `POST /api/chat` on the HIRA AI backend. Set the Gradle property `HIRA_API_BASE_URL` to the deployed HTTPS backend origin when building:
 
 ```bash
-gradle -PHIRA_API_BASE_URL=https://your-api.example.com assembleDebug
+gradle -PHIRA_API_BASE_URL=https://your-service.onrender.com assembleDebug
 ```
 
-Never put provider API keys in the Android app. Provider credentials remain server-side.
+For GitHub Actions, add a repository variable named `HIRA_API_BASE_URL` under Settings → Secrets and variables → Actions → Variables. Set it to the HTTPS origin only, without a trailing slash or `/api/chat`, then run the APK workflow.
 
-The APK can be built before backend deployment, but AI chat requests remain unavailable until an HTTPS backend URL and server-side provider credentials are configured.
+Never put AI provider API keys in the Android app. Provider credentials remain server-side.
+
+The app can be installed before the backend is connected, but AI chat requests will not work until the backend URL and provider credentials are configured.
