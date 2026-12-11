@@ -55,7 +55,11 @@ Migrations are numbered SQL files under `database/migrations/`. Applied migratio
 
 Repository functions are in `backend/db/repositories.js`. They use parameterized SQL and require the owning user ID for conversation/message operations. Authenticated conversation endpoints are available under `/api/conversations`; each request verifies the HttpOnly session and scopes all data operations to the signed-in user. The stateless AI generation endpoint remains separate and does not save chat history by itself.
 
-Never paste database URLs or passwords into ChatGPT, issues, or GitHub commits. Any paid hosting or account setup should be handled with a parent/guardian.
+Never paste database URLs, passwords, provider API keys, or vault encryption keys into ChatGPT, issues, or GitHub commits. Any paid hosting or account setup should be handled with a parent/guardian.
+
+### Provider vault key rotation
+
+The provider vault supports a versioned keyring through `USER_PROVIDER_VAULT_KEYS_JSON` (a JSON object mapping positive key versions to 32-byte keys encoded as 64 hex characters or base64) and `USER_PROVIDER_VAULT_CURRENT_VERSION`. Keep every old key version available while records still use it. Add the new key under a new version, set the current version to it, apply database migrations, then run `npm run vault:rotate-keys` in the secured backend environment. The utility re-encrypts all saved credentials in one database transaction and reports only the number changed. Verify the deployment and keep a protected backup before removing old keys. The legacy `USER_PROVIDER_VAULT_KEY` remains supported as version 1 for existing installations. Never commit or share any real vault key.
 
 ## Deploy backend
 
