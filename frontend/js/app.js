@@ -653,6 +653,31 @@ function renderMarkdown(container, source) {
   }
 }
 
+function addSourceCards(article, sources) {
+  if (!Array.isArray(sources) || !sources.length) return;
+  const section = document.createElement("section");
+  section.className = "source-cards";
+  section.setAttribute("aria-label", "Sources used for this answer");
+  const heading = document.createElement("div");
+  heading.className = "source-cards-heading";
+  heading.textContent = "Sources · " + sources.length;
+  section.append(heading);
+  sources.forEach((source) => {
+    if (!source || !Number.isInteger(source.id) || typeof source.fileName !== "string") return;
+    const card = document.createElement("article");
+    card.className = "source-card";
+    const title = document.createElement("b");
+    title.textContent = "[SOURCE " + source.id + "] " + source.fileName;
+    const meta = document.createElement("small");
+    meta.textContent = source.chunkIndex ? "Chunk " + source.chunkIndex : "Extracted document";
+    const preview = document.createElement("p");
+    preview.textContent = typeof source.preview === "string" ? source.preview : "";
+    card.append(title, meta, preview);
+    section.append(card);
+  });
+  if (section.children.length > 1) article.append(section);
+}
+
 function addMessage(role, content) {
   const article = document.createElement("article");
   article.className = `message ${role === "user" ? "user-message" : "assistant-message"}`;
@@ -882,6 +907,7 @@ async function sendMessage(content, { retry = false } = {}) {
   activeController = new AbortController();
   const answer = addMessage("assistant", "");
   let received = "";
+  let responseSources = [];
   try {
     const response = await fetch("/api/chat/stream", {
       method: "POST",
@@ -914,6 +940,7 @@ async function sendMessage(content, { retry = false } = {}) {
         if (!line.trim()) continue;
         const data = JSON.parse(line);
         if (data.error) throw new Error(data.error);
+        if (Array.isArray(data.sources)) responseSources = data.sources;
         if (data.delta) {
           received += data.delta;
           answer.querySelector(".message-content").textContent = received;
@@ -926,10 +953,12 @@ async function sendMessage(content, { retry = false } = {}) {
     if (buffer.trim()) {
       const data = JSON.parse(buffer);
       if (data.error) throw new Error(data.error);
+      if (Array.isArray(data.sources)) responseSources = data.sources;
       if (data.delta) received += data.delta;
     }
     if (received) renderMarkdown(answer.querySelector(".message-content"), received);
     else answer.querySelector(".message-content").textContent = "Generation stopped.";
+    addSourceCards(answer, responseSources);
     if (received.trim()) {
       history.push({ role: "assistant", content: received.trim() });
       if (signedInUser) {
@@ -950,6 +979,7 @@ async function sendMessage(content, { retry = false } = {}) {
     if (error.name === "AbortError") {
       if (received) renderMarkdown(answer.querySelector(".message-content"), received);
       else answer.querySelector(".message-content").textContent = "Generation stopped.";
+      addSourceCards(answer, responseSources);
       if (received.trim()) {
         history.push({ role: "assistant", content: received.trim() });
         if (signedInUser) {
