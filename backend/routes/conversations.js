@@ -30,7 +30,9 @@ router.get("/", async (req, res) => {
   try {
     const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 30, 1), 100);
     const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
-    const conversations = await listConversations({ userId: req.user.id, limit, offset });
+    const search = typeof req.query.q === "string" ? req.query.q.trim() : "";
+    if (search.length > 100) return res.status(400).json({ error: "Search query must be 100 characters or fewer." });
+    const conversations = await listConversations({ userId: req.user.id, limit, offset, search });
     return res.json({ ok: true, conversations });
   } catch (error) {
     return safeFailure(res, error, "conversation list");
