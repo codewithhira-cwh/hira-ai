@@ -94,3 +94,17 @@ promptInput.addEventListener("keydown", (event) => {
 });
 
 checkApi();
+
+
+document.querySelectorAll(".quick-prompt").forEach((button) => {
+  button.addEventListener("click", () => {
+    promptInput.value = button.dataset.prompt || "";
+    promptInput.focus();
+    promptInput.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+});
+
+promptInput.addEventListener("input", () => {
+  promptInput.style.height = "auto";
+  promptInput.style.height = Math.min(promptInput.scrollHeight, 130) + "px";
+});
