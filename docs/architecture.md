@@ -80,3 +80,8 @@ Signed-in users can update their display name through `PATCH /api/auth/profile`.
 ## Multi-provider registry (initial implementation)
 
 The backend exposes `GET /api/models` with provider and model labels plus configured status; it never returns API keys. Optional `AI_PROVIDERS_JSON` entries define provider IDs, display names, OpenAI-compatible base URLs, an `apiKeyEnv` secret-variable name, and model IDs/labels. The actual key is read only from the named server environment variable. Chat and streaming requests may select a provider/model pair, which is validated against this registry. The legacy `AI_BASE_URL`, `AI_API_KEY`, and `AI_MODEL` configuration remains supported when no registry is supplied. This initial adapter expects OpenAI-compatible Chat Completions APIs; native Gemini and Claude protocol support is not yet implemented.
+
+
+## Native provider protocols
+
+The registry supports three protocol values: `openai-compatible`, `gemini`, and `anthropic`. Gemini uses the Generative Language `generateContent` / `streamGenerateContent?alt=sse` endpoints and sends its key in the `x-goog-api-key` header. Claude uses the Anthropic Messages API with `x-api-key` and the required version header; streaming text is read from `content_block_delta` SSE events. Provider selection and model IDs must match the server registry. Gemini and Anthropic base URLs default to their official API hosts; only server-side environment variables hold credentials. Provider registry URLs for custom OpenAI-compatible endpoints must use HTTPS except localhost.
