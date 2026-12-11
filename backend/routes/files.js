@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
-import { createUserFile, listUserFiles, getUserFile, renameUserFile, deleteUserFiles, listUserFileCollections, createUserFileCollection, deleteUserFileCollection, assignUserFileCollection, getUserFileTextPreview, deleteUserFile, saveUserFileExtraction, markUserFileExtractionFailed, getExtractedUserFileForChunking, replaceUserFileChunks, getUserFileChunkSummary } from "../db/repositories.js";
+import { createUserFile, listUserFiles, getUserFile, renameUserFile, deleteUserFiles, listUserFileCollections, createUserFileCollection, renameUserFileCollection, deleteUserFileCollection, assignUserFileCollection, getUserFileTextPreview, deleteUserFile, saveUserFileExtraction, markUserFileExtractionFailed, getExtractedUserFileForChunking, replaceUserFileChunks, getUserFileChunkSummary } from "../db/repositories.js";
 import { extractDocumentText } from "../services/document-extractor.js";
 import { chunkDocumentText } from "../services/document-chunker.js";
 import { createLocalEmbeddings, isLocalEmbeddingConfigured } from "../services/local-embeddings.js";
@@ -145,6 +145,11 @@ router.get("/collections",async(req,res)=>{
 router.post("/collections",async(req,res)=>{
   try{const collection=await createUserFileCollection({userId:req.user.id,name:req.body?.name});return res.status(201).set("Cache-Control","no-store").json({ok:true,collection});}
   catch(error){if(error instanceof TypeError)return res.status(400).json({error:error.message});if(error.code==="23505")return res.status(409).json({error:"A collection with that name already exists."});console.error("[HIRA AI collection create]",error.message);return res.status(503).json({error:"Collection could not be created."});}
+});
+router.patch("/collections/:collectionId",async(req,res)=>{
+  if(!UUID.test(req.params.collectionId))return res.status(400).json({error:"A valid collection ID is required."});
+  try{const collection=await renameUserFileCollection({userId:req.user.id,collectionId:req.params.collectionId,name:req.body?.name});if(!collection)return res.status(404).json({error:"Collection not found."});return res.set("Cache-Control","no-store").json({ok:true,collection});}
+  catch(error){if(error instanceof TypeError)return res.status(400).json({error:error.message});if(error.code==="23505")return res.status(409).json({error:"A collection with that name already exists."});console.error("[HIRA AI collection rename]",error.message);return res.status(503).json({error:"Collection could not be renamed."});}
 });
 router.delete("/collections/:collectionId",async(req,res)=>{
   if(!UUID.test(req.params.collectionId))return res.status(400).json({error:"A valid collection ID is required."});
