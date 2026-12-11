@@ -55,7 +55,12 @@
           <form class="composer" id="chat-form">
             <label class="sr-only" for="prompt">Message HIRA AI</label>
             <textarea id="prompt" rows="1" maxlength="8000" placeholder="Message HIRA AI" required></textarea>
-            <div class="composer-tools"><button class="attach-button" type="button" title="File upload coming later" disabled>＋</button><span class="composer-hint">AI can make mistakes</span><button id="send-button" type="submit" aria-label="Send message"><span>↑</span></button></div>
+            <div class="composer-tools"><button class="attach-button" id="attach-files" type="button" title="Attach extracted private documents" aria-expanded="false">＋</button><span class="composer-hint">AI can make mistakes</span><button id="send-button" type="submit" aria-label="Send message"><span>↑</span></button></div>
+            <div class="chat-attachment-picker" id="chat-attachment-picker" hidden>
+              <label for="chat-file-select">Attach extracted documents (maximum 3)</label>
+              <select id="chat-file-select" multiple size="3" aria-describedby="chat-attachment-status"></select>
+              <p id="chat-attachment-status" role="status" aria-live="polite">Only your extracted private files are available.</p>
+            </div>
           </form>
           <p class="disclaimer" id="chat-note" role="status" aria-live="polite">HIRA AI · Built by CODEWITHHIRA</p>
         </div>
