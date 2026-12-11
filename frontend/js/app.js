@@ -294,6 +294,36 @@ function addAssistantActions(article, promptForThisAnswer) {
   article.append(actions);
 }
 
+function friendlyError(error) {
+  const statusCode = Number(error?.status || 0);
+  if (statusCode === 429) return "Too many requests right now. Please wait a moment and retry.";
+  if (statusCode === 503) return "AI provider is not configured yet. Complete the server-side provider setup first.";
+  if (statusCode === 401 || statusCode === 403) return "The AI provider rejected the request. Check the server-side provider configuration.";
+  if (statusCode === 400) return "HIRA AI could not process this request. Please review the message and retry.";
+  if (statusCode >= 500) return "HIRA AI is temporarily unavailable. Please try again shortly.";
+  if (error?.name === "TypeError" || /network|fetch failed|failed to fetch/i.test(error?.message || "")) return "Network connection problem. Check your internet connection and retry.";
+  if (/streaming is not supported/i.test(error?.message || "")) return "This connection does not support streaming. Please retry or use another connection.";
+  return "Something went wrong while generating the response. Please retry.";
+}
+
+function addRetryAction(article, promptForThisAnswer) {
+  const actions = document.createElement("div");
+  actions.className = "message-actions";
+  const retryButton = document.createElement("button");
+  retryButton.type = "button";
+  retryButton.className = "retry-button";
+  retryButton.textContent = "Retry";
+  retryButton.addEventListener("click", () => {
+    if (isSending || !promptForThisAnswer) return;
+    const historyIndex = history.map((item) => item.role === "user" && item.content === promptForThisAnswer).lastIndexOf(true);
+    if (historyIndex < 0) return;
+    history.splice(historyIndex + 1);
+    article.remove();
+    sendMessage(promptForThisAnswer, { retry: true });
+  });
+  actions.append(retryButton);
+  article.append(actions);
+}
 function setBusy(busy) {
   isSending = busy;
   sendButton.disabled = false;
@@ -344,7 +374,9 @@ async function sendMessage(content, { retry = false } = {}) {
     });
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
-      throw new Error(data.error || "Request failed");
+      const requestError = new Error(data.error || "Request failed");
+      requestError.status = response.status;
+      throw requestError;
     }
     if (!response.body) throw new Error("Streaming is not supported by this connection.");
     const reader = response.body.getReader();
@@ -399,8 +431,18 @@ async function sendMessage(content, { retry = false } = {}) {
         answer.remove();
       }
     } else {
-      answer.querySelector(".message-content").textContent = error.message || "Could not reach HIRA AI. Please try again.";
-      // Keep the user prompt in history so it can be edited or retried after an error.
+      const body = answer.querySelector(".message-content");
+      const notice = document.createElement("p");
+      notice.className = "error-notice";
+      notice.textContent = friendlyError(error);
+      if (received.trim()) {
+        renderMarkdown(body, received);
+        body.append(notice);
+      } else {
+        body.replaceChildren(notice);
+      }
+      addRetryAction(answer, content);
+      // Keep the user prompt in history so Retry can resend the same turn.
     }
   } finally {
     if (requestId === generationId) {
