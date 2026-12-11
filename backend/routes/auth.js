@@ -82,7 +82,7 @@ function allowRequest(req, res, next) {
   const origin = req.get("Origin");
   if (origin) {
     let sameOrigin = false;
-    try { sameOrigin = new URL(origin).host === req.get("host"); } catch { sameOrigin = false; }
+    try { sameOrigin = new URL(origin).origin === `${req.protocol}://${req.get("host")}`; } catch { sameOrigin = false; }
     const allowed = (process.env.CORS_ORIGINS || "").split(",").map((value) => value.trim()).filter(Boolean);
     if (!sameOrigin && !allowed.includes(origin)) {
       return res.status(403).json({ error: "This origin is not allowed." });
