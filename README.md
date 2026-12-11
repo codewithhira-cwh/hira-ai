@@ -127,3 +127,8 @@ Memory is disabled by default. HIRA AI does not silently collect or infer saved 
 
 
 Project memories are scoped by an explicit project name. Chats include general preferences plus only the selected project's active memories; when no project is selected, project-specific memory is excluded. Migration 005 adds this scope field. Existing project memories are placed in "General project" so users can rename them.
+
+
+### Private file storage
+
+Apply migration 006 before using the file manager. The account panel supports private PDF, DOCX, and TXT uploads, up to 10 MB each and 25 files per account. The API checks the declared type and file content, stores files outside the public frontend directory, and keeps owner-scoped metadata plus a SHA-256 checksum. Uploaded files are not yet extracted, downloadable, or attached to AI prompts. Configure `FILE_STORAGE_DIR` to a private persistent volume in production; some hosting filesystems are ephemeral and can lose uploads during redeploys or restarts. Do not store user uploads in the public static directory.
