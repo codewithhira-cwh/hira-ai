@@ -47,7 +47,9 @@ function getKeyring() {
     if (!/^[1-9][0-9]{0,3}$/.test(versionText)) {
       throw new Error("Provider vault key versions must be positive integers.");
     }
-    keys.set(Number(versionText), decodeKey(encoded));
+    const decoded = decodeKey(encoded);
+    if (!decoded) throw new Error("Every provider vault key version must have a key.");
+    keys.set(Number(versionText), decoded);
   }
   const currentVersion = Number(process.env[CURRENT_VERSION_ENV] || 1);
   if (!Number.isSafeInteger(currentVersion) || currentVersion < 1 || !keys.has(currentVersion)) {
