@@ -3,6 +3,7 @@ const input=document.querySelector("#account-file-input");
 const button=document.querySelector("#file-upload-button");
 const list=document.querySelector("#file-list");
 const message=document.querySelector("#file-manager-message");
+const selectedFileIds=new Set();
 async function fileRequest(url,options={}){
  const response=await fetch(url,{credentials:"same-origin",...options});
  const data=await response.json().catch(()=>({}));
@@ -26,11 +27,29 @@ function addChunkButton(file,actions){
 }
 async function loadFiles(){
  list.replaceChildren();
+ selectedFileIds.clear();
  try{
   const data=await fileRequest("/api/files");
   if(!data.files?.length){const empty=document.createElement("p");empty.textContent="No uploaded files yet.";list.append(empty);return;}
+  const toolbar=document.createElement("div");toolbar.className="file-bulk-toolbar";
+  const selectAllLabel=document.createElement("label");selectAllLabel.className="file-select-all";
+  const selectAll=document.createElement("input");selectAll.type="checkbox";selectAll.setAttribute("aria-label","Select all files");
+  const selectText=document.createElement("span");selectText.textContent="Select all";selectAllLabel.append(selectAll,selectText);
+  const count=document.createElement("span");count.className="file-selection-count";count.textContent="0 selected";
+  const bulkDelete=document.createElement("button");bulkDelete.type="button";bulkDelete.className="file-bulk-delete";bulkDelete.textContent="Delete selected";bulkDelete.disabled=true;
+  const updateSelection=()=>{count.textContent=selectedFileIds.size+" selected";bulkDelete.disabled=selectedFileIds.size===0;selectAll.checked=selectedFileIds.size===data.files.length;selectAll.indeterminate=selectedFileIds.size>0&&selectedFileIds.size<data.files.length;};
+  selectAll.addEventListener("change",()=>{for(const file of data.files){if(selectAll.checked)selectedFileIds.add(file.id);else selectedFileIds.delete(file.id);}list.querySelectorAll(".file-select-checkbox").forEach(box=>box.checked=selectAll.checked);updateSelection();});
+  bulkDelete.addEventListener("click",async()=>{
+   const ids=[...selectedFileIds];if(!ids.length||!window.confirm("Permanently delete "+ids.length+" selected file(s)? Their searchable chunks will also be removed."))return;
+   bulkDelete.disabled=true;bulkDelete.textContent="Deleting…";
+   try{const result=await fileRequest("/api/files/bulk-delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileIds:ids})});message.textContent=result.deletedCount+" file(s) deleted."+(result.failedCleanup?" "+result.failedCleanup+" storage cleanup(s) need attention.":"");await loadFiles();}
+   catch(error){message.textContent=error.message||"Bulk delete failed.";bulkDelete.disabled=false;bulkDelete.textContent="Delete selected";}
+  });
+  toolbar.append(selectAllLabel,count,bulkDelete);list.append(toolbar);
   for(const file of data.files){
    const item=document.createElement("article");item.className="file-item";
+   const selectBox=document.createElement("input");selectBox.type="checkbox";selectBox.className="file-select-checkbox";selectBox.setAttribute("aria-label","Select "+file.original_name);
+   selectBox.addEventListener("change",()=>{if(selectBox.checked)selectedFileIds.add(file.id);else selectedFileIds.delete(file.id);updateSelection();});
    const details=document.createElement("div");const name=document.createElement("b");name.textContent=file.original_name;
    const meta=document.createElement("small");meta.textContent=formatSize(Number(file.file_size))+" · "+new Date(file.created_at).toLocaleDateString();details.append(name,meta);
    const actions=document.createElement("div");actions.className="file-actions";
@@ -64,7 +83,7 @@ async function loadFiles(){
     }catch(error){message.textContent=error.message||"Text extraction failed.";extract.textContent="Retry extraction";}
     finally{extract.disabled=false;}
    });
-   actions.append(extract);if(chunkButton)actions.append(chunkButton);actions.append(renameFileButton,remove);item.append(details,actions);list.append(item);
+   actions.append(extract);if(chunkButton)actions.append(chunkButton);actions.append(renameFileButton,remove);item.append(selectBox,details,actions);list.append(item);updateSelection();
   }
  }catch(error){const note=document.createElement("p");note.textContent=error.message||"File storage is unavailable until database and private storage are configured.";list.append(note);}
 }
