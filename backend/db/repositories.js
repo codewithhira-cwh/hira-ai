@@ -609,6 +609,20 @@ export async function createUserFile({ id, userId, originalName, storageKey, mim
   } catch(error) { await client.query("ROLLBACK"); throw error; }
   finally { client.release(); }
 }
+export async function renameUserFile({userId,fileId,originalName}) {
+  const db=requireDatabase();
+  if(!userId||!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(fileId||"")||
+     typeof originalName!=="string"||!originalName.trim()||originalName.length>180) {
+    throw new TypeError("A valid file name and ID are required.");
+  }
+  const result=await db.query(
+    `UPDATE user_files SET original_name=$3
+     WHERE id=$1 AND user_id=$2
+     RETURNING id,original_name,mime_type,file_size,sha256,extraction_status,extracted_chars,created_at`,
+    [fileId,userId,originalName.trim()]
+  );
+  return result.rows[0]||null;
+}
 export async function listUserFiles({userId,limit=25}) {
   const db=requireDatabase();const safeLimit=Math.min(Math.max(Number.parseInt(limit,10)||25,1),26);
   const result=await db.query(`SELECT id,original_name,mime_type,file_size,sha256,extraction_status,extracted_chars,created_at FROM user_files WHERE user_id=$1 ORDER BY created_at DESC LIMIT $2`,[userId,safeLimit]);return result.rows;
