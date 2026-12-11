@@ -670,13 +670,42 @@ export async function addUserFileVersion({userId,fileId,originalName,storageKey,
 export async function listUserFileVersions({userId,fileId}) {
   const db=requireDatabase();
   const result=await db.query(
-    `SELECT id,file_id,version_number,original_name,mime_type,file_size,sha256,
-       extraction_status,extracted_chars,created_at
-     FROM user_file_versions WHERE file_id=$1 AND user_id=$2
-     ORDER BY version_number DESC`,
+    `SELECT v.id,v.file_id,v.version_number,v.original_name,v.mime_type,v.file_size,v.sha256,
+       v.extraction_status,v.extracted_chars,v.created_at,(v.storage_key=f.storage_key) AS is_current
+     FROM user_file_versions v
+     JOIN user_files f ON f.id=v.file_id AND f.user_id=v.user_id
+     WHERE v.file_id=$1 AND v.user_id=$2
+     ORDER BY v.version_number DESC`,
     [fileId,userId]
   );
   return result.rows;
+}
+
+export async function restoreUserFileVersion({userId,fileId,versionId}) {
+  const db=requireDatabase();
+  if(!userId||!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(fileId||"")||
+     !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(versionId||""))
+    throw new TypeError("A valid file and version ID are required.");
+  const client=await db.connect();
+  try{
+    await client.query("BEGIN");
+    const restored=await client.query(
+      `UPDATE user_files f SET original_name=v.original_name,storage_key=v.storage_key,
+         mime_type=v.mime_type,file_size=v.file_size,sha256=v.sha256,
+         extraction_status=v.extraction_status,extracted_text=v.extracted_text,
+         extracted_chars=v.extracted_chars,extracted_at=v.extracted_at
+       FROM user_file_versions v
+       WHERE f.id=$1 AND f.user_id=$2 AND v.id=$3 AND v.file_id=f.id AND v.user_id=f.user_id
+       RETURNING f.id,f.original_name,f.mime_type,f.file_size,f.sha256,
+         f.extraction_status,f.extracted_chars,f.collection_id,f.created_at`,
+      [fileId,userId,versionId]
+    );
+    if(!restored.rows[0]){await client.query("ROLLBACK");return null;}
+    await client.query("DELETE FROM user_file_chunks WHERE file_id=$1 AND user_id=$2",[fileId,userId]);
+    await client.query("COMMIT");
+    return restored.rows[0];
+  }catch(error){await client.query("ROLLBACK");throw error;}
+  finally{client.release();}
 }
 export async function renameUserFile({userId,fileId,originalName}) {
   const db=requireDatabase();
