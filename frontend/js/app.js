@@ -10,7 +10,67 @@ let isSending = false;
 let activeController = null;
 let activeReader = null;
 let generationId = 0;
-let lastUserPrompt = "";\nlet currentConversationId = null;\nconst recentChatsEl = document.querySelector("#recent-chats");\nconst CHAT_STORAGE_KEY = "hira-ai-conversations-v1";\n\nfunction readSavedConversations() {\n  try {\n    const saved = JSON.parse(localStorage.getItem(CHAT_STORAGE_KEY) || "[]");\n    return Array.isArray(saved) ? saved.filter((chat) => chat && typeof chat.id === "string" && Array.isArray(chat.messages)) : [];\n  } catch { return []; }\n}\nlet savedConversations = readSavedConversations();\n\nfunction persistCurrentConversation() {\n  if (!currentConversationId || !history.some((item) => item.role === "user")) return;\n  const firstPrompt = history.find((item) => item.role === "user")?.content || "New chat";\n  const title = firstPrompt.replace(/\\s+/g, " ").trim().slice(0, 42) || "New chat";\n  const record = { id: currentConversationId, title, messages: history.map((item) => ({ role: item.role, content: item.content })), updatedAt: Date.now() };\n  savedConversations = [record, ...savedConversations.filter((chat) => chat.id !== currentConversationId)].slice(0, 30);\n  try { localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(savedConversations)); } catch {\n    chatNote.textContent = "This browser could not save chat history. Your current chat still works.";\n  }\n  renderRecentChats();\n}\n\nfunction renderRecentChats() {\n  if (!recentChatsEl) return;\n  recentChatsEl.replaceChildren();\n  if (!savedConversations.length) {\n    const empty = document.createElement("p"); empty.className = "recent-empty"; empty.textContent = "Your recent chats will appear here."; recentChatsEl.append(empty); return;\n  }\n  savedConversations.forEach((chat) => {\n    const item = document.createElement("div"); item.className = "recent-chat-item";\n    const open = document.createElement("button"); open.type = "button"; open.className = "recent-chat-open"; open.textContent = chat.title || "New chat"; open.title = chat.title || "New chat";\n    open.addEventListener("click", () => loadConversation(chat.id));\n    const remove = document.createElement("button"); remove.type = "button"; remove.className = "recent-chat-delete"; remove.textContent = "×"; remove.setAttribute("aria-label", "Delete conversation");\n    remove.addEventListener("click", () => deleteConversation(chat.id));\n    item.append(open, remove); recentChatsEl.append(item);\n  });\n}\n\nfunction loadConversation(id) {\n  if (isSending) return;\n  const chat = savedConversations.find((item) => item.id === id); if (!chat) return;\n  currentConversationId = chat.id;\n  history.splice(0, history.length, ...chat.messages.filter((item) => ["user", "assistant"].includes(item.role) && typeof item.content === "string"));\n  lastUserPrompt = [...history].reverse().find((item) => item.role === "user")?.content || "";\n  messagesEl.replaceChildren();\n  history.forEach((item, index) => {\n    const article = addMessage(item.role, item.content);\n    if (item.role === "user") { article.dataset.historyIndex = String(index); addUserActions(article, index); }\n    else { const previousUser = [...history.slice(0, index)].reverse().find((entry) => entry.role === "user"); addAssistantActions(article, previousUser?.content || ""); }\n  });\n  closeSidebar();\n}\n\nfunction deleteConversation(id) {\n  savedConversations = savedConversations.filter((chat) => chat.id !== id);\n  try { localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(savedConversations)); } catch {}\n  if (currentConversationId === id) startNewChat();\n  renderRecentChats();\n}
+let lastUserPrompt = "";\nlet currentConversationId = null;
+const recentChatsEl = document.querySelector("#recent-chats");
+const CHAT_STORAGE_KEY = "hira-ai-conversations-v1";
+
+function readSavedConversations() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CHAT_STORAGE_KEY) || "[]");
+    return Array.isArray(saved) ? saved.filter((chat) => chat && typeof chat.id === "string" && Array.isArray(chat.messages)) : [];
+  } catch { return []; }
+}
+let savedConversations = readSavedConversations();
+
+function persistCurrentConversation() {
+  if (!currentConversationId || !history.some((item) => item.role === "user")) return;
+  const firstPrompt = history.find((item) => item.role === "user")?.content || "New chat";
+  const title = firstPrompt.replace(/\\s+/g, " ").trim().slice(0, 42) || "New chat";
+  const record = { id: currentConversationId, title, messages: history.map((item) => ({ role: item.role, content: item.content })), updatedAt: Date.now() };
+  savedConversations = [record, ...savedConversations.filter((chat) => chat.id !== currentConversationId)].slice(0, 30);
+  try { localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(savedConversations)); } catch {
+    chatNote.textContent = "This browser could not save chat history. Your current chat still works.";
+  }
+  renderRecentChats();
+}
+
+function renderRecentChats() {
+  if (!recentChatsEl) return;
+  recentChatsEl.replaceChildren();
+  if (!savedConversations.length) {
+    const empty = document.createElement("p"); empty.className = "recent-empty"; empty.textContent = "Your recent chats will appear here."; recentChatsEl.append(empty); return;
+  }
+  savedConversations.forEach((chat) => {
+    const item = document.createElement("div"); item.className = "recent-chat-item";
+    const open = document.createElement("button"); open.type = "button"; open.className = "recent-chat-open"; open.textContent = chat.title || "New chat"; open.title = chat.title || "New chat";
+    open.addEventListener("click", () => loadConversation(chat.id));
+    const remove = document.createElement("button"); remove.type = "button"; remove.className = "recent-chat-delete"; remove.textContent = "×"; remove.setAttribute("aria-label", "Delete conversation");
+    remove.addEventListener("click", () => deleteConversation(chat.id));
+    item.append(open, remove); recentChatsEl.append(item);
+  });
+}
+
+function loadConversation(id) {
+  if (isSending) return;
+  const chat = savedConversations.find((item) => item.id === id); if (!chat) return;
+  currentConversationId = chat.id;
+  history.splice(0, history.length, ...chat.messages.filter((item) => ["user", "assistant"].includes(item.role) && typeof item.content === "string"));
+  lastUserPrompt = [...history].reverse().find((item) => item.role === "user")?.content || "";
+  messagesEl.replaceChildren();
+  history.forEach((item, index) => {
+    const article = addMessage(item.role, item.content);
+    if (item.role === "user") { article.dataset.historyIndex = String(index); addUserActions(article, index); }
+    else { const previousUser = [...history.slice(0, index)].reverse().find((entry) => entry.role === "user"); addAssistantActions(article, previousUser?.content || ""); }
+  });
+  closeSidebar();
+}
+
+function deleteConversation(id) {
+  savedConversations = savedConversations.filter((chat) => chat.id !== id);
+  try { localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(savedConversations)); } catch {}
+  if (currentConversationId === id) startNewChat();
+  renderRecentChats();
+}
 
 function appendInlineMarkdown(parent, source) {
   const tokenPattern = /(\`[^\`]+\`|\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|\*[^*\n]+\*|_[^_\n]+_|\[[^\]]+\]\([^)]+\))/g;
