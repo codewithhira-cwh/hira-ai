@@ -367,7 +367,7 @@ export async function exportUserData({ userId }) {
     [userId]
   );
   const memories = await db.query(
-    `SELECT id, content, category, active, created_at, updated_at
+    `SELECT id, content, category, project_name, active, created_at, updated_at
      FROM user_memories WHERE user_id = $1 ORDER BY created_at ASC`,
     [userId]
   );
@@ -428,22 +428,26 @@ export async function listUserMemories({ userId }) {
   return result.rows;
 }
 
-export async function listActiveUserMemories({ userId }) {
+export async function listActiveUserMemories({ userId, projectName = null }) {
   const db = requireDatabase();
   const result = await db.query(
-    `SELECT content, category FROM user_memories
+    `SELECT content, category, project_name FROM user_memories
      WHERE user_id = $1 AND active = TRUE
+       AND (category <> 'project' OR project_name = $2)
      ORDER BY updated_at DESC LIMIT 20`,
-    [userId]
+    [userId, projectName]
   );
   return result.rows;
 }
 
-export async function createUserMemory({ userId, content, category = "general" }) {
+export async function createUserMemory({ userId, content, category = "general", projectName = null }) {
   const db = requireDatabase();
   const clean = typeof content === "string" ? content.trim() : "";
+  const cleanProject = typeof projectName === "string" ? projectName.trim() : "";
   if (!userId || !clean || clean.length > 500 ||
-      !["general", "preference", "project"].includes(category)) {
+      !["general", "preference", "project"].includes(category) ||
+      (category === "project" && (!cleanProject || cleanProject.length > 80)) ||
+      (category !== "project" && cleanProject)) {
     throw new TypeError("Memory content must be 1–500 characters with a valid category.");
   }
   const client = await db.connect();
@@ -460,10 +464,10 @@ export async function createUserMemory({ userId, content, category = "general" }
       throw error;
     }
     const result = await client.query(
-      `INSERT INTO user_memories (id, user_id, content, category)
-       VALUES ($1, $2, $3, $4)
-       RETURNING id, content, category, active, created_at, updated_at`,
-      [randomUUID(), userId, clean, category]
+      `INSERT INTO user_memories (id, user_id, content, category, project_name)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING id, content, category, project_name, active, created_at, updated_at`,
+      [randomUUID(), userId, clean, category, cleanProject || null]
     );
     await client.query("COMMIT");
     return result.rows[0];
@@ -473,11 +477,14 @@ export async function createUserMemory({ userId, content, category = "general" }
   } finally { client.release(); }
 }
 
-export async function updateUserMemory({ userId, memoryId, content, category, active }) {
+export async function updateUserMemory({ userId, memoryId, content, category, projectName = null, active }) {
   const db = requireDatabase();
   const clean = typeof content === "string" ? content.trim() : "";
+  const cleanProject = typeof projectName === "string" ? projectName.trim() : "";
   if (!userId || !memoryId || !clean || clean.length > 500 ||
-      !["general", "preference", "project"].includes(category) || typeof active !== "boolean") {
+      !["general", "preference", "project"].includes(category) || typeof active !== "boolean" ||
+      (category === "project" && (!cleanProject || cleanProject.length > 80)) ||
+      (category !== "project" && cleanProject)) {
     throw new TypeError("Valid memory content, category, and active state are required.");
   }
   const client = await db.connect();
@@ -494,10 +501,10 @@ export async function updateUserMemory({ userId, memoryId, content, category, ac
       throw error;
     }
     const result = await client.query(
-      `UPDATE user_memories SET content = $3, category = $4, active = $5
+      `UPDATE user_memories SET content = $3, category = $4, project_name = $5, active = $6
        WHERE id = $1 AND user_id = $2
-       RETURNING id, content, category, active, created_at, updated_at`,
-      [memoryId, userId, clean, category, active]
+       RETURNING id, content, category, project_name, active, created_at, updated_at`,
+      [memoryId, userId, clean, category, cleanProject || null, active]
     );
     await client.query("COMMIT");
     return result.rows[0] || null;
