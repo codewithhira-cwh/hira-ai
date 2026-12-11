@@ -392,3 +392,59 @@ export async function permanentlyDeleteUser({ userId }) {
     throw error;
   } finally { client.release(); }
 }
+
+export async function listUserProviderCredentials({ userId }) {
+  const db = requireDatabase();
+  const result = await db.query(
+    `SELECT provider_id, display_name, key_version, created_at, updated_at
+     FROM user_provider_credentials
+     WHERE user_id = $1 ORDER BY display_name ASC`,
+    [userId]
+  );
+  return result.rows.map((row) => ({
+    providerId: row.provider_id,
+    displayName: row.display_name,
+    keyVersion: row.key_version,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    configured: true
+  }));
+}
+
+export async function saveUserProviderCredential({
+  id, userId, providerId, displayName, ciphertext, nonce, authTag, keyVersion
+}) {
+  const db = requireDatabase();
+  const result = await db.query(
+    `INSERT INTO user_provider_credentials
+       (id, user_id, provider_id, display_name, encrypted_secret, nonce, auth_tag, key_version)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+     ON CONFLICT (user_id, provider_id) DO UPDATE SET
+       display_name = EXCLUDED.display_name,
+       encrypted_secret = EXCLUDED.encrypted_secret,
+       nonce = EXCLUDED.nonce,
+       auth_tag = EXCLUDED.auth_tag,
+       key_version = EXCLUDED.key_version
+     RETURNING provider_id, display_name, key_version, created_at, updated_at`,
+    [id, userId, providerId, displayName, ciphertext, nonce, authTag, keyVersion]
+  );
+  const row = result.rows[0];
+  return {
+    providerId: row.provider_id,
+    displayName: row.display_name,
+    keyVersion: row.key_version,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    configured: true
+  };
+}
+
+export async function deleteUserProviderCredential({ userId, providerId }) {
+  const db = requireDatabase();
+  const result = await db.query(
+    "DELETE FROM user_provider_credentials WHERE user_id = $1 AND provider_id = $2",
+    [userId, providerId]
+  );
+  return result.rowCount > 0;
+}
+
