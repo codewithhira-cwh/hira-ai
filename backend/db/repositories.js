@@ -744,3 +744,23 @@ export async function getUserFileChunkSummary({ userId, fileId }) {
   );
   return result.rows[0] || { chunk_count: 0, total_chars: 0 };
 }
+
+
+export async function getUserFileChunksForChat({ userId, fileIds }) {
+  const db = requireDatabase();
+  if (!userId || !Array.isArray(fileIds) || fileIds.length < 1 || fileIds.length > 3 ||
+      !fileIds.every((id) => typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) ||
+      new Set(fileIds).size !== fileIds.length) {
+    throw new TypeError("One to three valid file IDs are required.");
+  }
+  const result = await db.query(
+    `SELECT c.file_id, c.chunk_index, c.content, f.original_name
+     FROM user_file_chunks c
+     INNER JOIN user_files f ON f.id = c.file_id AND f.user_id = c.user_id
+     WHERE c.user_id = $1 AND c.file_id = ANY($2::uuid[])
+       AND f.extraction_status = 'completed'
+     ORDER BY array_position($2::uuid[], c.file_id), c.chunk_index`,
+    [userId, fileIds]
+  );
+  return result.rows;
+}
