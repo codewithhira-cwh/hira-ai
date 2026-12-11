@@ -8,6 +8,12 @@ const modelSelect = document.querySelector("#model-select");
 let selectedProviderId = "";
 let selectedModelId = "";
 let availableProviderModels = [];
+let selectedChatFileIds = [];
+let lastTurnFileIds = [];
+const attachButton = document.querySelector("#attach-files");
+const attachmentPicker = document.querySelector("#chat-attachment-picker");
+const attachmentSelect = document.querySelector("#chat-file-select");
+const attachmentStatus = document.querySelector("#chat-attachment-status");
 
 const shareButton = document.querySelector("#share-button");
 
@@ -841,6 +847,7 @@ async function checkApi() {
 
 async function sendMessage(content, { retry = false } = {}) {
   if (!content || isSending) return;
+  if (!retry) lastTurnFileIds = [...selectedChatFileIds];
   const requestId = ++generationId;
   if (!retry) {
     lastUserPrompt = content;
@@ -873,7 +880,7 @@ async function sendMessage(content, { retry = false } = {}) {
     const response = await fetch("/api/chat/stream", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: history, providerId: selectedProviderId || undefined, model: selectedModelId || undefined, useAccountCredential: document.querySelector("#use-account-provider")?.checked === true, useMemory: document.querySelector("#memory-enabled")?.checked === true, memoryProject: document.querySelector("#memory-project-context")?.value || null }),
+      body: JSON.stringify({ messages: history, providerId: selectedProviderId || undefined, model: selectedModelId || undefined, useAccountCredential: document.querySelector("#use-account-provider")?.checked === true, useMemory: document.querySelector("#memory-enabled")?.checked === true, memoryProject: document.querySelector("#memory-project-context")?.value || null, fileIds: lastTurnFileIds.length ? lastTurnFileIds : undefined }),
       signal: activeController.signal
     });
     if (!response.ok) {
@@ -976,6 +983,62 @@ async function sendMessage(content, { retry = false } = {}) {
     }
   }
 }
+
+async function loadChatAttachmentOptions() {
+  if (!attachmentSelect) return;
+  attachmentSelect.replaceChildren();
+  try {
+    const response = await fetch("/api/files", { credentials: "same-origin", cache: "no-store" });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Could not load private files.");
+    const completed = (data.files || []).filter((file) => file.extraction_status === "completed");
+    if (!completed.length) {
+      const option = document.createElement("option");
+      option.textContent = "No extracted files available";
+      option.disabled = true;
+      attachmentSelect.append(option);
+    }
+    for (const file of completed) {
+      const option = document.createElement("option");
+      option.value = file.id;
+      option.textContent = file.original_name + " · " + Number(file.extracted_chars || 0).toLocaleString() + " chars";
+      option.selected = selectedChatFileIds.includes(file.id);
+      attachmentSelect.append(option);
+    }
+    attachmentStatus.textContent = completed.length
+      ? "Select up to 3 extracted documents. Maximum combined text: 20,000 characters."
+      : "Upload and extract a document in Account → My Files first.";
+  } catch (error) {
+    attachmentStatus.textContent = error.message || "Sign in and configure private file storage first.";
+  }
+}
+attachButton?.addEventListener("click", async () => {
+  if (!attachmentPicker) return;
+  if (!signedInUser) {
+    chatNote.textContent = "Sign in before attaching private documents.";
+    return;
+  }
+  attachmentPicker.hidden = !attachmentPicker.hidden;
+  if (!attachmentPicker.hidden) await loadChatAttachmentOptions();
+});
+attachmentSelect?.addEventListener("change", () => {
+  const chosen = [...attachmentSelect.selectedOptions].filter((option) => option.value);
+  if (chosen.length > 3) {
+    chosen.slice(3).forEach((option) => { option.selected = false; });
+    attachmentStatus.textContent = "You can attach up to 3 documents per message.";
+  }
+  selectedChatFileIds = [...attachmentSelect.selectedOptions].map((option) => option.value).filter(Boolean).slice(0, 3);
+  attachmentStatus.textContent = selectedChatFileIds.length
+    ? selectedChatFileIds.length + " document(s) selected for the next message."
+    : "No documents selected.";
+});
+document.addEventListener("hira-auth-changed", (event) => {
+  if (!event.detail?.user) {
+    selectedChatFileIds = [];
+    lastTurnFileIds = [];
+    attachmentPicker && (attachmentPicker.hidden = true);
+  }
+});
 
 form.addEventListener("submit", (event) => {
   event.preventDefault();
