@@ -309,3 +309,40 @@ export async function consumePasswordResetToken({ tokenHash, passwordHash }) {
   } catch (error) { await client.query("ROLLBACK"); throw error; }
   finally { client.release(); }
 }
+
+
+export async function updateUserProfile({ userId, displayName }) {
+  const db = requireDatabase();
+  if (!userId || typeof displayName !== "string" || !displayName.trim() || displayName.trim().length > 80) {
+    throw new TypeError("A valid user ID and display name are required.");
+  }
+  const result = await db.query(
+    `UPDATE users SET display_name = $2
+     WHERE id = $1 AND status = 'active'
+     RETURNING id, email, display_name, email_verified_at, status, created_at, updated_at`,
+    [userId, displayName.trim()]
+  );
+  return safeUser(result.rows[0]);
+}
+
+export async function updatePasswordAndRevokeSessions({ userId, passwordHash }) {
+  const db = requireDatabase();
+  if (!userId || typeof passwordHash !== "string" || !passwordHash.startsWith("scrypt$")) {
+    throw new TypeError("A valid user ID and password hash are required.");
+  }
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN");
+    const updated = await client.query(
+      "UPDATE users SET password_hash = $2 WHERE id = $1 AND status = 'active' RETURNING id",
+      [userId, passwordHash]
+    );
+    if (!updated.rows[0]) { await client.query("ROLLBACK"); return false; }
+    await client.query("UPDATE sessions SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL", [userId]);
+    await client.query("COMMIT");
+    return true;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally { client.release(); }
+}
