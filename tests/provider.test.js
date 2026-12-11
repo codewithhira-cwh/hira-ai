@@ -279,6 +279,8 @@ test("streamReply does not switch providers after partial output", async () => {
     return new Response(new ReadableStream({
       start(controller) {
         controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"Partial"}}]}\\n\\n'));
+      },
+      pull(controller) {
         controller.error(new Error("stream interrupted"));
       }
     }), { status: 200, headers: { "content-type": "text/event-stream" } });
