@@ -8,7 +8,9 @@ HIRA AI is a modular AI workspace. The first milestone is a mobile-friendly chat
 
 - `frontend/` — responsive browser chat UI
 - `backend/server.js` — Express server and static frontend hosting
-- `backend/routes/chat.js` — validated chat API and basic per-IP rate limit
+- `backend/routes/chat.js` — validated AI generation API and basic per-IP rate limit
+- `backend/routes/conversations.js` — authenticated, owner-scoped cloud conversation and message API
+- `backend/middleware/require-auth.js` — database-backed session verification and same-origin mutation guard
 - `backend/services/ai-provider.js` — server-side AI provider adapter
 - `backend/db/` — PostgreSQL pool, migration runner, and parameterized repositories
 - `database/schema.sql` — readable relational schema reference
@@ -47,7 +49,7 @@ The PostgreSQL layer is optional until a database is provisioned.
 
 Migrations are numbered SQL files under `database/migrations/`. Applied migrations are recorded in `schema_migrations`; do not edit an applied migration—add the next numbered file instead. The migration runner uses an advisory lock and applies each migration transactionally.
 
-Repository functions are in `backend/db/repositories.js`. They use parameterized SQL and require the owning user ID for conversation/message operations. Authentication endpoints are now connected. The chat API is not yet protected by the session middleware; that integration is a separate next step.
+Repository functions are in `backend/db/repositories.js`. They use parameterized SQL and require the owning user ID for conversation/message operations. Authenticated conversation endpoints are available under `/api/conversations`; each request verifies the HttpOnly session and scopes all data operations to the signed-in user. The stateless AI generation endpoint remains separate and does not save chat history by itself.
 
 Never paste database URLs or passwords into ChatGPT, issues, or GitHub commits. Any paid hosting or account setup should be handled with a parent/guardian.
 
@@ -67,6 +69,12 @@ To enable AI chat, configure `AI_BASE_URL`, `AI_API_KEY`, and `AI_MODEL` in the 
 - `POST /api/auth/login` — sign in and receive an HttpOnly session cookie
 - `GET /api/auth/me` — get the signed-in account
 - `POST /api/auth/logout` — revoke the current session
+- `GET /api/conversations` — list the signed-in user's conversations
+- `POST /api/conversations` — create a conversation
+- `GET /api/conversations/:id/messages` — read messages from an owned conversation
+- `POST /api/conversations/:id/messages` — save a user/assistant message to an owned conversation
+- `PATCH /api/conversations/:id` — rename an owned conversation
+- `DELETE /api/conversations/:id` — delete an owned conversation and its messages
 - `POST /api/chat` — body: `{"messages":[{"role":"user","content":"Hello"}]}`
 
 Chat requests accept user/assistant messages, retain only the latest 20 messages, and enforce message-size and basic rate limits. The in-memory rate limit is a starter safeguard, not production-grade abuse protection.
