@@ -136,6 +136,6 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [x] Search private files by filename in the file manager.
 - [x] Filter files by collection or Unsorted.
 - [x] Keep file selection and bulk actions scoped to the currently visible filtered results.
-- [ ] Add server-side pagination and scalable full-text search for large libraries.
+- [x] Add server-side PostgreSQL full-text search and cursor pagination for large libraries (migration 011).
 
 - [x] Rename knowledge-base collections with account-scoped updates and duplicate-name handling.
