@@ -56,20 +56,15 @@ function getCookie(req, name) {
   return null;
 }
 
-function cookieOptions() {
-  return [
-    `${SESSION_COOKIE}= `.trim(),
+function setSessionCookie(res, token) {
+  res.setHeader("Set-Cookie", [
+    `${SESSION_COOKIE}=${token}`,
     "Path=/",
     "HttpOnly",
     "SameSite=Lax",
     `Max-Age=${SESSION_TTL_SECONDS}`,
     ...(process.env.NODE_ENV === "production" ? ["Secure"] : [])
-  ].join("; ");
-}
-
-function setSessionCookie(res, token) {
-  const attributes = cookieOptions().replace(`${SESSION_COOKIE}=;`, `${SESSION_COOKIE}=${token};`);
-  res.setHeader("Set-Cookie", attributes);
+  ].join("; "));
 }
 
 function clearSessionCookie(res) {
@@ -161,7 +156,8 @@ router.post("/login", allowRequest, databaseRequired, async (req, res) => {
 
   try {
     const user = await findUserByEmail(email);
-    const validPassword = await verifyPassword(password, user?.passwordHash);
+    const fallbackHash = "scrypt$16384$8$1$00000000000000000000000000000000$" + "00".repeat(64);
+    const validPassword = await verifyPassword(password, user?.passwordHash || fallbackHash);
     if (!user || !validPassword || user.status !== "active") {
       return res.status(401).json({ error: "Email or password is incorrect." });
     }
@@ -208,7 +204,7 @@ router.get("/me", databaseRequired, async (req, res) => {
   }
 });
 
-router.post("/logout", databaseRequired, async (req, res) => {
+router.post("/logout", allowRequest, databaseRequired, async (req, res) => {
   const token = getCookie(req, SESSION_COOKIE);
   try {
     if (token && /^[A-Za-z0-9_-]{40,50}$/.test(token)) {
