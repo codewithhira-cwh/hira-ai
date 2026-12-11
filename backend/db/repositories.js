@@ -611,10 +611,10 @@ export async function createUserFile({ id, userId, originalName, storageKey, mim
 }
 export async function listUserFiles({userId,limit=25}) {
   const db=requireDatabase();const safeLimit=Math.min(Math.max(Number.parseInt(limit,10)||25,1),26);
-  const result=await db.query(`SELECT id,original_name,mime_type,file_size,sha256,created_at FROM user_files WHERE user_id=$1 ORDER BY created_at DESC LIMIT $2`,[userId,safeLimit]);return result.rows;
+  const result=await db.query(`SELECT id,original_name,mime_type,file_size,sha256,extraction_status,extracted_chars,created_at FROM user_files WHERE user_id=$1 ORDER BY created_at DESC LIMIT $2`,[userId,safeLimit]);return result.rows;
 }
 export async function getUserFile({userId,fileId}) {
-  const db=requireDatabase();const result=await db.query(`SELECT id,original_name,mime_type,file_size,sha256,created_at FROM user_files WHERE id=$1 AND user_id=$2 LIMIT 1`,[fileId,userId]);return result.rows[0]||null;
+  const db=requireDatabase();const result=await db.query(`SELECT id,original_name,storage_key,mime_type,file_size,sha256,extraction_status,extracted_chars,extracted_text,created_at FROM user_files WHERE id=$1 AND user_id=$2 LIMIT 1`,[fileId,userId]);return result.rows[0]||null;
 }
 export async function deleteUserFile({userId,fileId}) {
   const db=requireDatabase();const result=await db.query("DELETE FROM user_files WHERE id=$1 AND user_id=$2 RETURNING storage_key",[fileId,userId]);return result.rows[0]||null;
@@ -624,4 +624,29 @@ export async function listUserFileStorageKeys({ userId }) {
   const db=requireDatabase();
   const result=await db.query("SELECT storage_key FROM user_files WHERE user_id=$1",[userId]);
   return result.rows.map(row=>row.storage_key);
+}
+
+export async function saveUserFileExtraction({ userId, fileId, extractedText, extractedChars }) {
+  const db=requireDatabase();
+  if(typeof extractedText!=="string"||!extractedText.trim()||extractedText.length>200000||
+     !Number.isInteger(extractedChars)||extractedChars!==extractedText.length) {
+    throw new TypeError("Valid extracted document text is required.");
+  }
+  const result=await db.query(
+    `UPDATE user_files SET extraction_status='completed',extracted_text=$3,
+       extracted_chars=$4,extracted_at=NOW()
+     WHERE id=$1 AND user_id=$2
+     RETURNING id,original_name,mime_type,file_size,extraction_status,extracted_chars,extracted_at`,
+    [fileId,userId,extractedText,extractedChars]
+  );
+  return result.rows[0]||null;
+}
+export async function markUserFileExtractionFailed({ userId, fileId }) {
+  const db=requireDatabase();
+  await db.query(
+    `UPDATE user_files SET extraction_status='failed',extracted_text=NULL,
+       extracted_chars=0,extracted_at=NULL
+     WHERE id=$1 AND user_id=$2`,
+    [fileId,userId]
+  );
 }
