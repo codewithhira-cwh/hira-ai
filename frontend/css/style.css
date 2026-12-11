@@ -280,3 +280,14 @@ body[data-theme="light"].account-action-page{background:#f7f7f8;color:#222}
 body[data-theme="light"] .account-action-card{background:#fff;border-color:#ddd}
 
 .auth-recovery-link{justify-self:end;color:#a995e7;font-size:11px;text-decoration:none}.auth-recovery-link:hover{text-decoration:underline}.auth-verification-status{color:var(--muted,#999);font-size:11px;text-align:center}
+
+
+/* Profile and account security settings */
+.account-settings-form{display:grid;width:100%;gap:8px;margin-top:13px;padding-top:13px;border-top:1px solid #ffffff18;text-align:left}
+.account-settings-form label{color:#bbb;font-size:11px;font-weight:600}
+.account-settings-form input{width:100%;min-height:39px;border:1px solid #ffffff25;border-radius:8px;background:#171717;color:#eee;padding:9px 11px;font:inherit;font-size:12px}
+.account-settings-form .auth-submit{margin-top:2px;min-height:38px}
+.account-settings-message{min-height:16px;color:#8fd1a2;font-size:11px;text-align:center}
+body[data-theme="light"] .account-settings-form{border-top-color:#00000018}
+body[data-theme="light"] .account-settings-form label{color:#555}
+body[data-theme="light"] .account-settings-form input{background:#f7f7f8;color:#222;border-color:#00000025}
