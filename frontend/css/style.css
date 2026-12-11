@@ -277,3 +277,13 @@ body[data-theme="light"] .source-card{background:#fff;border-color:#00000020}
 .file-item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px}
 .file-select-checkbox{width:16px;height:16px;accent-color:var(--accent,#8b9cff)}
 @media(max-width:560px){.file-item{grid-template-columns:auto minmax(0,1fr)}.file-item .file-actions{grid-column:2}}
+
+/* Knowledge-base collection controls */
+.collection-create-form{display:grid;gap:7px;margin:14px 0}
+.collection-create-row{display:flex;gap:8px;flex-wrap:wrap}
+.collection-create-row input{flex:1;min-width:150px}
+.collection-create-row button,.collection-delete{border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);padding:8px 11px;font-size:12px}
+.collection-list{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
+.collection-item{display:flex;align-items:center;gap:9px;border:1px solid var(--border);border-radius:9px;padding:7px 9px;font-size:12px}
+.collection-delete{padding:4px 7px}
+.file-collection-select{max-width:150px;min-width:100px;border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--text);padding:6px;font-size:12px}
