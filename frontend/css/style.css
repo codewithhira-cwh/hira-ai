@@ -287,3 +287,5 @@ body[data-theme="light"] .source-card{background:#fff;border-color:#00000020}
 .collection-item{display:flex;align-items:center;gap:9px;border:1px solid var(--border);border-radius:9px;padding:7px 9px;font-size:12px}
 .collection-delete{padding:4px 7px}
 .file-collection-select{max-width:150px;min-width:100px;border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--text);padding:6px;font-size:12px}
+
+.file-filter-row{display:flex;gap:9px;flex-wrap:wrap;margin:10px 0 14px}.file-filter-row input,.file-filter-row select{flex:1;min-width:150px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);padding:9px 11px;font:inherit;font-size:13px}.file-filter-row input:focus,.file-filter-row select:focus{outline:2px solid var(--accent);outline-offset:2px}
