@@ -873,7 +873,7 @@ async function sendMessage(content, { retry = false } = {}) {
     const response = await fetch("/api/chat/stream", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: history, providerId: selectedProviderId || undefined, model: selectedModelId || undefined, useAccountCredential: document.querySelector("#use-account-provider")?.checked === true, useMemory: document.querySelector("#memory-enabled")?.checked === true }),
+      body: JSON.stringify({ messages: history, providerId: selectedProviderId || undefined, model: selectedModelId || undefined, useAccountCredential: document.querySelector("#use-account-provider")?.checked === true, useMemory: document.querySelector("#memory-enabled")?.checked === true, memoryProject: document.querySelector("#memory-project-context")?.value || null }),
       signal: activeController.signal
     });
     if (!response.ok) {
