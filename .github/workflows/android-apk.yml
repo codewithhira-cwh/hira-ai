@@ -25,7 +25,9 @@ jobs:
           gradle-version: "8.9"
       - name: Build debug APK
         working-directory: android
-        run: gradle --no-daemon assembleDebug
+        env:
+          HIRA_API_BASE_URL: ${{ vars.HIRA_API_BASE_URL }}
+        run: gradle --no-daemon -PHIRA_API_BASE_URL="$HIRA_API_BASE_URL" assembleDebug
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
