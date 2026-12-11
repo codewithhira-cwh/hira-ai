@@ -116,6 +116,7 @@ router.post("/", async (req, res) => {
 
 
 router.post("/compare", async (req, res) => {
+  if (req.body?.useAccountCredential === true) return res.status(400).json({ error: "Account credentials are not supported in model comparison yet." });
   const ip = req.ip || req.socket.remoteAddress || "unknown";
   if (!withinRateLimit(ip)) return rateLimitResponse(res);
   const messages = validateMessages(req.body?.messages);
