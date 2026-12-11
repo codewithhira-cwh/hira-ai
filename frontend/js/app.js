@@ -227,6 +227,7 @@ async function refreshCloudConversations(search = "", append = false) {
   const sequence = ++cloudSearchSequence;
   const offset = append ? cloudConversations.length : 0;
   if (append) cloudLoadingMore = true;
+  else cloudLoadingMore = false;
   try {
     const query = new URLSearchParams({ limit: "50", offset: String(offset) });
     if (search.trim()) query.set("q", search.trim());
