@@ -586,3 +586,23 @@ export async function getUserProviderCredential({ userId, providerId }) {
   );
   return result.rows[0] || null;
 }
+
+
+export async function createUserFile({ id, userId, originalName, storageKey, mimeType, fileSize, sha256 }) {
+  const db=requireDatabase();
+  if(!id||!userId||typeof originalName!=="string"||!originalName||typeof storageKey!=="string"||!/^[0-9a-f-]{36}\\.(pdf|docx|txt)$/.test(storageKey)||!["application/pdf","application/vnd.openxmlformats-officedocument.wordprocessingml.document","text/plain"].includes(mimeType)||!Number.isInteger(fileSize)||fileSize<1||fileSize>10*1024*1024||typeof sha256!=="string"||!/^[a-f0-9]{64}$/.test(sha256))throw new TypeError("Valid private file metadata is required.");
+  const count=await db.query("SELECT COUNT(*)::int AS count FROM user_files WHERE user_id=$1",[userId]);
+  if(count.rows[0].count>=25){const error=new Error("Account file limit reached.");error.code="USER_FILE_LIMIT";throw error;}
+  const result=await db.query(`INSERT INTO user_files(id,user_id,original_name,storage_key,mime_type,file_size,sha256) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,original_name,mime_type,file_size,sha256,created_at`,[id,userId,originalName.slice(0,180),storageKey,mimeType,fileSize,sha256]);
+  return result.rows[0];
+}
+export async function listUserFiles({userId,limit=25}) {
+  const db=requireDatabase();const safeLimit=Math.min(Math.max(Number.parseInt(limit,10)||25,1),26);
+  const result=await db.query(`SELECT id,original_name,mime_type,file_size,sha256,created_at FROM user_files WHERE user_id=$1 ORDER BY created_at DESC LIMIT $2`,[userId,safeLimit]);return result.rows;
+}
+export async function getUserFile({userId,fileId}) {
+  const db=requireDatabase();const result=await db.query(`SELECT id,original_name,mime_type,file_size,sha256,created_at FROM user_files WHERE id=$1 AND user_id=$2 LIMIT 1`,[fileId,userId]);return result.rows[0]||null;
+}
+export async function deleteUserFile({userId,fileId}) {
+  const db=requireDatabase();const result=await db.query("DELETE FROM user_files WHERE id=$1 AND user_id=$2 RETURNING storage_key",[fileId,userId]);return result.rows[0]||null;
+}
