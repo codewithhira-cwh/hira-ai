@@ -24,6 +24,40 @@ function addMessage(role, content) {
   return article;
 }
 
+function addAssistantActions(article) {
+  const actions = document.createElement("div");
+  actions.className = "message-actions";
+
+  const copyButton = document.createElement("button");
+  copyButton.type = "button";
+  copyButton.textContent = "Copy";
+  copyButton.addEventListener("click", async () => {
+    const text = article.querySelector("p")?.textContent || "";
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      copyButton.textContent = "Copied";
+      window.setTimeout(() => { copyButton.textContent = "Copy"; }, 1400);
+    } catch {
+      copyButton.textContent = "Copy unavailable";
+    }
+  });
+  actions.append(copyButton);
+
+  const regenerateButton = document.createElement("button");
+  regenerateButton.type = "button";
+  regenerateButton.textContent = "Regenerate";
+  regenerateButton.addEventListener("click", () => {
+    if (isSending || !lastUserPrompt) return;
+    const lastHistoryMessage = history.at(-1);
+    if (lastHistoryMessage?.role === "assistant") history.pop();
+    article.remove();
+    sendMessage(lastUserPrompt, { retry: true });
+  });
+  actions.append(regenerateButton);
+  article.append(actions);
+}
+
 function setBusy(busy) {
   isSending = busy;
   sendButton.disabled = false;
@@ -98,13 +132,17 @@ async function sendMessage(content, { retry = false } = {}) {
       if (data.delta) received += data.delta;
     }
     answer.querySelector("p").textContent = received || "Generation stopped.";
-    if (received.trim()) history.push({ role: "assistant", content: received.trim() });
-    else if (!received) history.pop();
+    if (received.trim()) {
+      history.push({ role: "assistant", content: received.trim() });
+      addAssistantActions(answer);
+    } else if (!received) history.pop();
   } catch (error) {
     if (error.name === "AbortError") {
       answer.querySelector("p").textContent = received || "Generation stopped.";
-      if (received.trim()) history.push({ role: "assistant", content: received.trim() });
-      else history.pop();
+      if (received.trim()) {
+        history.push({ role: "assistant", content: received.trim() });
+        addAssistantActions(answer);
+      } else history.pop();
     } else {
       answer.querySelector("p").textContent = error.message || "Could not reach HIRA AI. Please try again.";
       history.pop();
