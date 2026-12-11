@@ -68,15 +68,15 @@ function safeEndpoint(value, suffix) {
   return base;
 }
 
-function getProviderConfig(selection = {}) {
+function getProviderConfig(selection = {}, apiKeyOverride = null) {
   const providers = parseProviderRegistry();
   if (providers.length) {
     const provider = providers.find((entry) => entry.id === (selection.providerId || providers[0].id));
     if (!provider) throw providerError("Selected AI provider is not available.", 400);
     const selectedModel = provider.models.find((entry) => entry.id === (selection.model || provider.models[0].id));
     if (!selectedModel) throw providerError("Selected AI model is not available for this provider.", 400);
-    const apiKey = process.env[provider.apiKeyEnv];
-    if (!apiKey) throw providerError("The selected AI provider is not configured on the server.", 503);
+    const apiKey = apiKeyOverride || process.env[provider.apiKeyEnv];
+    if (!apiKey) throw providerError("The selected AI provider is not configured on the server or account.", 503);
     let endpoint;
     if (provider.protocol === "gemini") {
       endpoint = safeEndpoint(provider.baseUrl || "https://generativelanguage.googleapis.com/v1beta", `/models/${encodeURIComponent(selectedModel.id)}`);
@@ -95,9 +95,12 @@ function getProviderConfig(selection = {}) {
 }
 
 
-function getProviderConfigs(selection = {}) {
+function getProviderConfigs(selection = {}, apiKeyOverride = null) {
   const providers = parseProviderRegistry();
-  if (!providers.length) return [getProviderConfig(selection)];
+  if (!providers.length) {
+    if (apiKeyOverride) throw providerError("Account credentials require a registered provider.", 400);
+    return [getProviderConfig(selection)];
+  }
 
   const primaryId = selection.providerId || providers[0].id;
   const primary = providers.find((entry) => entry.id === primaryId);
@@ -121,10 +124,10 @@ function getProviderConfigs(selection = {}) {
   for (const provider of ordered) {
     if (seen.has(provider.id)) continue;
     seen.add(provider.id);
-    const apiKey = process.env[provider.apiKeyEnv];
+    const apiKey = provider.id === primary.id && apiKeyOverride ? apiKeyOverride : process.env[provider.apiKeyEnv];
     if (!apiKey) continue;
     const model = provider.id === primary.id ? primaryModel : provider.models[0].id;
-    configs.push(getProviderConfig({ providerId: provider.id, model }));
+    configs.push(getProviderConfig({ providerId: provider.id, model }, provider.id === primary.id ? apiKeyOverride : null));
   }
   if (!configs.length) throw providerError("No selected or fallback AI provider is configured on the server.", 503);
   return configs;
@@ -203,8 +206,10 @@ function extractReply(data, protocol) {
 }
 
 
-export async function generateReplyWithMetadata(messages, { signal, providerId, model: selectedModel, allowFallback = true } = {}) {
-  const configs = allowFallback ? getProviderConfigs({ providerId, model: selectedModel }) : [getProviderConfig({ providerId, model: selectedModel })];
+export async function generateReplyWithMetadata(messages, { signal, providerId, model: selectedModel, allowFallback = true, apiKeyOverride = null } = {}) {
+  const configs = apiKeyOverride
+    ? [getProviderConfig({ providerId, model: selectedModel }, apiKeyOverride)]
+    : allowFallback ? getProviderConfigs({ providerId, model: selectedModel }) : [getProviderConfig({ providerId, model: selectedModel })];
   let lastError;
   for (const config of configs) {
     try {
@@ -297,8 +302,10 @@ async function streamWithConfig(config, messages, onDelta, signal) {
   return { reply: fullReply.trim(), emitted };
 }
 
-export async function streamReplyWithMetadata(messages, onDelta, { signal, providerId, model: selectedModel } = {}) {
-  const configs = getProviderConfigs({ providerId, model: selectedModel });
+export async function streamReplyWithMetadata(messages, onDelta, { signal, providerId, model: selectedModel, apiKeyOverride = null } = {}) {
+  const configs = apiKeyOverride
+    ? [getProviderConfig({ providerId, model: selectedModel }, apiKeyOverride)]
+    : getProviderConfigs({ providerId, model: selectedModel });
   let lastError;
   for (const config of configs) {
     try {
