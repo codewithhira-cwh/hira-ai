@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
-import { createUserFile, listUserFiles, getUserFile, deleteUserFile, saveUserFileExtraction, markUserFileExtractionFailed } from "../db/repositories.js";
+import { createUserFile, listUserFiles, getUserFile, deleteUserFile, saveUserFileExtraction, markUserFileExtractionFailed, getExtractedUserFileForChunking, replaceUserFileChunks, getUserFileChunkSummary } from "../db/repositories.js";
 import { extractDocumentText } from "../services/document-extractor.js";
+import { chunkDocumentText } from "../services/document-chunker.js";
 import { requireAuth, requireSameOrigin } from "../middleware/require-auth.js";
 import { uploadUserFile, validateStoredUpload, discardUpload, safeOriginalName, removeStoredUpload, MAX_FILES_PER_ACCOUNT } from "../services/file-storage.js";
 const router = Router();
@@ -54,6 +55,35 @@ router.post("/:fileId/extract",async(req,res)=>{
     return res.status(422).json({error:safeMessage});
   }
 });
+
+router.post("/:fileId/chunk",async(req,res)=>{
+  if(!UUID.test(req.params.fileId))return res.status(400).json({error:"A valid file ID is required."});
+  try {
+    const file=await getExtractedUserFileForChunking({userId:req.user.id,fileId:req.params.fileId});
+    if(!file)return res.status(404).json({error:"Extracted file not found. Extract this file first."});
+    const chunks=chunkDocumentText(file.extracted_text);
+    const result=await replaceUserFileChunks({userId:req.user.id,fileId:file.id,chunks});
+    return res.set("Cache-Control","no-store").json({ok:true,fileId:file.id,originalName:file.original_name,...result});
+  } catch(error) {
+    if(error.code==="TOO_MANY_DOCUMENT_CHUNKS")return res.status(413).json({error:error.message});
+    if([400,404].includes(error.status))return res.status(error.status).json({error:error.message});
+    console.error("[HIRA AI document chunking]",error.message);
+    return res.status(503).json({error:"Document chunking failed. Check database migration 008."});
+  }
+});
+router.get("/:fileId/chunks",async(req,res)=>{
+  if(!UUID.test(req.params.fileId))return res.status(400).json({error:"A valid file ID is required."});
+  try {
+    const file=await getUserFile({userId:req.user.id,fileId:req.params.fileId});
+    if(!file)return res.status(404).json({error:"File not found."});
+    const summary=await getUserFileChunkSummary({userId:req.user.id,fileId:file.id});
+    return res.set("Cache-Control","no-store").json({ok:true,fileId:file.id,chunkCount:summary.chunk_count,totalChars:summary.total_chars});
+  } catch(error) {
+    console.error("[HIRA AI chunk summary]",error.message);
+    return res.status(503).json({error:"Chunk status is unavailable. Check database migration 008."});
+  }
+});
+
 router.get("/:fileId", async(req,res)=>{
   if(!UUID.test(req.params.fileId)) return res.status(400).json({error:"A valid file ID is required."});
   try { const file=await getUserFile({userId:req.user.id,fileId:req.params.fileId}); if(!file)return res.status(404).json({error:"File not found."}); const {storage_key,...publicFile}=file; return res.set("Cache-Control","no-store").json({ok:true,file:publicFile}); }
