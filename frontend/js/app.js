@@ -256,8 +256,8 @@ async function saveCloudMessage(role, content) {
     body: JSON.stringify({ role, content: content.trim() })
   });
   const item = cloudConversations.find((chat) => chat.id === id);
-  if (item) item.updatedAt = new Date().toISOString();
-  cloudConversations.sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
+  if (item) item.updated_at = new Date().toISOString();
+  cloudConversations.sort((a, b) => new Date(b.updated_at || b.updatedAt || 0) - new Date(a.updated_at || a.updatedAt || 0));
   renderRecentChats();
 }
 
