@@ -11,7 +11,7 @@ let activeController = null;
 let lastUserPrompt = "";
 
 function appendInlineMarkdown(parent, source) {
-  const tokenPattern = /(\`[^\`]+\`|\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|\*[^*\n]+\*|_[^_\n]+_|\\[[^\\]]+\\]\\([^)]+\\))/g;
+  const tokenPattern = /(\`[^\`]+\`|\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|\*[^*\n]+\*|_[^_\n]+_|\[[^\]]+\]\([^)]+\))/g;
   let cursor = 0;
   for (const match of source.matchAll(tokenPattern)) {
     const index = match.index ?? 0;
@@ -31,7 +31,7 @@ function appendInlineMarkdown(parent, source) {
       node = document.createElement("em");
       node.textContent = token.slice(1, -1);
     } else {
-      const linkMatch = token.match(/^\\[([^\\]]+)\\]\\(([^)]+)\\)$/);
+      const linkMatch = token.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
       const label = linkMatch?.[1] || token;
       const rawUrl = linkMatch?.[2] || "";
       let safeUrl = "";
@@ -57,14 +57,14 @@ function appendInlineMarkdown(parent, source) {
 
 function renderMarkdown(container, source) {
   container.replaceChildren();
-  const lines = String(source).replace(/\\r\\n?/g, "\\n").split("\\n");
+  const lines = String(source).replace(/\r\n?/g, "\n").split("\n");
   let index = 0;
   while (index < lines.length) {
     const line = lines[index];
     if (!line.trim()) { index++; continue; }
 
     if (line.trim().startsWith("```")) {
-      const language = line.trim().slice(3).trim().split(/\\s+/)[0];
+      const language = line.trim().slice(3).trim().split(/\s+/)[0];
       const codeLines = [];
       index++;
       while (index < lines.length && !lines[index].trim().startsWith("```")) codeLines.push(lines[index++]);
@@ -72,13 +72,13 @@ function renderMarkdown(container, source) {
       const pre = document.createElement("pre");
       const code = document.createElement("code");
       if (language) code.dataset.language = language;
-      code.textContent = codeLines.join("\\n");
+      code.textContent = codeLines.join("\n");
       pre.append(code);
       container.append(pre);
       continue;
     }
 
-    const heading = line.match(/^(#{1,6})\\s+(.+)$/);
+    const heading = line.match(/^(#{1,6})\s+(.+)$/);
     if (heading) {
       const element = document.createElement("h" + heading[1].length);
       appendInlineMarkdown(element, heading[2]);
@@ -87,29 +87,29 @@ function renderMarkdown(container, source) {
       continue;
     }
 
-    if (/^\\s*([-*_])(?:\\s*\\1){2,}\\s*$/.test(line)) {
+    if (/^\s*([-*_])(?:\s*\1){2,}\s*$/.test(line)) {
       container.append(document.createElement("hr"));
       index++;
       continue;
     }
 
-    if (/^\\s*>\\s?/.test(line)) {
+    if (/^\s*>\s?/.test(line)) {
       const quote = document.createElement("blockquote");
-      while (index < lines.length && /^\\s*>\\s?/.test(lines[index])) {
+      while (index < lines.length && /^\s*>\s?/.test(lines[index])) {
         const p = document.createElement("p");
-        appendInlineMarkdown(p, lines[index++].replace(/^\\s*>\\s?/, ""));
+        appendInlineMarkdown(p, lines[index++].replace(/^\s*>\s?/, ""));
         quote.append(p);
       }
       container.append(quote);
       continue;
     }
 
-    const listMatch = line.match(/^\\s*([-*+] |\\d+\\. )(.*)$/);
+    const listMatch = line.match(/^\s*([-*+] |\d+\. )(.*)$/);
     if (listMatch) {
-      const ordered = /^\\s*\\d+\\. /.test(line);
+      const ordered = /^\s*\d+\. /.test(line);
       const list = document.createElement(ordered ? "ol" : "ul");
       while (index < lines.length) {
-        const itemMatch = lines[index].match(/^\\s*(?:[-*+] |\\d+\\. )(.*)$/);
+        const itemMatch = lines[index].match(/^\s*(?:[-*+] |\d+\. )(.*)$/);
         if (!itemMatch) break;
         const item = document.createElement("li");
         appendInlineMarkdown(item, itemMatch[1]);
@@ -122,11 +122,11 @@ function renderMarkdown(container, source) {
 
     const paragraphLines = [];
     while (index < lines.length && lines[index].trim() &&
-      !/^\\s*```/.test(lines[index]) &&
-      !/^#{1,6}\\s+/.test(lines[index]) &&
-      !/^\\s*>/.test(lines[index]) &&
-      !/^\\s*(?:[-*+] |\\d+\\. )/.test(lines[index]) &&
-      !/^\\s*([-*_])(?:\\s*\\1){2,}\\s*$/.test(lines[index])) {
+      !/^\s*```/.test(lines[index]) &&
+      !/^#{1,6}\s+/.test(lines[index]) &&
+      !/^\s*>/.test(lines[index]) &&
+      !/^\s*(?:[-*+] |\d+\. )/.test(lines[index]) &&
+      !/^\s*([-*_])(?:\s*\1){2,}\s*$/.test(lines[index])) {
       paragraphLines.push(lines[index++]);
     }
     const paragraph = document.createElement("p");
