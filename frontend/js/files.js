@@ -10,6 +10,8 @@ const fileSearch=document.querySelector("#file-search");
 const collectionFilter=document.querySelector("#file-collection-filter");
 let allFiles=[];
 let collections=[];
+let nextFileCursor=null;
+let filePageLoading=false;
 const selectedFileIds=new Set();
 async function fileRequest(url,options={}){
  const response=await fetch(url,{credentials:"same-origin",...options});
@@ -64,25 +66,26 @@ function addChunkButton(file,actions){
  actions.insertBefore(chunkButton,actions.lastElementChild);
  return chunkButton;
 }
-async function loadFiles(){
- list.replaceChildren();
- selectedFileIds.clear();
+async function loadFiles({append=false}={}){
+ if(filePageLoading)return;
+ filePageLoading=true;
+ if(!append){nextFileCursor=null;allFiles=[];list.replaceChildren();selectedFileIds.clear();}
  try{
-  const [data]=await Promise.all([fileRequest("/api/files"),loadCollections()]);
-  allFiles=data.files||[];
+  const params=new URLSearchParams({q:(fileSearch?.value||"").trim(),collection:collectionFilter?.value||"all",limit:"50"});
+  if(append&&nextFileCursor)params.set("cursor",nextFileCursor);
+  const [data]=await Promise.all([fileRequest("/api/files/browse?"+params.toString()),loadCollections()]);
+  allFiles=append?[...allFiles,...(data.files||[])]:data.files||[];
+  nextFileCursor=data.nextCursor||null;
   renderFiles();
- }catch(error){const note=document.createElement("p");note.textContent=error.message||"File storage is unavailable until database and private storage are configured.";list.append(note);}
+ }catch(error){
+  if(!append)allFiles=[];
+  const note=document.createElement("p");note.textContent=error.message||"File storage is unavailable until database and private storage are configured.";list.replaceChildren(note);
+ }finally{filePageLoading=false;}
 }
 function renderFiles(){
  list.replaceChildren();selectedFileIds.clear();
- const query=(fileSearch?.value||"").trim().toLocaleLowerCase();
- const collectionId=collectionFilter?.value||"";
- const visibleFiles=allFiles.filter(file=>{
-  const matchesName=!query||file.original_name.toLocaleLowerCase().includes(query);
-  const matchesCollection=!collectionId||(collectionId==="__unsorted__"?!file.collection_id:file.collection_id===collectionId);
-  return matchesName&&matchesCollection;
- });
- if(!visibleFiles.length){const empty=document.createElement("p");empty.textContent=allFiles.length?"No files match this search or collection.":"No uploaded files yet.";list.append(empty);return;}
+ const visibleFiles=allFiles;
+ if(!visibleFiles.length){const empty=document.createElement("p");empty.textContent="No files match this search or collection.";list.append(empty);return;}
   const toolbar=document.createElement("div");toolbar.className="file-bulk-toolbar";
   const selectAllLabel=document.createElement("label");selectAllLabel.className="file-select-all";
   const selectAll=document.createElement("input");selectAll.type="checkbox";selectAll.setAttribute("aria-label","Select all files");
@@ -143,9 +146,14 @@ function renderFiles(){
    });
    actions.append(collectionSelect,extract);if(chunkButton)actions.append(chunkButton);actions.append(renameFileButton,remove);item.append(selectBox,details,actions);list.append(item);updateSelection();
   }
+ if(nextFileCursor){
+  const more=document.createElement("button");more.type="button";more.className="file-load-more";more.textContent="Load more files";
+  more.addEventListener("click",()=>loadFiles({append:true}));list.append(more);
+ }
 }
-fileSearch?.addEventListener("input",renderFiles);
-collectionFilter?.addEventListener("change",renderFiles);
+let fileSearchDebounce=null;
+fileSearch?.addEventListener("input",()=>{clearTimeout(fileSearchDebounce);fileSearchDebounce=setTimeout(()=>loadFiles(),250);});
+collectionFilter?.addEventListener("change",()=>loadFiles());
 form?.addEventListener("submit",async event=>{
  event.preventDefault();if(!input.files?.length||!form.reportValidity())return;
  button.disabled=true;message.textContent="Uploading securely…";
