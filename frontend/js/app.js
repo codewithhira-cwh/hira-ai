@@ -1069,7 +1069,8 @@ async function compareAvailableModels() {
     promptInput.focus();
     return;
   }
-  const choices = availableProviderModels.slice(0, 3);
+  const preferred = availableProviderModels.filter((item) => item.providerId === selectedProviderId && item.model === selectedModelId);
+  const choices = [...preferred, ...availableProviderModels.filter((item) => !(item.providerId === selectedProviderId && item.model === selectedModelId))].slice(0, 3);
   if (choices.length < 2) {
     chatNote.textContent = "Comparison ke liye kam se kam 2 configured models chahiye.";
     return;
