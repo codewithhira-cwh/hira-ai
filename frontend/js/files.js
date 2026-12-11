@@ -128,6 +128,39 @@ function renderFiles(){
    const extract=document.createElement("button");extract.type="button";extract.className="file-extract";extract.textContent=file.extraction_status==="completed"?"Re-extract text":"Extract text";
    const renameFileButton=document.createElement("button");renameFileButton.type="button";renameFileButton.className="file-rename";renameFileButton.textContent="Rename";
    const remove=document.createElement("button");remove.type="button";remove.className="file-delete";remove.textContent="Delete";
+   const versionsButton=document.createElement("button");versionsButton.type="button";versionsButton.className="file-versions";versionsButton.textContent="Versions";
+   const newVersionButton=document.createElement("button");newVersionButton.type="button";newVersionButton.className="file-new-version";newVersionButton.textContent="Upload new version";
+   versionsButton.addEventListener("click",async()=>{
+    versionsButton.disabled=true;versionsButton.textContent="Loading…";
+    try{
+     const data=await fileRequest("/api/files/"+encodeURIComponent(file.id)+"/versions");
+     const old=item.querySelector(".file-version-list");if(old)old.remove();
+     const panel=document.createElement("div");panel.className="file-version-list";
+     for(const version of data.versions||[]){
+      const row=document.createElement("div");row.className="file-version-row";
+      const label=document.createElement("span");label.textContent="v"+version.version_number+" · "+version.original_name+(version.version_number===Math.max(...data.versions.map(entry=>entry.version_number))?" · Current":"");
+      const info=document.createElement("small");info.textContent=formatSize(Number(version.file_size))+" · "+new Date(version.created_at).toLocaleString();
+      row.append(label,info);panel.append(row);
+     }
+     if(!data.versions?.length){const empty=document.createElement("small");empty.textContent="No version history yet.";panel.append(empty);}
+     item.append(panel);
+    }catch(error){message.textContent=error.message||"Version history could not be loaded.";}
+    finally{versionsButton.disabled=false;versionsButton.textContent="Versions";}
+   });
+   newVersionButton.addEventListener("click",()=>{
+    const picker=document.createElement("input");picker.type="file";picker.accept="."+((file.original_name.match(/\\.([^.]+)$/)||[])[1]||"");
+    picker.addEventListener("change",async()=>{
+     if(!picker.files?.length)return;
+     newVersionButton.disabled=true;newVersionButton.textContent="Uploading…";
+     try{
+      const body=new FormData();body.append("file",picker.files[0]);
+      await fileRequest("/api/files/"+encodeURIComponent(file.id)+"/versions",{method:"POST",body});
+      message.textContent="New version saved. Previous versions remain in history.";await loadFiles();
+     }catch(error){message.textContent=error.message||"New version could not be uploaded.";}
+     finally{newVersionButton.disabled=false;newVersionButton.textContent="Upload new version";}
+    },{once:true});
+    picker.click();
+   });
    renameFileButton.addEventListener("click",async()=>{
     const currentName=file.original_name;
     const nextName=window.prompt("Rename document (keep "+(currentName.match(/\.[^.]+$/)?.[0]||"the file extension")+"):",currentName);
@@ -155,7 +188,7 @@ function renderFiles(){
     }catch(error){message.textContent=error.message||"Text extraction failed.";extract.textContent="Retry extraction";}
     finally{extract.disabled=false;}
    });
-   actions.append(collectionSelect,extract);if(chunkButton)actions.append(chunkButton);actions.append(renameFileButton,remove);item.append(selectBox,details,actions);list.append(item);updateSelection();
+   actions.append(collectionSelect,extract);if(chunkButton)actions.append(chunkButton);actions.append(versionsButton,newVersionButton,renameFileButton,remove);item.append(selectBox,details,actions);list.append(item);updateSelection();
   }
  if(nextFileCursor){
   const more=document.createElement("button");more.type="button";more.className="file-load-more";more.textContent="Load more files";
