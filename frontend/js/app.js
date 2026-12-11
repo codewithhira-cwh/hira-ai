@@ -1019,6 +1019,7 @@ attachButton?.addEventListener("click", async () => {
     return;
   }
   attachmentPicker.hidden = !attachmentPicker.hidden;
+  attachButton.setAttribute("aria-expanded", String(!attachmentPicker.hidden));
   if (!attachmentPicker.hidden) await loadChatAttachmentOptions();
 });
 attachmentSelect?.addEventListener("change", () => {
@@ -1036,7 +1037,8 @@ document.addEventListener("hira-auth-changed", (event) => {
   if (!event.detail?.user) {
     selectedChatFileIds = [];
     lastTurnFileIds = [];
-    attachmentPicker && (attachmentPicker.hidden = true);
+    if (attachmentPicker) attachmentPicker.hidden = true;
+    attachButton?.setAttribute("aria-expanded", "false");
   }
 });
 
