@@ -125,6 +125,17 @@
           <div id="memory-list" class="memory-list" aria-live="polite"><p>Sign in to manage saved memory.</p></div>
           <p id="memory-message" class="account-settings-message" role="status" aria-live="polite"></p>
         </section>
+        <section class="file-manager" aria-label="Private file manager">
+          <h3>My Files</h3>
+          <p>Upload PDF, DOCX, or TXT files (maximum 10 MB each, 25 files). Files stay private to your account. Uploading stores the file only; AI document reading is not connected yet.</p>
+          <form id="file-upload-form" class="account-settings-form">
+            <label for="account-file-input">Choose a document</label>
+            <input id="account-file-input" type="file" accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" required>
+            <button class="auth-submit" id="file-upload-button" type="submit">Upload private file</button>
+          </form>
+          <p id="file-manager-message" class="account-settings-message" role="status" aria-live="polite"></p>
+          <div id="file-list" class="file-list" aria-live="polite"><p>Sign in to manage your files.</p></div>
+        </section>
         <form class="account-settings-form" id="profile-form">
           <label for="profile-display-name">Display name</label>
           <input id="profile-display-name" type="text" maxlength="80" required>
@@ -180,6 +191,7 @@
     </section>
   </div>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js" defer></script>
-  <script src="/js/auth.js" type="module"></script>\n  <script src="/js/app.js" type="module"></script>
+  <script src="/js/auth.js" type="module"></script>
+  <script src="/js/files.js" type="module"></script>\n  <script src="/js/app.js" type="module"></script>
 </body>
 </html>
