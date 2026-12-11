@@ -10,8 +10,10 @@ HIRA AI is a modular AI workspace. The first milestone is a mobile-friendly chat
 - `backend/server.js` — Express server and static frontend hosting
 - `backend/routes/chat.js` — validated chat API and basic per-IP rate limit
 - `backend/services/ai-provider.js` — server-side AI provider adapter
+- `backend/db/` — PostgreSQL pool, migration runner, and parameterized repositories
+- `database/schema.sql` — readable relational schema reference
+- `database/migrations/` — ordered SQL migrations applied by the migration runner
 - `android/` — native Java + XML Android chat client
-- `database/schema.sql` — initial relational schema
 - `docs/` — architecture and roadmap
 
 ## Run locally
@@ -33,6 +35,22 @@ Open `http://localhost:3000`.
 
 The adapter uses the OpenAI-compatible `/chat/completions` API shape. Provider credentials must stay in server environment variables—never put them in frontend files, Android code, or commits.
 
+## PostgreSQL setup
+
+The PostgreSQL layer is optional until a database is provisioned.
+
+1. Create a PostgreSQL database.
+2. Set `DATABASE_URL` in your local environment or backend host secret settings.
+3. Install dependencies with `npm install`.
+4. Run `npm run db:migrate` from the repository root.
+5. Check `/api/health/database` for connection status.
+
+Migrations are numbered SQL files under `database/migrations/`. Applied migrations are recorded in `schema_migrations`; do not edit an applied migration—add the next numbered file instead. The migration runner uses an advisory lock and applies each migration transactionally.
+
+Repository functions are in `backend/db/repositories.js`. They use parameterized SQL and require the owning user ID for conversation/message operations. Authentication routes are not yet connected, so the repositories are not exposed as public API endpoints.
+
+Never paste database URLs or passwords into ChatGPT, issues, or GitHub commits. Any paid hosting or account setup should be handled with a parent/guardian.
+
 ## Deploy backend
 
 A Render Blueprint is included in `render.yaml`. Open the [Render Blueprint dashboard](https://dashboard.render.com/blueprints), connect this GitHub repository, select the `main` branch, and apply the Blueprint. Render will create a Node web service and deploy it from this repository.
@@ -43,7 +61,8 @@ To enable AI chat, configure `AI_BASE_URL`, `AI_API_KEY`, and `AI_MODEL` in the 
 
 ## API
 
-- `GET /api/health` — service health and provider configuration status
+- `GET /api/health` — service health and provider/database configuration status
+- `GET /api/health/database` — PostgreSQL connectivity status
 - `POST /api/chat` — body: `{"messages":[{"role":"user","content":"Hello"}]}`
 
 Chat requests accept user/assistant messages, retain only the latest 20 messages, and enforce message-size and basic rate limits. The in-memory rate limit is a starter safeguard, not production-grade abuse protection.
