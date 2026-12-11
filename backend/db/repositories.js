@@ -166,6 +166,41 @@ export async function appendMessage({ userId, conversationId, role, content, mod
   }
 }
 
+export async function reviseMessage({ userId, conversationId, messageId, content }) {
+  const db = requireDatabase();
+  if (!userId || !conversationId || !messageId || typeof content !== "string" || !content.trim() || content.length > 100_000) {
+    throw new TypeError("A valid owner, conversation, message, and content are required.");
+  }
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN");
+    const updated = await client.query(
+      `UPDATE messages SET content = $4
+       WHERE id = $1 AND conversation_id = $2 AND user_id = $3 AND role = 'user'
+       RETURNING id, conversation_id, role, content, model, metadata, created_at`,
+      [messageId, conversationId, userId, content.trim()]
+    );
+    if (!updated.rows[0]) {
+      await client.query("ROLLBACK");
+      return null;
+    }
+    const target = updated.rows[0];
+    await client.query(
+      `DELETE FROM messages WHERE conversation_id = $1 AND user_id = $2
+       AND (created_at > $3 OR (created_at = $3 AND id > $4))`,
+      [conversationId, userId, target.created_at, messageId]
+    );
+    await client.query("UPDATE conversations SET updated_at = NOW() WHERE id = $1 AND user_id = $2", [conversationId, userId]);
+    await client.query("COMMIT");
+    return target;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 export async function deleteConversation({ userId, conversationId }) {
   const db = requireDatabase();
   const result = await db.query(
