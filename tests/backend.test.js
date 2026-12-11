@@ -60,6 +60,17 @@ test("chat endpoint rejects invalid roles and messages not ending with a user tu
   }
 });
 
+test("chat endpoint rejects oversized message histories", async () => {
+  const response = await fetch(`${baseUrl}/api/chat`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-forwarded-for": "198.51.100.14" },
+    body: JSON.stringify({ messages: Array.from({ length: 101 }, () => ({ role: "user", content: "Hello" })) })
+  });
+
+  assert.equal(response.status, 400);
+  assert.match((await response.json()).error, /100 incoming messages/i);
+});
+
 test("chat endpoint returns a clear configuration error when no provider is configured", async () => {
   const response = await fetch(`${baseUrl}/api/chat`, {
     method: "POST",
@@ -88,6 +99,7 @@ test("chat endpoint enforces its per-IP request limit", async () => {
     body: JSON.stringify({})
   });
   assert.equal(limited.status, 429);
+  assert.equal(limited.headers.get("retry-after"), "60");
 });
 
 
