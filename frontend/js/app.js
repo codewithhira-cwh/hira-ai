@@ -492,7 +492,7 @@ async function deleteConversation(id) {
 }
 
 function appendInlineMarkdown(parent, source) {
-  const tokenPattern = /(\`[^\`]+\`|\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|\*[^*\n]+\*|_[^_\n]+_|\[[^\]]+\]\([^)]+\))/g;
+  const tokenPattern = /(\`[^\`]+\`|\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|\*[^*\n]+\*|_[^_\n]+_|\[SOURCE \d+\]|\[[^\]]+\]\([^)]+\))/gi;
   let cursor = 0;
   for (const match of source.matchAll(tokenPattern)) {
     const index = match.index ?? 0;
@@ -511,6 +511,12 @@ function appendInlineMarkdown(parent, source) {
     } else if (token.startsWith("*") || token.startsWith("_")) {
       node = document.createElement("em");
       node.textContent = token.slice(1, -1);
+    } else if (/^\[SOURCE \d+\]$/i.test(token)) {
+      node = document.createElement("span");
+      node.className = "source-citation";
+      node.textContent = token;
+      node.setAttribute("role", "note");
+      node.title = "Reference to a passage in an attached document";
     } else {
       const linkMatch = token.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
       const label = linkMatch?.[1] || token;
