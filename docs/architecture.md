@@ -65,3 +65,8 @@ Cloud conversation lists use bounded limit/offset pages, with one extra row to d
 ## Email verification and password recovery
 
 The auth API supports one-time email verification and password-reset tokens. Only SHA-256 token hashes are stored; verification tokens expire after 24 hours and reset tokens after 30 minutes. Resetting a password invalidates all active sessions. Email delivery uses the optional SMTP transport configured with SMTP_HOST, SMTP_PORT, MAIL_FROM, and optional SMTP_USER/SMTP_PASS; APP_BASE_URL supplies links to the static verification and reset pages. SMTP settings are documented in `.env.example`. Without SMTP configuration, email cannot be delivered. Email verification is not yet enforced as a login prerequisite, and browser forms remain to be added.
+
+
+## Profile and account security
+
+Signed-in users can update their display name through `PATCH /api/auth/profile`. Password changes use `POST /api/auth/change-password`, require the current password and a new password of at least 12 characters, and revoke all existing sessions before issuing a fresh session to the current browser. Email address changes, account deletion, and account data export remain future work.
