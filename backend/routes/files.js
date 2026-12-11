@@ -247,7 +247,7 @@ router.post("/bulk-delete",async(req,res)=>{
 });
 router.delete("/:fileId",async(req,res)=>{
   if(!UUID.test(req.params.fileId))return res.status(400).json({error:"A valid file ID is required."});
-  try { const file=await deleteUserFile({userId:req.user.id,fileId:req.params.fileId});if(!file)return res.status(404).json({error:"File not found."});await removeStoredUpload(file.storage_key);return res.json({ok:true,deleted:true}); }
+  try { const file=await deleteUserFile({userId:req.user.id,fileId:req.params.fileId});if(!file)return res.status(404).json({error:"File not found."});const cleanup=await Promise.allSettled(file.storageKeys.map(removeStoredUpload));return res.json({ok:true,deleted:true,failedCleanup:cleanup.filter(item=>item.status==="rejected").length}); }
   catch(error){console.error("[HIRA AI file delete]",error.message);return res.status(503).json({error:"File could not be deleted."});}
 });
 export default router;
