@@ -16,7 +16,7 @@ function addChunkButton(file,actions){
   chunkButton.disabled=true;chunkButton.textContent="Chunking…";message.textContent="Splitting extracted text into private searchable sections…";
   try{
    const result=await fileRequest("/api/files/"+encodeURIComponent(file.id)+"/chunk",{method:"POST"});
-   message.textContent="Document prepared: "+result.chunkCount+" chunks, "+result.totalChars.toLocaleString()+" characters. Retrieval is the next step.";
+   message.textContent="Document prepared: "+result.chunkCount+" chunks, "+result.totalChars.toLocaleString()+" characters. Document chunks are ready for chat retrieval.";
    chunkButton.textContent="Rebuild chunks";
   }catch(error){message.textContent=error.message||"Document chunking failed.";chunkButton.textContent="Retry chunking";}
   finally{chunkButton.disabled=false;}
@@ -56,7 +56,7 @@ async function loadFiles(){
     extract.disabled=true;extract.textContent="Extracting…";message.textContent="Reading document text…";
     try{
      const result=await fileRequest("/api/files/"+encodeURIComponent(file.id)+"/extract",{method:"POST"});
-     message.textContent="Text extracted: "+result.file.extracted_chars.toLocaleString()+" characters. AI chat attachment is the next step.";
+     message.textContent="Text extracted: "+result.file.extracted_chars.toLocaleString()+" characters. You can now attach this document to a chat.";
      const preview=document.createElement("pre");preview.className="file-preview";preview.textContent=result.preview+(result.previewTruncated?"\n\n[Preview shortened. Full text is stored privately.]":"");
      const old=item.querySelector(".file-preview");if(old)old.remove();item.append(preview);
      extract.textContent="Re-extract text";
