@@ -20,7 +20,7 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [x] Add automated provider-adapter tests with mocked upstream responses (not yet run in the current development pass)
 - [ ] Configure a provider securely on a hosted backend (guardian assistance required for any account or billing setup)
 - [ ] Run end-to-end tests with a configured provider
-- [ ] Add persistent conversation storage (database data-access integration pending)
+- [ ] Add persistent conversation storage integration to the chat API
 
 ## Phase 2 — ChatGPT-style web experience
 - [x] Build responsive chat layout, sidebar, welcome prompts, and composer
@@ -40,12 +40,13 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 ## Phase 3 — Database and authentication
 - [x] Design PostgreSQL schema for users, sessions, conversations, messages, and one-time tokens
 - [x] Add optional PostgreSQL connection pool and safe health checks
+- [x] Add numbered SQL migration runner with advisory lock and per-migration transaction
+- [x] Add parameterized user, session, conversation, and message repository methods
 - [ ] Provision and connect a PostgreSQL database
-- [ ] Add schema migration workflow and database data-access layer
 - [ ] Add signup, login, logout, and secure session handling
 - [ ] Add email verification and password reset
 - [ ] Add user profiles and account settings
-- [ ] Store conversations per user with strict data isolation
+- [ ] Store conversations per user through authenticated API routes
 - [ ] Add cloud conversation sync and account-level deletion/export controls
 
 ## Phase 4 — Multi-model provider hub
