@@ -260,3 +260,40 @@ test("streamReply falls back only before any text has been emitted", async () =>
     for (const [key, value] of Object.entries(previous)) value === undefined ? delete process.env[key] : process.env[key] = value;
   }
 });
+
+
+test("streamReply does not switch providers after partial output", async () => {
+  const keys = ["AI_PROVIDERS_JSON", "AI_FALLBACK_ORDER", "PRIMARY_TEST_KEY", "BACKUP_TEST_KEY"];
+  const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+  process.env.AI_PROVIDERS_JSON = JSON.stringify([
+    { id: "primary", name: "Primary", protocol: "openai-compatible", baseUrl: "https://primary.example/v1", apiKeyEnv: "PRIMARY_TEST_KEY", models: [{ id: "primary-model", name: "Primary model" }] },
+    { id: "backup", name: "Backup", protocol: "openai-compatible", baseUrl: "https://backup.example/v1", apiKeyEnv: "BACKUP_TEST_KEY", models: [{ id: "backup-model", name: "Backup model" }] }
+  ]);
+  process.env.AI_FALLBACK_ORDER = "backup";
+  process.env.PRIMARY_TEST_KEY = "primary-test-key";
+  process.env.BACKUP_TEST_KEY = "backup-test-key";
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls += 1;
+    return new Response(new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"Partial"}}]}\\n\\n'));
+        controller.error(new Error("stream interrupted"));
+      }
+    }), { status: 200, headers: { "content-type": "text/event-stream" } });
+  };
+  try {
+    const { streamReplyWithMetadata } = await import("../backend/services/ai-provider.js");
+    const chunks = [];
+    await assert.rejects(
+      streamReplyWithMetadata([{ role: "user", content: "Hello" }], (delta) => chunks.push(delta), { providerId: "primary" }),
+      /stream interrupted/
+    );
+    assert.deepEqual(chunks, ["Partial"]);
+    assert.equal(calls, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const [key, value] of Object.entries(previous)) value === undefined ? delete process.env[key] : process.env[key] = value;
+  }
+});
