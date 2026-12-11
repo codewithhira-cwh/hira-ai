@@ -346,3 +346,49 @@ export async function updatePasswordAndRevokeSessions({ userId, passwordHash }) 
     throw error;
   } finally { client.release(); }
 }
+
+
+export async function exportUserData({ userId }) {
+  const db = requireDatabase();
+  const userResult = await db.query(
+    `SELECT id, email, display_name, email_verified_at, status, created_at, updated_at
+     FROM users WHERE id = $1 AND status = 'active' LIMIT 1`,
+    [userId]
+  );
+  if (!userResult.rows[0]) return null;
+  const conversations = await db.query(
+    `SELECT id, title, created_at, updated_at, archived_at
+     FROM conversations WHERE user_id = $1 ORDER BY created_at ASC`,
+    [userId]
+  );
+  const messages = await db.query(
+    `SELECT id, conversation_id, role, content, model, metadata, created_at
+     FROM messages WHERE user_id = $1 ORDER BY created_at ASC, id ASC`,
+    [userId]
+  );
+  return {
+    exportedAt: new Date().toISOString(),
+    format: "hira-ai-account-export-v1",
+    user: safeUser(userResult.rows[0]),
+    conversations: conversations.rows,
+    messages: messages.rows
+  };
+}
+
+export async function permanentlyDeleteUser({ userId }) {
+  const db = requireDatabase();
+  if (!userId) throw new TypeError("A user ID is required.");
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN");
+    const deleted = await client.query(
+      "DELETE FROM users WHERE id = $1 AND status = 'active' RETURNING id",
+      [userId]
+    );
+    await client.query("COMMIT");
+    return deleted.rowCount > 0;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally { client.release(); }
+}
