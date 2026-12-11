@@ -251,7 +251,7 @@ async function ensureCloudConversation() {
 async function saveCloudMessage(role, content) {
   if (!signedInUser || !content?.trim()) return;
   const id = await ensureCloudConversation();
-  await cloudRequest("/api/conversations/" + encodeURIComponent(id) + "/messages", {
+  const data = await cloudRequest("/api/conversations/" + encodeURIComponent(id) + "/messages", {
     method: "POST",
     body: JSON.stringify({ role, content: content.trim() })
   });
@@ -259,6 +259,19 @@ async function saveCloudMessage(role, content) {
   if (item) item.updated_at = new Date().toISOString();
   cloudConversations.sort((a, b) => new Date(b.updated_at || b.updatedAt || 0) - new Date(a.updated_at || a.updatedAt || 0));
   renderRecentChats();
+  return data.message;
+}
+
+async function reviseCloudMessage(historyIndex, content) {
+  if (!signedInUser || !currentConversationId) return null;
+  const messageId = history[historyIndex]?.id;
+  if (!messageId) return null;
+  const data = await cloudRequest(
+    "/api/conversations/" + encodeURIComponent(currentConversationId) + "/messages/" + encodeURIComponent(messageId),
+    { method: "PATCH", body: JSON.stringify({ content }) }
+  );
+  history[historyIndex].id = data.message.id;
+  return data.message;
 }
 
 document.addEventListener("hira-auth-changed", (event) => {
@@ -319,7 +332,7 @@ async function loadConversation(id) {
       currentConversationId = id;
       history.splice(0, history.length, ...(data.messages || [])
         .filter((item) => ["user", "assistant"].includes(item.role) && typeof item.content === "string")
-        .map((item) => ({ role: item.role, content: item.content })));
+        .map((item) => ({ id: item.id, role: item.role, content: item.content })));
     } catch (error) {
       chatNote.textContent = error.status === 503
         ? "Cloud history unavailable until PostgreSQL is configured."
@@ -565,16 +578,21 @@ function addUserActions(article, historyIndex) {
     saveButton.className = "editor-save";
 
     cancelButton.addEventListener("click", () => editor.remove());
-    saveButton.addEventListener("click", () => {
+    saveButton.addEventListener("click", async () => {
       const updatedPrompt = textarea.value.trim();
       if (!updatedPrompt || isSending) {
         textarea.focus();
         return;
       }
-
+      saveButton.disabled = true;
+      try {
+        if (signedInUser && history[historyIndex]?.id) await reviseCloudMessage(historyIndex, updatedPrompt);
+      } catch {
+        chatNote.textContent = "Cloud edit could not be saved. The edited prompt will still be sent in this session.";
+      }
       history[historyIndex].content = updatedPrompt;
       history.splice(historyIndex + 1);
-      persistCurrentConversation();
+      if (!signedInUser) persistCurrentConversation();
       lastUserPrompt = updatedPrompt;
 
       let next = article.nextElementSibling;
@@ -624,14 +642,18 @@ function addAssistantActions(article, promptForThisAnswer) {
   const regenerateButton = document.createElement("button");
   regenerateButton.type = "button";
   regenerateButton.textContent = "Regenerate";
-  regenerateButton.addEventListener("click", () => {
+  regenerateButton.addEventListener("click", async () => {
     if (isSending || !promptForThisAnswer) return;
     const answerIndex = Array.from(messagesEl.children).indexOf(article);
     const userArticle = messagesEl.children[answerIndex - 1];
     const historyIndex = userArticle?.dataset.historyIndex;
     if (historyIndex === undefined) return;
+    if (signedInUser && history[Number(historyIndex)]?.id) {
+      try { await reviseCloudMessage(Number(historyIndex), history[Number(historyIndex)].content); }
+      catch { chatNote.textContent = "Cloud history could not prepare this regeneration."; return; }
+    }
     history.splice(Number(historyIndex) + 1);
-    persistCurrentConversation();
+    if (!signedInUser) persistCurrentConversation();
     let next = article.nextElementSibling;
     while (next) {
       const current = next;
@@ -712,7 +734,10 @@ async function sendMessage(content, { retry = false } = {}) {
     history.push({ role: "user", content });
     updateShareButton();
     if (signedInUser) {
-      try { await saveCloudMessage("user", content); }
+      try {
+        const savedMessage = await saveCloudMessage("user", content);
+        if (savedMessage) history[historyIndex].id = savedMessage.id;
+      }
       catch (error) {
         chatNote.textContent = error.status === 503
           ? "Cloud history could not save: PostgreSQL is not configured. AI chat can still continue."
@@ -780,7 +805,10 @@ async function sendMessage(content, { retry = false } = {}) {
     if (received.trim()) {
       history.push({ role: "assistant", content: received.trim() });
       if (signedInUser) {
-        try { await saveCloudMessage("assistant", received.trim()); }
+        try {
+          const savedMessage = await saveCloudMessage("assistant", received.trim());
+          if (savedMessage) history[history.length - 1].id = savedMessage.id;
+        }
         catch { chatNote.textContent = "AI reply is ready, but cloud history could not save it."; }
       } else {
         persistCurrentConversation();
@@ -797,7 +825,10 @@ async function sendMessage(content, { retry = false } = {}) {
       if (received.trim()) {
         history.push({ role: "assistant", content: received.trim() });
         if (signedInUser) {
-          try { await saveCloudMessage("assistant", received.trim()); }
+          try {
+            const savedMessage = await saveCloudMessage("assistant", received.trim());
+            if (savedMessage) history[history.length - 1].id = savedMessage.id;
+          }
           catch { chatNote.textContent = "AI reply is ready, but cloud history could not save it."; }
         } else {
           persistCurrentConversation();
