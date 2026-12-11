@@ -7,6 +7,7 @@ const chatNote = document.querySelector("#chat-note");
 const modelSelect = document.querySelector("#model-select");
 let selectedProviderId = "";
 let selectedModelId = "";
+let availableProviderModels = [];
 
 const shareButton = document.querySelector("#share-button");
 
@@ -1058,6 +1059,79 @@ renderRecentChats();
 checkApi();
 
 
+
+const compareModelsButton = document.querySelector("#compare-models");
+
+async function compareAvailableModels() {
+  const prompt = promptInput.value.trim();
+  if (!prompt) {
+    chatNote.textContent = "Comparison ke liye pehle message box mein prompt likho.";
+    promptInput.focus();
+    return;
+  }
+  const choices = availableProviderModels.slice(0, 3);
+  if (choices.length < 2) {
+    chatNote.textContent = "Comparison ke liye kam se kam 2 configured models chahiye.";
+    return;
+  }
+  compareModelsButton.disabled = true;
+  compareModelsButton.textContent = "Comparing…";
+  const panel = document.createElement("section");
+  panel.className = "comparison-panel";
+  panel.setAttribute("aria-label", "Model comparison results");
+  const heading = document.createElement("h2");
+  heading.textContent = "AI model comparison";
+  const loading = document.createElement("p");
+  loading.className = "comparison-loading";
+  loading.textContent = "Same prompt · Comparing " + choices.length + " models…";
+  panel.append(heading, loading);
+  messagesEl.append(panel);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+  try {
+    const response = await fetch("/api/chat/compare", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messages: [{ role: "user", content: prompt }],
+        models: choices.map(({ providerId, model }) => ({ providerId, model }))
+      })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Model comparison failed.");
+    loading.remove();
+    const grid = document.createElement("div");
+    grid.className = "comparison-grid";
+    for (const result of data.results || []) {
+      const choice = choices.find((item) => item.providerId === result.providerId && item.model === result.model);
+      const card = document.createElement("article");
+      card.className = "comparison-card";
+      const title = document.createElement("h3");
+      title.textContent = choice ? choice.providerName + " · " + choice.modelName : result.providerId + " · " + result.model;
+      const body = document.createElement("div");
+      body.className = result.ok ? "comparison-answer" : "comparison-error";
+      body.textContent = result.ok ? result.reply : (result.error || "This model could not respond.");
+      card.append(title, body);
+      grid.append(card);
+    }
+    panel.append(grid);
+    const note = document.createElement("p");
+    note.className = "comparison-note";
+    note.textContent = "Comparison runs each selected model separately. Responses may differ in quality and speed.";
+    panel.append(note);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+    chatNote.textContent = "Model comparison complete.";
+  } catch (error) {
+    loading.textContent = error.message || "Could not compare models.";
+    loading.classList.add("comparison-error");
+    chatNote.textContent = "Model comparison failed.";
+  } finally {
+    compareModelsButton.disabled = false;
+    compareModelsButton.textContent = "Compare";
+  }
+}
+
+compareModelsButton?.addEventListener("click", compareAvailableModels);
+
 async function loadProviderModels() {
   if (!modelSelect) return;
   try {
@@ -1065,6 +1139,7 @@ async function loadProviderModels() {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Could not load models.");
     const providers = Array.isArray(data.providers) ? data.providers : [];
+    availableProviderModels = providers.filter((provider) => provider.configured).flatMap((provider) => (provider.models || []).map((model) => ({ providerId: provider.id, providerName: provider.name, model: model.id, modelName: model.name })));
     modelSelect.replaceChildren();
     for (const provider of providers) {
       const group = document.createElement("optgroup");
