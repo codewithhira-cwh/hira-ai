@@ -329,7 +329,6 @@ async function loadRegisteredProviders() {
         ? "Personal credential saved"
         : provider.configured ? "Server credential ready" : "Not configured";
       option.textContent = provider.name + " · " + status;
-      option.disabled = !(provider.accountConfigured || provider.configured);
       providerSelect.append(option);
     }
     if (!providerSelect.options.length) {
