@@ -6,6 +6,8 @@ import chatRouter from "./routes/chat.js";
 import authRouter from "./routes/auth.js";
 import conversationsRouter from "./routes/conversations.js";
 import providerCredentialsRouter from "./routes/provider-credentials.js";
+import { requireAuth, requireSameOrigin } from "./middleware/require-auth.js";
+import { listUserProviderCredentials } from "./db/repositories.js";
 import { checkDatabaseConnection, isDatabaseConfigured } from "./db/pool.js";
 import { getAvailableModels } from "./services/ai-provider.js";
 
@@ -51,6 +53,22 @@ app.use(express.static(path.resolve(currentDir, "../frontend")));
 app.get("/api/models", (_req, res) => {
   try { return res.set("Cache-Control", "no-store").json({ providers: getAvailableModels() }); }
   catch (error) { return res.status(500).json({ error: "Provider registry configuration is invalid." }); }
+});
+
+app.get("/api/models/account", requireSameOrigin, requireAuth, async (req, res) => {
+  try {
+    const credentials = await listUserProviderCredentials({ userId: req.user.id });
+    const savedIds = new Set(credentials.map((item) => item.providerId));
+    const providers = getAvailableModels().map((provider) => ({
+      ...provider,
+      accountConfigured: savedIds.has(provider.id),
+      available: provider.configured || savedIds.has(provider.id)
+    }));
+    return res.set("Cache-Control", "no-store").json({ providers });
+  } catch (error) {
+    console.error("[HIRA AI account models]", error.message);
+    return res.status(503).json({ error: "Account provider availability is unavailable." });
+  }
 });
 
 app.get("/api/health", (_req, res) => {
