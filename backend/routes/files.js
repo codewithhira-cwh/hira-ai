@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
-import { createUserFile, listUserFiles, getUserFile, renameUserFile, deleteUserFiles, listUserFileCollections, createUserFileCollection, renameUserFileCollection, deleteUserFileCollection, assignUserFileCollection, getUserFileTextPreview, deleteUserFile, saveUserFileExtraction, markUserFileExtractionFailed, getExtractedUserFileForChunking, replaceUserFileChunks, getUserFileChunkSummary } from "../db/repositories.js";
+import { createUserFile, listUserFiles, browseUserFiles, getUserFile, renameUserFile, deleteUserFiles, listUserFileCollections, createUserFileCollection, renameUserFileCollection, deleteUserFileCollection, assignUserFileCollection, getUserFileTextPreview, deleteUserFile, saveUserFileExtraction, markUserFileExtractionFailed, getExtractedUserFileForChunking, replaceUserFileChunks, getUserFileChunkSummary } from "../db/repositories.js";
 import { extractDocumentText } from "../services/document-extractor.js";
 import { chunkDocumentText } from "../services/document-chunker.js";
 import { createLocalEmbeddings, isLocalEmbeddingConfigured } from "../services/local-embeddings.js";
@@ -12,6 +12,22 @@ router.use(requireSameOrigin, requireAuth);
 router.get("/", async (req,res) => {
   try { const files=await listUserFiles({userId:req.user.id}); return res.set("Cache-Control","no-store").json({ok:true,files,limit:MAX_FILES_PER_ACCOUNT}); }
   catch(error) { console.error("[HIRA AI files]",error.message); return res.status(503).json({error:"Files are unavailable. Check database setup."}); }
+});
+router.get("/browse",async(req,res)=>{
+  const query=typeof req.query.q==="string"?req.query.q:"";
+  const collection=typeof req.query.collection==="string"&&req.query.collection?req.query.collection:"all";
+  const cursor=typeof req.query.cursor==="string"&&req.query.cursor?req.query.cursor:null;
+  const rawLimit=req.query.limit===undefined?"50":String(req.query.limit);
+  if(query.length>200||!/^[0-9]{1,3}$/.test(rawLimit)||Number(rawLimit)<1||Number(rawLimit)>100)
+    return res.status(400).json({error:"Search text or page size is invalid."});
+  try{
+    const page=await browseUserFiles({userId:req.user.id,query,collection,cursor,limit:Number(rawLimit)});
+    return res.set("Cache-Control","no-store").json({ok:true,...page});
+  }catch(error){
+    if(error instanceof TypeError)return res.status(400).json({error:error.message});
+    console.error("[HIRA AI file browse]",error.message);
+    return res.status(503).json({error:"File search is unavailable. Apply database migration 011."});
+  }
 });
 router.post("/", (req,res,next) => uploadUserFile(req,res,error => {
   if (!error) return next();
