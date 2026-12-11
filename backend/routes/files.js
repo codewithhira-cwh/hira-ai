@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
-import { createUserFile, listUserFiles, getUserFile, deleteUserFile } from "../db/repositories.js";
+import { createUserFile, listUserFiles, getUserFile, deleteUserFile, saveUserFileExtraction, markUserFileExtractionFailed } from "../db/repositories.js";
+import { extractDocumentText } from "../services/document-extractor.js";
 import { requireAuth, requireSameOrigin } from "../middleware/require-auth.js";
 import { uploadUserFile, validateStoredUpload, discardUpload, safeOriginalName, removeStoredUpload, MAX_FILES_PER_ACCOUNT } from "../services/file-storage.js";
 const router = Router();
@@ -30,6 +31,27 @@ router.post("/", (req,res,next) => uploadUserFile(req,res,error => {
     if(/valid PDF|valid DOCX|valid UTF-8|empty or exceeds/i.test(error.message)) return res.status(415).json({error:error.message});
     if(error.code==="USER_FILE_LIMIT") return res.status(409).json({error:error.message});
     console.error("[HIRA AI file upload]",error.message); return res.status(503).json({error:"File could not be saved. Check database and private storage configuration."});
+  }
+});
+router.post("/:fileId/extract",async(req,res)=>{
+  if(!UUID.test(req.params.fileId))return res.status(400).json({error:"A valid file ID is required."});
+  try {
+    const file=await getUserFile({userId:req.user.id,fileId:req.params.fileId});
+    if(!file)return res.status(404).json({error:"File not found."});
+    const extracted=await extractDocumentText(file);
+    const saved=await saveUserFileExtraction({userId:req.user.id,fileId:file.id,...extracted});
+    if(!saved)return res.status(404).json({error:"File not found."});
+    return res.set("Cache-Control","no-store").json({
+      ok:true,file:saved,
+      preview:extracted.extractedText.slice(0,5000),
+      previewTruncated:extracted.extractedText.length>5000
+    });
+  } catch(error) {
+    await markUserFileExtractionFailed({userId:req.user.id,fileId:req.params.fileId}).catch(()=>{});
+    const safeMessage=/No readable text|100-page|does not support|invalid|size does not match/i.test(error.message)
+      ? error.message : "Document text extraction failed. Check that the file is valid and readable.";
+    console.error("[HIRA AI document extraction]",error.message);
+    return res.status(422).json({error:safeMessage});
   }
 });
 router.get("/:fileId", async(req,res)=>{
