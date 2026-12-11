@@ -71,7 +71,6 @@ router.post("/stream", async (req, res) => {
       "Cache-Control": "no-cache, no-transform",
       "X-Accel-Buffering": "no"
     });
-    res.flushHeaders();
     const reply = await streamReply(messages, (delta) => {
       if (!clientDisconnected && !res.destroyed) res.write(JSON.stringify({ delta }) + "\n");
     }, { signal: controller.signal });
