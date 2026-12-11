@@ -24,3 +24,19 @@ body[data-theme="light"] .model-select optgroup,body[data-theme="light"] .model-
 body[data-theme="light"] .comparison-panel{background:#fff;border-color:#00000020}
 body[data-theme="light"] .comparison-card{border-color:#00000020}
 @media(max-width:560px){.top-left{gap:6px}.model-picker-label{max-width:42vw}.compare-toggle{padding:7px 8px;font-size:11px}.comparison-panel{padding:12px}}
+
+/* Personal provider credential vault */
+.provider-vault{margin:18px 0;padding:16px;border:1px solid #ffffff20;border-radius:12px;background:#ffffff05}
+.provider-vault h3{margin:0 0 8px;font-size:15px}
+.provider-vault>p{font-size:12px;line-height:1.5;opacity:.72}
+.provider-vault select,.provider-vault input{box-sizing:border-box;width:100%;padding:11px;border:1px solid #ffffff25;border-radius:8px;background:#202020;color:inherit;font:inherit}
+.provider-vault .account-settings-form{display:grid;gap:9px}
+.provider-vault .account-settings-form label{font-size:12px;opacity:.8}
+.provider-use-toggle{display:flex;align-items:center;gap:9px;margin:14px 0;font-size:12px}
+.provider-use-toggle input{width:auto}
+.provider-credential-list{display:grid;gap:8px}
+.provider-credential-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border:1px solid #ffffff1b;border-radius:8px;font-size:12px}
+.provider-credential-item button{border:1px solid #b85a5a66;border-radius:7px;background:transparent;color:#e89b9b;padding:6px 9px}
+body[data-theme="light"] .provider-vault select,body[data-theme="light"] .provider-vault input{background:#fff;color:#222;border-color:#00000025}
+body[data-theme="light"] .provider-vault,body[data-theme="light"] .provider-credential-item{border-color:#00000020}
+@media(max-width:560px){.provider-vault{padding:12px}.provider-credential-item{align-items:flex-start}}
