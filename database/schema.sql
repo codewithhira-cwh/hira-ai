@@ -118,3 +118,23 @@ DROP TRIGGER IF EXISTS user_memories_touch_updated_at ON user_memories;
 CREATE TRIGGER user_memories_touch_updated_at
   BEFORE UPDATE ON user_memories
   FOR EACH ROW EXECUTE FUNCTION hira_ai_touch_updated_at();
+
+
+-- Project scope for user-authored memory (migration 005).
+ALTER TABLE user_memories
+  ADD COLUMN IF NOT EXISTS project_name VARCHAR(80);
+UPDATE user_memories
+SET project_name = 'General project'
+WHERE category = 'project' AND project_name IS NULL;
+ALTER TABLE user_memories
+  DROP CONSTRAINT IF EXISTS user_memories_project_scope_check;
+ALTER TABLE user_memories
+  ADD CONSTRAINT user_memories_project_scope_check
+  CHECK (
+    (category = 'project' AND project_name IS NOT NULL
+      AND char_length(trim(project_name)) BETWEEN 1 AND 80)
+    OR (category <> 'project' AND project_name IS NULL)
+  );
+CREATE INDEX IF NOT EXISTS user_memories_project_scope_idx
+  ON user_memories(user_id, project_name, active, updated_at DESC)
+  WHERE category = 'project';
