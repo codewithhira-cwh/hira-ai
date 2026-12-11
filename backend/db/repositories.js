@@ -845,6 +845,13 @@ export async function createUserFileCollection({userId,name}) {
   );
   return result.rows[0];
 }
+export async function renameUserFileCollection({userId,collectionId,name}) {
+  const db=requireDatabase();
+  const clean=typeof name==="string"?name.trim():"";
+  if(!userId||!collectionId||!clean||clean.length>80) throw new TypeError("Collection name must be between 1 and 80 characters.");
+  const result=await db.query(`UPDATE user_file_collections SET name=$3,updated_at=NOW() WHERE id=$1 AND user_id=$2 RETURNING id,name,created_at,updated_at`,[collectionId,userId,clean]);
+  return result.rows[0]||null;
+}
 export async function deleteUserFileCollection({userId,collectionId}) {
   const db=requireDatabase();
   const client=await db.connect();
