@@ -11,6 +11,7 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 ## Phase 1 — AI Core and real chat
 - [x] Add OpenAI-compatible server-side provider adapter
 - [x] Validate chat roles, message size, history length, and request rate
+- [x] Bound incoming history size and rate-limit tracking memory; return Retry-After on throttling
 - [x] Add non-streaming chat endpoint
 - [x] Add NDJSON streaming endpoint and browser stream reader
 - [x] Add stop-generation and client-disconnect cancellation
