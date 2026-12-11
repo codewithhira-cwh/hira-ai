@@ -120,3 +120,76 @@ test("streamReply reports an empty provider stream", async () => {
     }
   });
 });
+
+
+test("Gemini adapter uses native generateContent protocol and keeps key out of URL", async () => {
+  const previous = { AI_PROVIDERS_JSON: process.env.AI_PROVIDERS_JSON, GEMINI_API_KEY: process.env.GEMINI_API_KEY };
+  process.env.AI_PROVIDERS_JSON = JSON.stringify([{
+    id: "gemini", name: "Gemini", protocol: "gemini", apiKeyEnv: "GEMINI_API_KEY",
+    models: [{ id: "gemini-test-model", name: "Gemini test" }]
+  }]);
+  process.env.GEMINI_API_KEY = "test-gemini-key";
+  const originalFetch = globalThis.fetch;
+  let request;
+  globalThis.fetch = async (url, options) => {
+    request = { url: String(url), options };
+    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "Gemini reply" }] } }] }), { status: 200 });
+  };
+  try {
+    assert.equal(await generateReply([{ role: "user", content: "Hello" }], { providerId: "gemini" }), "Gemini reply");
+    assert.equal(request.url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-test-model:generateContent");
+    assert.equal(request.options.headers["x-goog-api-key"], "test-gemini-key");
+    assert.equal(new URL(request.url).searchParams.has("key"), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const [key, value] of Object.entries(previous)) value === undefined ? delete process.env[key] : process.env[key] = value;
+  }
+});
+
+test("Claude adapter uses native Messages API and extracts text blocks", async () => {
+  const previous = { AI_PROVIDERS_JSON: process.env.AI_PROVIDERS_JSON, ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY };
+  process.env.AI_PROVIDERS_JSON = JSON.stringify([{
+    id: "claude", name: "Claude", protocol: "anthropic", apiKeyEnv: "ANTHROPIC_API_KEY",
+    models: [{ id: "claude-test-model", name: "Claude test" }]
+  }]);
+  process.env.ANTHROPIC_API_KEY = "test-claude-key";
+  const originalFetch = globalThis.fetch;
+  let request;
+  globalThis.fetch = async (url, options) => {
+    request = { url: String(url), options, body: JSON.parse(options.body) };
+    return new Response(JSON.stringify({ content: [{ type: "text", text: "Claude reply" }] }), { status: 200 });
+  };
+  try {
+    assert.equal(await generateReply([{ role: "user", content: "Hello" }], { providerId: "claude" }), "Claude reply");
+    assert.equal(request.url, "https://api.anthropic.com/v1/messages");
+    assert.equal(request.options.headers["x-api-key"], "test-claude-key");
+    assert.equal(request.options.headers["anthropic-version"], "2023-06-01");
+    assert.equal(request.body.max_tokens, 2048);
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const [key, value] of Object.entries(previous)) value === undefined ? delete process.env[key] : process.env[key] = value;
+  }
+});
+
+test("Claude streaming adapter reads native content_block_delta events", async () => {
+  const previous = { AI_PROVIDERS_JSON: process.env.AI_PROVIDERS_JSON, ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY };
+  process.env.AI_PROVIDERS_JSON = JSON.stringify([{
+    id: "claude", name: "Claude", protocol: "anthropic", apiKeyEnv: "ANTHROPIC_API_KEY",
+    models: [{ id: "claude-test-model", name: "Claude test" }]
+  }]);
+  process.env.ANTHROPIC_API_KEY = "test-claude-key";
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response([
+    'event: content_block_delta\\ndata: {"type":"content_block_delta","delta":{"type":"text_delta","text":"Hello"}}\\n\\n',
+    'event: message_stop\\ndata: {"type":"message_stop"}\\n\\n'
+  ].join(""), { status: 200, headers: { "content-type": "text/event-stream" } });
+  try {
+    const chunks = [];
+    const reply = await streamReply([{ role: "user", content: "Hello" }], (delta) => chunks.push(delta), { providerId: "claude" });
+    assert.equal(reply, "Hello");
+    assert.deepEqual(chunks, ["Hello"]);
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const [key, value] of Object.entries(previous)) value === undefined ? delete process.env[key] : process.env[key] = value;
+  }
+});
