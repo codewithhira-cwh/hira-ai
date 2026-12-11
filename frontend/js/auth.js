@@ -444,6 +444,7 @@ const memoryForm = document.querySelector("#memory-form");
 const memoryContent = document.querySelector("#memory-content");
 const memoryCategory = document.querySelector("#memory-category");
 const memoryProjectName = document.querySelector("#memory-project-name");
+const memoryProjectNameLabel = document.querySelector("#memory-project-name-label");
 const memoryProjectContext = document.querySelector("#memory-project-context");
 const memoryList = document.querySelector("#memory-list");
 const memoryMessage = document.querySelector("#memory-message");
@@ -551,6 +552,7 @@ async function loadMemorySettings() {
 memoryCategory?.addEventListener("change", () => {
   const isProject = memoryCategory.value === "project";
   memoryProjectName.hidden = !isProject;
+  memoryProjectNameLabel.hidden = !isProject;
   memoryProjectName.required = isProject;
   if (!isProject) memoryProjectName.value = "";
 });
@@ -584,6 +586,7 @@ memoryForm?.addEventListener("submit", async (event) => {
     });
     memoryForm.reset();
     memoryProjectName.hidden = true;
+    memoryProjectNameLabel.hidden = true;
     memoryProjectName.required = false;
     memoryMessage.textContent = "Memory saved. It will only be used when memory is enabled.";
     await loadMemorySettings();
