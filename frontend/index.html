@@ -80,6 +80,7 @@
         <input id="auth-email" name="email" type="email" maxlength="254" autocomplete="email" placeholder="you@example.com" required>
         <label for="auth-password">Password</label>
         <input id="auth-password" name="password" type="password" minlength="12" maxlength="128" autocomplete="current-password" placeholder="At least 12 characters" required>
+        <a class="auth-recovery-link" href="/forgot-password.html">Forgot password?</a>
         <p class="auth-message" id="auth-message" role="status" aria-live="polite"></p>
         <button class="auth-submit" id="auth-submit" type="submit">Sign in</button>
       </form>
@@ -87,6 +88,8 @@
         <div class="auth-user-avatar" id="auth-user-avatar">H</div>
         <b id="auth-user-name">Account</b>
         <span id="auth-user-email"></span>
+        <span id="auth-verification-status" class="auth-verification-status"></span>
+        <button class="auth-submit" id="auth-verify-email" type="button" hidden>Send verification email</button>
         <button class="auth-submit auth-logout" id="auth-logout" type="button">Sign out</button>
       </div>
       <p class="auth-footnote">Your password is securely hashed on the server. Never share it with anyone.</p>
