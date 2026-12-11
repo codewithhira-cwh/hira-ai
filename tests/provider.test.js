@@ -142,7 +142,7 @@ test("Gemini adapter uses native generateContent protocol and keeps key out of U
     assert.equal(new URL(request.url).searchParams.has("key"), false);
     const geminiBody = JSON.parse(request.options.body);
     assert.match(geminiBody.systemInstruction.parts[0].text, /Saved preference: concise replies/);
-    assert.match(geminiBody.systemInstruction.parts[0].text, /Saved project context \\[project · HIRA AI\\]/);
+    assert.match(geminiBody.systemInstruction.parts[0].text, /Saved project context \[project · HIRA AI\]/);
     assert.equal(geminiBody.contents.length, 1);
   } finally {
     globalThis.fetch = originalFetch;
