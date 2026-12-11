@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { generateReply, streamReply } from "../services/ai-provider.js";
+import { generateReplyWithMetadata, streamReplyWithMetadata } from "../services/ai-provider.js";
 import { requireAuth, requireSameOrigin } from "../middleware/require-auth.js";
 
 const router = Router();
@@ -76,8 +76,8 @@ router.post("/", async (req, res) => {
   if (!messages) return res.status(400).json({ error: "Messages must contain valid user/assistant text, ending with a user message, with no more than 100 incoming messages and 8,000 characters each." });
   try {
     const selection = { providerId: req.body?.providerId, model: req.body?.model };
-    const reply = await generateReply(messages, selection);
-    return res.json({ reply, model: req.body?.model || process.env.AI_MODEL, providerId: req.body?.providerId || "default" });
+    const result = await generateReplyWithMetadata(messages, selection);
+    return res.json(result);
   } catch (error) {
     return sendError(res, error);
   }
@@ -105,11 +105,11 @@ router.post("/stream", async (req, res) => {
       "X-Accel-Buffering": "no"
     });
     const selection = { providerId: req.body?.providerId, model: req.body?.model };
-    const reply = await streamReply(messages, (delta) => {
+    const result = await streamReplyWithMetadata(messages, (delta) => {
       if (!clientDisconnected && !res.destroyed) res.write(JSON.stringify({ delta }) + "\n");
     }, { signal: controller.signal, ...selection });
     if (!clientDisconnected && !res.destroyed) {
-      res.write(JSON.stringify({ done: true, model: selection.model || process.env.AI_MODEL, providerId: selection.providerId || "default", reply }) + "\n");
+      res.write(JSON.stringify({ done: true, ...result }) + "\n");
       res.end();
     }
   } catch (error) {
