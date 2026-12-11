@@ -15,19 +15,27 @@ function parseProviderRegistry() {
   try { entries = JSON.parse(raw); }
   catch { throw providerError("AI_PROVIDERS_JSON must contain valid JSON.", 500); }
   if (!Array.isArray(entries) || entries.length > 20) throw providerError("AI_PROVIDERS_JSON must be an array of at most 20 providers.", 500);
+  const providerIds = new Set();
   for (const entry of entries) {
     if (!entry || typeof entry.id !== "string" || !/^[a-z0-9_-]{1,40}$/i.test(entry.id) ||
-      typeof entry.name !== "string" || typeof entry.apiKeyEnv !== "string" ||
-      !/^[A-Z][A-Z0-9_]{1,60}$/.test(entry.apiKeyEnv) ||
+      typeof entry.name !== "string" || !entry.name.trim() || entry.name.length > 80 ||
+      typeof entry.apiKeyEnv !== "string" || !/^[A-Z][A-Z0-9_]{1,60}$/.test(entry.apiKeyEnv) ||
       !Array.isArray(entry.models) || !entry.models.length || entry.models.length > 50 ||
-      !entry.models.every((model) => model && typeof model.id === "string" && model.id.length <= 120 &&
-        typeof model.name === "string" && model.name.length <= 80)) {
+      !entry.models.every((model) => model && typeof model.id === "string" && /^[a-zA-Z0-9._:/-]{1,120}$/.test(model.id) &&
+        typeof model.name === "string" && model.name.trim().length > 0 && model.name.length <= 80)) {
       throw providerError("An AI provider registry entry is invalid.", 500);
     }
+    if (providerIds.has(entry.id)) throw providerError("AI provider IDs must be unique.", 500);
+    providerIds.add(entry.id);
+    const modelIds = entry.models.map((model) => model.id);
+    if (new Set(modelIds).size !== modelIds.length) throw providerError("Model IDs must be unique within each provider.", 500);
     entry.protocol ||= "openai-compatible";
     if (!ALLOWED_PROTOCOLS.has(entry.protocol)) throw providerError("An AI provider uses an unsupported protocol.", 500);
-    if (entry.protocol === "openai-compatible" && typeof entry.baseUrl !== "string") {
-      throw providerError("OpenAI-compatible providers require a baseUrl.", 500);
+    if (entry.protocol === "openai-compatible") {
+      if (typeof entry.baseUrl !== "string" || !entry.baseUrl.trim()) {
+        throw providerError("OpenAI-compatible providers require a baseUrl.", 500);
+      }
+      safeEndpoint(entry.baseUrl, "/chat/completions");
     }
   }
   return entries;
@@ -47,14 +55,16 @@ export function getAvailableModels() {
 }
 
 function safeEndpoint(value, suffix) {
-  let endpoint;
-  try { endpoint = new URL(value.replace(/\\/+$/, "") + suffix); }
+  let base;
+  try { base = new URL(value); }
   catch { throw providerError("The AI provider URL is invalid.", 500); }
-  if (endpoint.username || endpoint.password || endpoint.hash ||
-    (endpoint.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(endpoint.hostname))) {
-    throw providerError("Remote AI provider URLs must use HTTPS and cannot contain embedded credentials.", 500);
+  if (base.username || base.password || base.search || base.hash ||
+    (base.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(base.hostname))) {
+    throw providerError("Remote AI provider URLs must use HTTPS and cannot contain credentials, query strings, or fragments.", 500);
   }
-  return endpoint;
+  base.pathname = base.pathname.replace(/\\/+$/, "");
+  base.pathname += suffix;
+  return base;
 }
 
 function getProviderConfig(selection = {}) {
