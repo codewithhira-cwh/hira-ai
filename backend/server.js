@@ -6,6 +6,7 @@ import chatRouter from "./routes/chat.js";
 import authRouter from "./routes/auth.js";
 import conversationsRouter from "./routes/conversations.js";
 import providerCredentialsRouter from "./routes/provider-credentials.js";
+import memoryRouter from "./routes/memory.js";
 import { requireAuth, requireSameOrigin } from "./middleware/require-auth.js";
 import { listUserProviderCredentials } from "./db/repositories.js";
 import { checkDatabaseConnection, isDatabaseConfigured } from "./db/pool.js";
@@ -98,6 +99,7 @@ app.use("/api/chat", chatRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/conversations", conversationsRouter);
 app.use("/api/account/providers", providerCredentialsRouter);
+app.use("/api/memory", memoryRouter);
 
 app.use((error, _req, res, _next) => {
   if (res.headersSent) return;
