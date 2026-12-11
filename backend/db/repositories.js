@@ -601,13 +601,82 @@ export async function createUserFile({ id, userId, originalName, storageKey, mim
   try {
     await client.query("BEGIN");
     await client.query("SELECT id FROM users WHERE id=$1 FOR UPDATE",[userId]);
-    const count=await client.query("SELECT COUNT(*)::int AS count FROM user_files WHERE user_id=$1",[userId]);
-    if(count.rows[0].count>=25){const error=new Error("Account file limit reached.");error.code="USER_FILE_LIMIT";throw error;}
-    const result=await client.query(`INSERT INTO user_files(id,user_id,original_name,storage_key,mime_type,file_size,sha256) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,original_name,mime_type,file_size,sha256,created_at`,[id,userId,originalName.slice(0,180),storageKey,mimeType,fileSize,sha256]);
+    const duplicate=await client.query("SELECT file_id FROM user_file_versions WHERE user_id=$1 AND sha256=$2 LIMIT 1",[userId,sha256]);
+    if(duplicate.rows[0]){
+      await client.query("ROLLBACK");
+      return {duplicate:true,existingFileId:duplicate.rows[0].file_id};
+    }
+    await client.query(
+      `INSERT INTO user_files(id,user_id,original_name,storage_key,mime_type,file_size,sha256)
+       VALUES($1,$2,$3,$4,$5,$6,$7)`,
+      [id,userId,originalName.slice(0,180),storageKey,mimeType,fileSize,sha256]
+    );
+    const version=await client.query(
+      `INSERT INTO user_file_versions(id,file_id,user_id,version_number,original_name,storage_key,mime_type,file_size,sha256)
+       VALUES($1,$2,$3,1,$4,$5,$6,$7,$8)
+       RETURNING id,file_id,version_number,original_name,mime_type,file_size,sha256,created_at`,
+      [randomUUID(),id,userId,originalName.slice(0,180),storageKey,mimeType,fileSize,sha256]
+    );
+    const file=await client.query(
+      `SELECT id,original_name,mime_type,file_size,sha256,created_at FROM user_files WHERE id=$1 AND user_id=$2`,
+      [id,userId]
+    );
     await client.query("COMMIT");
-    return result.rows[0];
+    return {duplicate:false,file:file.rows[0],version:version.rows[0]};
   } catch(error) { await client.query("ROLLBACK"); throw error; }
   finally { client.release(); }
+}
+
+export async function addUserFileVersion({userId,fileId,originalName,storageKey,mimeType,fileSize,sha256}) {
+  const db=requireDatabase();
+  if(!userId||!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(fileId||"")||
+     typeof originalName!=="string"||!originalName||typeof storageKey!=="string"||!/^[0-9a-f-]{36}[.](pdf|docx|txt)$/.test(storageKey)||
+     !["application/pdf","application/vnd.openxmlformats-officedocument.wordprocessingml.document","text/plain"].includes(mimeType)||
+     !Number.isInteger(fileSize)||fileSize<1||fileSize>10*1024*1024||typeof sha256!=="string"||!/^[a-f0-9]{64}$/.test(sha256))
+    throw new TypeError("Valid file version metadata is required.");
+  const client=await db.connect();
+  try{
+    await client.query("BEGIN");
+    await client.query("SELECT id FROM users WHERE id=$1 FOR UPDATE",[userId]);
+    const owned=await client.query("SELECT id FROM user_files WHERE id=$1 AND user_id=$2 FOR UPDATE",[fileId,userId]);
+    if(!owned.rows[0]){await client.query("ROLLBACK");return {notFound:true};}
+    const duplicate=await client.query("SELECT file_id FROM user_file_versions WHERE user_id=$1 AND sha256=$2 LIMIT 1",[userId,sha256]);
+    if(duplicate.rows[0]){
+      await client.query("ROLLBACK");
+      return {duplicate:true,existingFileId:duplicate.rows[0].file_id};
+    }
+    const number=await client.query("SELECT COALESCE(MAX(version_number),0)+1 AS next_version FROM user_file_versions WHERE file_id=$1 AND user_id=$2",[fileId,userId]);
+    const versionNumber=Number(number.rows[0].next_version);
+    const version=await client.query(
+      `INSERT INTO user_file_versions(id,file_id,user_id,version_number,original_name,storage_key,mime_type,file_size,sha256)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)
+       RETURNING id,file_id,version_number,original_name,mime_type,file_size,sha256,created_at`,
+      [randomUUID(),fileId,userId,versionNumber,originalName.slice(0,180),storageKey,mimeType,fileSize,sha256]
+    );
+    const updated=await client.query(
+      `UPDATE user_files SET original_name=$3,storage_key=$4,mime_type=$5,file_size=$6,sha256=$7,
+         extraction_status='pending',extracted_text=NULL,extracted_chars=0,extracted_at=NULL
+       WHERE id=$1 AND user_id=$2
+       RETURNING id,original_name,mime_type,file_size,sha256,extraction_status,extracted_chars,collection_id,created_at`,
+      [fileId,userId,originalName.slice(0,180),storageKey,mimeType,fileSize,sha256]
+    );
+    await client.query("DELETE FROM user_file_chunks WHERE file_id=$1 AND user_id=$2",[fileId,userId]);
+    await client.query("COMMIT");
+    return {duplicate:false,file:updated.rows[0],version:version.rows[0]};
+  }catch(error){await client.query("ROLLBACK");throw error;}
+  finally{client.release();}
+}
+
+export async function listUserFileVersions({userId,fileId}) {
+  const db=requireDatabase();
+  const result=await db.query(
+    `SELECT id,file_id,version_number,original_name,mime_type,file_size,sha256,
+       extraction_status,extracted_chars,created_at
+     FROM user_file_versions WHERE file_id=$1 AND user_id=$2
+     ORDER BY version_number DESC`,
+    [fileId,userId]
+  );
+  return result.rows;
 }
 export async function renameUserFile({userId,fileId,originalName}) {
   const db=requireDatabase();
