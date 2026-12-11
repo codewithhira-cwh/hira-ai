@@ -36,26 +36,30 @@ router.patch("/settings", async (req, res) => {
 });
 
 router.post("/", async (req, res) => {
-  const { content, category = "general" } = req.body || {};
+  const { content, category = "general", projectName = null } = req.body || {};
   if (typeof content !== "string" || !content.trim() || content.length > 500 ||
-      !["general", "preference", "project"].includes(category)) {
-    return res.status(400).json({ error: "Memory must be 1–500 characters with a valid category." });
+      !["general", "preference", "project"].includes(category) ||
+      (category === "project" && (typeof projectName !== "string" || !projectName.trim() || projectName.trim().length > 80)) ||
+      (category !== "project" && projectName !== null && projectName !== "")) {
+    return res.status(400).json({ error: "Memory must be 1–500 characters. Project memories also require a project name (max 80 characters)." });
   }
   try {
-    const memory = await createUserMemory({ userId: req.user.id, content, category });
+    const memory = await createUserMemory({ userId: req.user.id, content, category, projectName });
     return res.status(201).json({ ok: true, memory });
   } catch (error) { return failure(res, error); }
 });
 
 router.patch("/:memoryId", async (req, res) => {
   if (!UUID_PATTERN.test(req.params.memoryId)) return res.status(400).json({ error: "A valid memory ID is required." });
-  const { content, category = "general", active = true } = req.body || {};
+  const { content, category = "general", projectName = null, active = true } = req.body || {};
   if (typeof content !== "string" || !content.trim() || content.length > 500 ||
-      !["general", "preference", "project"].includes(category) || typeof active !== "boolean") {
-    return res.status(400).json({ error: "Provide valid memory content, category, and active state." });
+      !["general", "preference", "project"].includes(category) || typeof active !== "boolean" ||
+      (category === "project" && (typeof projectName !== "string" || !projectName.trim() || projectName.trim().length > 80)) ||
+      (category !== "project" && projectName !== null && projectName !== "")) {
+    return res.status(400).json({ error: "Provide valid content, category, active state, and a project name for project memories." });
   }
   try {
-    const memory = await updateUserMemory({ userId: req.user.id, memoryId: req.params.memoryId, content, category, active });
+    const memory = await updateUserMemory({ userId: req.user.id, memoryId: req.params.memoryId, content, category, projectName, active });
     if (!memory) return res.status(404).json({ error: "Memory not found." });
     return res.json({ ok: true, memory });
   } catch (error) { return failure(res, error); }
