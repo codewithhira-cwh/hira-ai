@@ -284,6 +284,7 @@ function addUserActions(article, historyIndex) {
 
       history[historyIndex].content = updatedPrompt;
       history.splice(historyIndex + 1);
+      persistCurrentConversation();
       lastUserPrompt = updatedPrompt;
 
       let next = article.nextElementSibling;
