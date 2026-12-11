@@ -9,7 +9,7 @@ function providerError(message, status = 502) {
 function getProviderConfig() {
   const apiKey = process.env.AI_API_KEY;
   const model = process.env.AI_MODEL;
-  const baseUrl = (process.env.AI_BASE_URL || "https://api.openai.com/v1").replace(/\\/+$/, "");
+  const baseUrl = (process.env.AI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
   if (!apiKey || !model) {
     throw providerError("AI provider is not configured. Add AI_API_KEY and AI_MODEL to the server environment.", 503);
   }
