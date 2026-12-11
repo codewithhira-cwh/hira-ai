@@ -1,16 +1,15 @@
 import "dotenv/config";
 import express from "express";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import chatRouter from "./routes/chat.js";
+import { checkDatabaseConnection, isDatabaseConfigured } from "./db/pool.js";
 
 const app = express();
 const port = Number(process.env.PORT) || 3000;
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 
 app.disable("x-powered-by");
-// Render and similar hosts sit behind one trusted reverse proxy by default.
 app.set("trust proxy", process.env.TRUST_PROXY === "0" ? false : Number(process.env.TRUST_PROXY || 1));
 
 app.use((_req, res, next) => {
@@ -25,18 +24,10 @@ app.use((_req, res, next) => {
 
 app.use((req, res, next) => {
   const origin = req.get("Origin");
-  const allowedOrigins = (process.env.CORS_ORIGINS || "")
-    .split(",")
-    .map((value) => value.trim())
-    .filter(Boolean);
-
+  const allowedOrigins = (process.env.CORS_ORIGINS || "").split(",").map((value) => value.trim()).filter(Boolean);
   if (origin) {
     let sameOrigin = false;
-    try {
-      sameOrigin = new URL(origin).host === req.get("host");
-    } catch {
-      sameOrigin = false;
-    }
+    try { sameOrigin = new URL(origin).host === req.get("host"); } catch { sameOrigin = false; }
     if (!sameOrigin && !allowedOrigins.includes(origin)) {
       return res.status(403).json({ error: "This origin is not allowed to access HIRA AI." });
     }
@@ -46,7 +37,6 @@ app.use((req, res, next) => {
     res.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
     res.set("Access-Control-Max-Age", "600");
   }
-
   if (req.method === "OPTIONS") return res.sendStatus(204);
   next();
 });
@@ -60,8 +50,21 @@ app.get("/api/health", (_req, res) => {
     ok: true,
     name: "HIRA AI API",
     status: providerConfigured ? "chat-ready" : "backend-ready",
-    providerConfigured
+    providerConfigured,
+    databaseConfigured: isDatabaseConfigured()
   });
+});
+
+app.get("/api/health/database", async (_req, res) => {
+  const database = await checkDatabaseConnection();
+  if (!database.ok) {
+    return res.status(503).json({
+      ok: false,
+      databaseConfigured: database.configured,
+      status: database.configured ? "database-unavailable" : "database-not-configured"
+    });
+  }
+  return res.json({ ok: true, databaseConfigured: true, status: "database-connected" });
 });
 
 app.use("/api/chat", chatRouter);
@@ -80,7 +83,6 @@ app.use((error, _req, res, _next) => {
 
 export default app;
 
-// Importing the app in tests must not start a background server.
 const isDirectRun = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isDirectRun) {
   app.listen(port, "0.0.0.0", () => {
