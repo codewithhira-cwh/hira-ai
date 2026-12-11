@@ -7,8 +7,9 @@
 - **Provider adapter:** OpenAI-compatible Chat Completions endpoint, called only from the server.
 - **Database:** PostgreSQL connection pool is optional and enabled with `DATABASE_URL`.
 - **Schema:** users, hashed-token sessions, conversations, messages, password-reset tokens, and email-verification tokens.
-- **Secrets:** environment variables on the server; never in browser code or Git.
-- **Current persistence status:** schema and connection foundation are in place; no database has been provisioned or connected yet. Chat history remains browser-local until the data-access and authentication phases are completed.
+- **Migrations:** ordered SQL files in `database/migrations/`, tracked in `schema_migrations` and protected by a PostgreSQL advisory lock.
+- **Data access:** parameterized repository functions for users, sessions, conversations, and messages.
+- **Current persistence status:** database schema, migration runner, and repository layer are implemented. No database has been provisioned or connected yet, so no account or chat data is persisted remotely.
 
 ## Chat request flow
 
@@ -17,18 +18,29 @@
 3. The provider adapter sends the request using server-side credentials.
 4. The API returns the assistant response to the browser.
 
+## Database setup
+
+1. Provision a PostgreSQL database.
+2. Set `DATABASE_URL` in the backend environment.
+3. Run `npm run db:migrate` from the project root.
+4. Check `GET /api/health/database` for connectivity.
+
+The migration runner applies numbered SQL files once, in lexical order, records successful migrations, and serializes concurrent runs with an advisory lock. Each migration runs in its own transaction. Do not edit an already-applied migration; add a new numbered migration for future schema changes.
+
+Repository methods use parameterized SQL. Conversation/message reads and deletes require the owning user ID. The messages table also has a composite foreign key tying each message to the same user who owns its conversation.
+
 ## Database connection
 
 - Configure `DATABASE_URL` only in the backend host's secret environment settings.
 - `GET /api/health` reports whether a database URL is configured, without exposing it.
 - `GET /api/health/database` performs a small connectivity check and returns only a safe status.
 - Production TLS certificate verification is enabled by default. Do not disable it for a public deployment.
-- Apply `database/schema.sql` to a newly provisioned PostgreSQL database before adding account or chat persistence.
+- `database/schema.sql` is a readable schema reference; migrations in `database/migrations/` are the deployment source of truth.
 
 ## Security and production gaps
 
 - The current per-IP rate limiter is in-memory and resets on restart; replace it with a shared store for production.
-- Add authentication, per-user quotas, CSRF/origin protections as appropriate, and durable conversation storage before public launch.
+- Authentication routes, password hashing policy, secure cookie/session transport, CSRF protection, and email delivery are still pending.
 - Session and one-time-token tables store token hashes, not raw bearer tokens.
 - Configure secrets in the deployment platform, not in the repository.
 - Provider errors are sanitized before returning to the browser.
