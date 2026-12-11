@@ -87,6 +87,7 @@ function getProviderConfig(selection = {}, apiKeyOverride = null) {
     }
     return { apiKey, model: selectedModel.id, endpoint, providerId: provider.id, protocol: provider.protocol };
   }
+  if (apiKeyOverride) throw providerError("Account credentials require a registered provider.", 400);
   const apiKey = process.env.AI_API_KEY;
   const model = selection.model || process.env.AI_MODEL;
   if (!apiKey || !model) throw providerError("AI provider is not configured. Configure a server-side provider first.", 503);
