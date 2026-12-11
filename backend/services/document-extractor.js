@@ -26,7 +26,7 @@ export async function extractDocumentText(file) {
   const extension = MIME_EXTENSIONS[file.mime_type];
   if (!extension) throw new Error("This file type does not support text extraction.");
   if (typeof file.storage_key !== "string" ||
-      !new RegExp("^[0-9a-f-]{36}\\\\" + extension + "$").test(file.storage_key)) {
+      !/^[0-9a-f-]{36}\.(pdf|docx|txt)$/.test(file.storage_key) || !file.storage_key.endsWith(extension)) {
     throw new Error("Private file reference is invalid.");
   }
   const filePath = path.join(getPrivateFileDirectory(), file.storage_key);
