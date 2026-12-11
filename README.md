@@ -71,7 +71,7 @@ To enable AI chat, configure `AI_BASE_URL`, `AI_API_KEY`, and `AI_MODEL` in the 
 - `GET /api/auth/me` — get the signed-in account
 - `POST /api/auth/logout` — revoke the current session
 
-The web UI includes Login and Create account screens and checks the current session on page load. Account creation/login requires a configured PostgreSQL database; cloud chat history is a separate integration still in progress.
+The web UI includes Login and Create account screens and checks the current session on page load. Signed-in users see cloud conversations from the protected API, can open saved messages, append new user/assistant messages, and delete conversations. Guests continue using browser-local history. Cloud history requires PostgreSQL to be provisioned, migrated, and connected; until then the UI reports that cloud persistence is unavailable.
 - `GET /api/conversations` — list the signed-in user's conversations
 - `POST /api/conversations` — create a conversation
 - `GET /api/conversations/:id/messages` — read messages from an owned conversation
