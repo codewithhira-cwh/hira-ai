@@ -71,7 +71,7 @@ export async function findActiveSession(tokenHash) {
   const db = requireDatabase();
   if (typeof tokenHash !== "string" || !/^[a-f0-9]{64}$/i.test(tokenHash)) return null;
   const result = await db.query(
-    `SELECT s.id, s.user_id, s.expires_at, u.email, u.display_name, u.status
+    `SELECT s.id, s.user_id, s.expires_at, u.email, u.display_name, u.status, u.email_verified_at
      FROM sessions s
      JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = $1 AND s.revoked_at IS NULL
