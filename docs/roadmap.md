@@ -63,7 +63,7 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [x] Add configured provider fallback order and safe streaming fallback before output begins
 - [x] Return the actual provider/model used after fallback
 - [x] Add OpenAI-compatible, Gemini, and Claude provider adapters\n- [x] Support DeepSeek through an OpenAI-compatible registry entry
-- [ ] Add custom OpenAI-compatible provider support
+- [x] Add administrator-configured custom OpenAI-compatible provider support with server-side secrets and URL validation
 - [ ] Add model selection and provider status UI
 - [x] Add side-by-side comparison for up to three configured models
 - [ ] Add secure per-user provider configuration where appropriate
