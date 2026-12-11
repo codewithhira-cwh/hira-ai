@@ -24,3 +24,14 @@
 .message-content pre code{display:block;padding:0;border:0;background:transparent;white-space:pre;font-size:12px;line-height:1.6}
 .message-content hr{border:0;border-top:1px solid #ffffff24;margin:14px 0}
 .message-content strong{font-weight:700;color:#fff}
+
+
+.code-block{margin:13px 0;border:1px solid #ffffff1c;border-radius:11px;overflow:hidden;background:#171717;max-width:100%}
+.code-toolbar{min-height:36px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 9px;background:#242424;border-bottom:1px solid #ffffff16}
+.code-language{color:#aaa;font-size:10px;text-transform:lowercase}
+.copy-code-button{border:1px solid #ffffff20;border-radius:6px;background:#303030;color:#ddd;padding:5px 8px;font-size:10px;cursor:pointer}
+.copy-code-button:hover{background:#3a3a3a;color:#fff}
+.copy-code-button:focus-visible{outline:2px solid #b7a1f7;outline-offset:2px}
+.message-content .code-block pre{margin:0;border:0;border-radius:0;background:#171717;padding:13px;overflow-x:auto}
+.message-content .code-block pre code{font-size:12px;line-height:1.65;white-space:pre;tab-size:2}
+@media(max-width:700px){.code-toolbar{min-height:34px}.message-content .code-block pre{padding:11px}.message-content .code-block pre code{font-size:11px}}
