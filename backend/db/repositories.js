@@ -613,6 +613,33 @@ export async function listUserFiles({userId,limit=25}) {
   const db=requireDatabase();const safeLimit=Math.min(Math.max(Number.parseInt(limit,10)||25,1),26);
   const result=await db.query(`SELECT id,original_name,mime_type,file_size,sha256,extraction_status,extracted_chars,created_at FROM user_files WHERE user_id=$1 ORDER BY created_at DESC LIMIT $2`,[userId,safeLimit]);return result.rows;
 }
+export async function getUserFileTextPreview({ userId, fileId, offset = 0, limit = 12000 }) {
+  const db = requireDatabase();
+  if (!userId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(fileId || "") ||
+      !Number.isInteger(offset) || offset < 0 || offset > 200000 ||
+      !Number.isInteger(limit) || limit < 1 || limit > 12000) {
+    throw new TypeError("A valid file and bounded preview range are required.");
+  }
+  const result = await db.query(
+    `SELECT id, original_name, extracted_text, extracted_chars
+     FROM user_files
+     WHERE id = $1 AND user_id = $2 AND extraction_status = 'completed'
+       AND extracted_text IS NOT NULL
+     LIMIT 1`,
+    [fileId, userId]
+  );
+  const file = result.rows[0];
+  if (!file) return null;
+  return {
+    id: file.id,
+    original_name: file.original_name,
+    extracted_chars: file.extracted_chars,
+    offset,
+    text: file.extracted_text.slice(offset, offset + limit),
+    hasMore: offset + limit < file.extracted_text.length
+  };
+}
+
 export async function getUserFile({userId,fileId}) {
   const db=requireDatabase();const result=await db.query(`SELECT id,original_name,storage_key,mime_type,file_size,sha256,extraction_status,extracted_chars,created_at FROM user_files WHERE id=$1 AND user_id=$2 LIMIT 1`,[fileId,userId]);return result.rows[0]||null;
 }
