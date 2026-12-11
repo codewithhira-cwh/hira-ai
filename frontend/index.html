@@ -31,7 +31,7 @@
           <span class="mobile-brand">HIRA AI</span>
           <button class="model-select" type="button" aria-label="Current model">HIRA AI <span>⌄</span></button>
         </div>
-        <div class="top-actions"><button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to light mode" title="Switch to light mode" aria-pressed="false">☼</button><span class="status" id="api-status"><i></i> CONNECTING</span><button class="share-button" id="share-button" type="button" title="Share this conversation" aria-label="Share this conversation" disabled>↗ <span>Share</span></button></div>
+        <div class="top-actions"><button class="settings-toggle" id="settings-open" type="button" aria-label="Open settings" title="Settings">⚙</button><button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to light mode" title="Switch to light mode" aria-pressed="false">☼</button><span class="status" id="api-status"><i></i> CONNECTING</span><button class="share-button" id="share-button" type="button" title="Share this conversation" aria-label="Share this conversation" disabled>↗ <span>Share</span></button></div>
       </header>
       <section class="chat-area" aria-label="AI chat">
         <div class="messages" id="messages" aria-live="polite">
@@ -56,6 +56,28 @@
         </div>
       </section>
     </main>
+  </div>
+
+  <div class="settings-overlay" id="settings-overlay" hidden>
+    <section class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <header class="settings-header">
+        <div><h2 id="settings-title">Settings</h2><p>Customize your HIRA AI experience.</p></div>
+        <button class="settings-close" id="settings-close" type="button" aria-label="Close settings">×</button>
+      </header>
+      <div class="settings-section">
+        <h3>Appearance</h3>
+        <label class="settings-row" for="settings-theme"><span><b>Theme</b><small>Choose how HIRA AI looks.</small></span><select id="settings-theme"><option value="dark">Dark</option><option value="light">Light</option></select></label>
+      </div>
+      <div class="settings-section">
+        <h3>Chat</h3>
+        <label class="settings-row" for="enter-to-send"><span><b>Enter to send</b><small>Use Shift + Enter for a new line.</small></span><input id="enter-to-send" type="checkbox" checked></label>
+      </div>
+      <div class="settings-section">
+        <h3>Data</h3>
+        <div class="settings-row"><span><b>Local chat history</b><small>Saved only in this browser on this device.</small></span><button class="settings-danger" id="clear-history" type="button">Clear history</button></div>
+      </div>
+      <p class="settings-footnote">Model selection, accounts and cloud sync will be added in later development steps.</p>
+    </section>
   </div>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js" defer></script>
   <script src="/js/app.js" type="module"></script>
