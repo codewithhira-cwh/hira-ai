@@ -30,12 +30,17 @@ function validateMessages(incoming) {
   return valid && messages.at(-1)?.role === "user" ? messages : null;
 }
 
+function publicErrorMessage(error) {
+  if (error.status === 503) return error.message;
+  if (error.status === 429) return "The AI provider is busy. Please wait and try again.";
+  if (error.status === 504) return "The AI provider took too long to respond. Please try again.";
+  return "AI service is temporarily unavailable. Please check server settings and try again.";
+}
+
 function sendError(res, error) {
   const status = Number.isInteger(error.status) ? error.status : 502;
   if (status >= 500) console.error("[HIRA AI provider]", error.message);
-  return res.status(status).json({
-    error: status === 503 ? error.message : "AI service is temporarily unavailable. Please check server settings and try again."
-  });
+  return res.status(status).json({ error: publicErrorMessage(error) });
 }
 
 router.post("/", async (req, res) => {
@@ -84,7 +89,7 @@ router.post("/stream", async (req, res) => {
     if (clientDisconnected || error.name === "AbortError") return;
     if (!res.headersSent) return sendError(res, error);
     if (!res.destroyed) {
-      res.write(JSON.stringify({ error: "AI service is temporarily unavailable. Please try again." }) + "\n");
+      res.write(JSON.stringify({ error: publicErrorMessage(error) }) + "\n");
       res.end();
     }
   }
