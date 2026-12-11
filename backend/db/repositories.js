@@ -448,3 +448,14 @@ export async function deleteUserProviderCredential({ userId, providerId }) {
   return result.rowCount > 0;
 }
 
+
+
+export async function getUserProviderCredential({ userId, providerId }) {
+  const db = requireDatabase();
+  const result = await db.query(
+    `SELECT provider_id, encrypted_secret, nonce, auth_tag, key_version
+     FROM user_provider_credentials WHERE user_id = $1 AND provider_id = $2`,
+    [userId, providerId]
+  );
+  return result.rows[0] || null;
+}
