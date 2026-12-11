@@ -292,3 +292,141 @@ deleteAccountForm.addEventListener("submit", async (event) => {
     accountSettingsMessage.textContent = error.message || "Account deletion failed.";
   } finally { busy = false; button.disabled = false; }
 });
+
+
+const providerForm = document.querySelector("#provider-credential-form");
+const providerSelect = document.querySelector("#vault-provider");
+const providerNameInput = document.querySelector("#vault-display-name");
+const providerKeyInput = document.querySelector("#vault-api-key");
+const providerList = document.querySelector("#provider-credential-list");
+const providerMessage = document.querySelector("#provider-vault-message");
+const useAccountProvider = document.querySelector("#use-account-provider");
+const PROVIDER_MODE_KEY = "hira-ai-use-account-provider-v1";
+if (useAccountProvider) {
+  try { useAccountProvider.checked = localStorage.getItem(PROVIDER_MODE_KEY) === "true"; } catch {}
+  useAccountProvider.addEventListener("change", () => {
+    try { localStorage.setItem(PROVIDER_MODE_KEY, String(useAccountProvider.checked)); } catch {}
+    providerMessage.textContent = useAccountProvider.checked
+      ? "Saved credential mode enabled. Select a provider with a saved credential."
+      : "Server-configured provider credentials will be used.";
+  });
+}
+
+async function loadRegisteredProviders() {
+  if (!providerSelect) return;
+  try {
+    const response = await fetch("/api/models", { headers: { Accept: "application/json" } });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not load provider registry.");
+    providerSelect.replaceChildren();
+    for (const provider of data.providers || []) {
+      const option = document.createElement("option");
+      option.value = provider.id;
+      option.textContent = provider.name + (provider.configured ? "" : " · server key unavailable");
+      providerSelect.append(option);
+    }
+    if (!providerSelect.options.length) {
+      const option = document.createElement("option");
+      option.value = "";
+      option.textContent = "No registered providers";
+      providerSelect.append(option);
+    }
+  } catch (error) {
+    providerSelect.replaceChildren();
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = "Provider registry unavailable";
+    providerSelect.append(option);
+    providerMessage.textContent = error.message;
+  }
+}
+
+async function loadSavedProviderCredentials() {
+  if (!currentUser || !providerList) return;
+  providerList.replaceChildren();
+  try {
+    const data = await requestJson("/api/account/providers", { method: "GET", headers: {} });
+    if (!data.credentials?.length) {
+      const empty = document.createElement("p");
+      empty.textContent = "No personal provider credentials saved.";
+      providerList.append(empty);
+      return;
+    }
+    for (const credential of data.credentials) {
+      const item = document.createElement("div");
+      item.className = "provider-credential-item";
+      const details = document.createElement("span");
+      details.textContent = credential.displayName + " · " + credential.providerId + " · Encrypted";
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "Delete";
+      remove.addEventListener("click", async () => {
+        if (!window.confirm("Delete this saved provider credential?")) return;
+        remove.disabled = true;
+        try {
+          await requestJson("/api/account/providers/" + encodeURIComponent(credential.providerId), { method: "DELETE", body: "{}" });
+          providerMessage.textContent = "Saved credential deleted.";
+          await loadSavedProviderCredentials();
+        } catch (error) {
+          providerMessage.textContent = error.message || "Could not delete credential.";
+          remove.disabled = false;
+        }
+      });
+      item.append(details, remove);
+      providerList.append(item);
+    }
+  } catch (error) {
+    const note = document.createElement("p");
+    note.textContent = error.message || "Could not load saved credentials.";
+    providerList.append(note);
+  }
+}
+
+providerForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (busy || !providerForm.reportValidity()) return;
+  const providerId = providerSelect.value;
+  if (!providerId) {
+    providerMessage.textContent = "Choose a registered provider first.";
+    return;
+  }
+  busy = true;
+  const saveButton = document.querySelector("#vault-save");
+  saveButton.disabled = true;
+  providerMessage.textContent = "Encrypting and saving credential…";
+  try {
+    await requestJson("/api/account/providers/" + encodeURIComponent(providerId), {
+      method: "PUT",
+      body: JSON.stringify({
+        displayName: providerNameInput.value.trim(),
+        apiKey: providerKeyInput.value
+      })
+    });
+    providerKeyInput.value = "";
+    providerForm.reset();
+    providerMessage.textContent = "Credential encrypted and saved. The secret cannot be viewed again.";
+    await loadSavedProviderCredentials();
+  } catch (error) {
+    providerMessage.textContent = error.message || "Could not save provider credential.";
+  } finally {
+    busy = false;
+    saveButton.disabled = false;
+  }
+});
+
+document.addEventListener("hira-auth-changed", async (event) => {
+  const signedIn = Boolean(event.detail?.user);
+  if (providerForm) providerForm.hidden = !signedIn;
+  if (useAccountProvider) useAccountProvider.disabled = !signedIn;
+  if (!signedIn) {
+    providerList?.replaceChildren();
+    if (providerList) {
+      const note = document.createElement("p");
+      note.textContent = "Sign in to manage saved providers.";
+      providerList.append(note);
+    }
+    if (useAccountProvider) useAccountProvider.checked = false;
+    return;
+  }
+  await Promise.all([loadRegisteredProviders(), loadSavedProviderCredentials()]);
+});
