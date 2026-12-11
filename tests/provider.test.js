@@ -332,3 +332,63 @@ test("comparison mode does not silently substitute a fallback provider", async (
     for (const [key, value] of Object.entries(previous)) value === undefined ? delete process.env[key] : process.env[key] = value;
   }
 });
+
+
+test("custom OpenAI-compatible provider uses its own server-side key and base URL", async () => {
+  const keys = ["AI_PROVIDERS_JSON", "CUSTOM_GATEWAY_TEST_KEY"];
+  const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+  process.env.AI_PROVIDERS_JSON = JSON.stringify([{
+    id: "custom-gateway",
+    name: "Custom Gateway",
+    protocol: "openai-compatible",
+    baseUrl: "https://gateway.example/v1/",
+    apiKeyEnv: "CUSTOM_GATEWAY_TEST_KEY",
+    models: [{ id: "vendor/model-v2", name: "Gateway Model V2" }]
+  }]);
+  process.env.CUSTOM_GATEWAY_TEST_KEY = "server-only-test-secret";
+  const originalFetch = globalThis.fetch;
+  let request;
+  globalThis.fetch = async (url, options) => {
+    request = { url: String(url), options, body: JSON.parse(options.body) };
+    return new Response(JSON.stringify({ choices: [{ message: { content: "Custom gateway reply" } }] }), { status: 200 });
+  };
+  try {
+    const { generateReplyWithMetadata, getAvailableModels } = await import("../backend/services/ai-provider.js");
+    const result = await generateReplyWithMetadata([{ role: "user", content: "Hello" }], {
+      providerId: "custom-gateway", model: "vendor/model-v2", allowFallback: false
+    });
+    assert.equal(result.reply, "Custom gateway reply");
+    assert.equal(result.providerId, "custom-gateway");
+    assert.equal(result.model, "vendor/model-v2");
+    assert.equal(request.url, "https://gateway.example/v1/chat/completions");
+    assert.equal(request.options.headers.Authorization, "Bearer server-only-test-secret");
+    assert.equal(request.body.model, "vendor/model-v2");
+    const publicModels = getAvailableModels();
+    assert.equal(publicModels[0].configured, true);
+    assert.equal("baseUrl" in publicModels[0], false);
+    assert.equal(JSON.stringify(publicModels).includes("server-only-test-secret"), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const [key, value] of Object.entries(previous)) value === undefined ? delete process.env[key] : process.env[key] = value;
+  }
+});
+
+test("custom provider rejects URL query strings and duplicate provider IDs", async () => {
+  const previous = process.env.AI_PROVIDERS_JSON;
+  const { getAvailableModels } = await import("../backend/services/ai-provider.js");
+  try {
+    process.env.AI_PROVIDERS_JSON = JSON.stringify([{
+      id: "bad-url", name: "Bad URL", baseUrl: "https://gateway.example/v1?token=unsafe",
+      apiKeyEnv: "BAD_URL_TEST_KEY", models: [{ id: "m1", name: "Model 1" }]
+    }]);
+    assert.throws(() => getAvailableModels(), /query strings/i);
+    process.env.AI_PROVIDERS_JSON = JSON.stringify([
+      { id: "duplicate", name: "One", baseUrl: "https://one.example/v1", apiKeyEnv: "ONE_TEST_KEY", models: [{ id: "m1", name: "Model 1" }] },
+      { id: "duplicate", name: "Two", baseUrl: "https://two.example/v1", apiKeyEnv: "TWO_TEST_KEY", models: [{ id: "m2", name: "Model 2" }] }
+    ]);
+    assert.throws(() => getAvailableModels(), /unique/i);
+  } finally {
+    if (previous === undefined) delete process.env.AI_PROVIDERS_JSON;
+    else process.env.AI_PROVIDERS_JSON = previous;
+  }
+});
