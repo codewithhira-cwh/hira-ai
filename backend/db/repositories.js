@@ -393,6 +393,118 @@ export async function permanentlyDeleteUser({ userId }) {
   } finally { client.release(); }
 }
 
+
+export async function getUserMemorySettings({ userId }) {
+  const db = requireDatabase();
+  const result = await db.query("SELECT memory_enabled FROM users WHERE id = $1 AND status = 'active' LIMIT 1", [userId]);
+  if (!result.rows[0]) return null;
+  return { enabled: result.rows[0].memory_enabled === true };
+}
+
+export async function setUserMemoryEnabled({ userId, enabled }) {
+  const db = requireDatabase();
+  if (typeof enabled !== "boolean") throw new TypeError("Memory setting must be a boolean.");
+  const result = await db.query(
+    "UPDATE users SET memory_enabled = $2 WHERE id = $1 AND status = 'active' RETURNING memory_enabled",
+    [userId, enabled]
+  );
+  return result.rows[0] ? { enabled: result.rows[0].memory_enabled === true } : null;
+}
+
+export async function listUserMemories({ userId }) {
+  const db = requireDatabase();
+  const result = await db.query(
+    `SELECT id, content, category, active, created_at, updated_at
+     FROM user_memories WHERE user_id = $1
+     ORDER BY updated_at DESC LIMIT 20`,
+    [userId]
+  );
+  return result.rows;
+}
+
+export async function listActiveUserMemories({ userId }) {
+  const db = requireDatabase();
+  const result = await db.query(
+    `SELECT content, category FROM user_memories
+     WHERE user_id = $1 AND active = TRUE
+     ORDER BY updated_at DESC LIMIT 20`,
+    [userId]
+  );
+  return result.rows;
+}
+
+export async function createUserMemory({ userId, content, category = "general" }) {
+  const db = requireDatabase();
+  const clean = typeof content === "string" ? content.trim() : "";
+  if (!userId || !clean || clean.length > 500 ||
+      !["general", "preference", "project"].includes(category)) {
+    throw new TypeError("Memory content must be 1–500 characters with a valid category.");
+  }
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN");
+    const count = await client.query(
+      "SELECT COUNT(*)::int AS count, COALESCE(SUM(char_length(content)), 0)::int AS chars FROM user_memories WHERE user_id = $1 AND active = TRUE",
+      [userId]
+    );
+    if (count.rows[0].count >= 20 || count.rows[0].chars + clean.length > 4000) {
+      const error = new Error("Memory limit reached. Keep up to 20 active items and 4,000 total characters.");
+      error.code = "MEMORY_LIMIT";
+      throw error;
+    }
+    const result = await client.query(
+      `INSERT INTO user_memories (id, user_id, content, category)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id, content, category, active, created_at, updated_at`,
+      [randomUUID(), userId, clean, category]
+    );
+    await client.query("COMMIT");
+    return result.rows[0];
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally { client.release(); }
+}
+
+export async function updateUserMemory({ userId, memoryId, content, category, active }) {
+  const db = requireDatabase();
+  const clean = typeof content === "string" ? content.trim() : "";
+  if (!userId || !memoryId || !clean || clean.length > 500 ||
+      !["general", "preference", "project"].includes(category) || typeof active !== "boolean") {
+    throw new TypeError("Valid memory content, category, and active state are required.");
+  }
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN");
+    const totals = await client.query(
+      "SELECT COALESCE(SUM(char_length(content)), 0)::int AS chars FROM user_memories WHERE user_id = $1 AND active = TRUE AND id <> $2",
+      [userId, memoryId]
+    );
+    if (active && totals.rows[0].chars + clean.length > 4000) {
+      const error = new Error("Active memory is limited to 4,000 total characters.");
+      error.code = "MEMORY_LIMIT";
+      throw error;
+    }
+    const result = await client.query(
+      `UPDATE user_memories SET content = $3, category = $4, active = $5
+       WHERE id = $1 AND user_id = $2
+       RETURNING id, content, category, active, created_at, updated_at`,
+      [memoryId, userId, clean, category, active]
+    );
+    await client.query("COMMIT");
+    return result.rows[0] || null;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally { client.release(); }
+}
+
+export async function deleteUserMemory({ userId, memoryId }) {
+  const db = requireDatabase();
+  const result = await db.query("DELETE FROM user_memories WHERE id = $1 AND user_id = $2", [memoryId, userId]);
+  return result.rowCount > 0;
+}
+
 export async function listUserProviderCredentials({ userId }) {
   const db = requireDatabase();
   const result = await db.query(
