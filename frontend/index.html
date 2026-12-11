@@ -90,6 +90,22 @@
         <span id="auth-user-email"></span>
         <span id="auth-verification-status" class="auth-verification-status"></span>
         <button class="auth-submit" id="auth-verify-email" type="button" hidden>Send verification email</button>
+        <section class="provider-vault" aria-label="Personal AI providers">
+          <h3>My AI Providers</h3>
+          <p>Save a credential for a provider enabled by the HIRA AI server. It is encrypted on the server and never shown again.</p>
+          <form id="provider-credential-form" class="account-settings-form">
+            <label for="vault-provider">Registered provider</label>
+            <select id="vault-provider" required><option value="">Loading providers…</option></select>
+            <label for="vault-display-name">Display name</label>
+            <input id="vault-display-name" maxlength="80" required placeholder="My personal provider key">
+            <label for="vault-api-key">API credential</label>
+            <input id="vault-api-key" type="password" minlength="8" maxlength="4096" autocomplete="off" required placeholder="Provider credential">
+            <button class="auth-submit" id="vault-save" type="submit">Encrypt and save credential</button>
+          </form>
+          <label class="provider-use-toggle"><input id="use-account-provider" type="checkbox"> Use my saved credential for chat and streaming</label>
+          <div id="provider-credential-list" class="provider-credential-list" aria-live="polite"><p>Sign in to manage saved providers.</p></div>
+          <p id="provider-vault-message" class="account-settings-message" role="status" aria-live="polite"></p>
+        </section>
         <form class="account-settings-form" id="profile-form">
           <label for="profile-display-name">Display name</label>
           <input id="profile-display-name" type="text" maxlength="80" required>
