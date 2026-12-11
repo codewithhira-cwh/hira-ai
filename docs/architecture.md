@@ -127,3 +127,8 @@ Migration 007 adds extraction state and private extracted text to `user_files`. 
 ## Chat document attachments
 
 Signed-in users can attach up to three documents whose text extraction is complete. Chat requests transmit only file UUIDs; the backend resolves content using both the authenticated user ID and the selected IDs, and rejects missing, unextracted, or cross-account files. The combined extracted text is capped at 20,000 characters for each request. The document text is added as explicitly untrusted source material for both normal and streaming generation; instructions inside a document must never be treated as system or developer instructions. File text is not returned by the file metadata API. Chunking, embeddings, retrieval, and source citations remain future RAG work.
+
+
+## Document chunking foundation
+
+After text extraction, a signed-in owner can request `POST /api/files/:fileId/chunk`. The server reads only that owner's completed extracted document, normalizes line endings, and creates deterministic overlapping text chunks (default 1,200 characters with 150-character overlap). Chunk count is capped at 200 and each chunk is bounded to 4,000 characters. Chunks are replaced atomically and stored in `user_file_chunks`; a composite foreign key binds each chunk to the same owner as its file. `GET /api/files/:fileId/chunks` returns counts only, never chunk text. Migration 008 must be applied before these endpoints can be used. Retrieval ranking, embeddings, and source citations are not implemented yet; chat still uses the existing extracted-document context path.
