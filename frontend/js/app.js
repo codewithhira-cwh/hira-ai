@@ -69,6 +69,7 @@ applyTheme(currentTheme);
 themeToggle?.addEventListener("click", () => {
   currentTheme = currentTheme === "dark" ? "light" : "dark";
   applyTheme(currentTheme);
+  if (settingsTheme) settingsTheme.value = currentTheme;
   try { localStorage.setItem(THEME_STORAGE_KEY, currentTheme); } catch { /* Theme still changes for this page. */ }
 });
 
