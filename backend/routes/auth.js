@@ -9,7 +9,9 @@ import {
   revokeSession,
   createOneTimeToken,
   consumeEmailVerificationToken,
-  consumePasswordResetToken
+  consumePasswordResetToken,
+  updateUserProfile,
+  updatePasswordAndRevokeSessions
 } from "../db/repositories.js";
 import { sendAccountEmail } from "../services/email.js";
 import { isDatabaseConfigured } from "../db/pool.js";
@@ -312,6 +314,50 @@ router.post("/reset-password", allowRequest, databaseRequired, async (req, res) 
   } catch (error) {
     console.error("[HIRA AI password reset]", error.message);
     return res.status(500).json({ error: "Password could not be reset. Please try again." });
+  }
+});
+
+
+router.patch("/profile", allowRequest, databaseRequired, async (req, res) => {
+  const token = getCookie(req, SESSION_COOKIE);
+  const displayName = req.body?.displayName;
+  if (typeof displayName !== "string" || !displayName.trim() || displayName.trim().length > 80) {
+    return res.status(400).json({ error: "Display name must contain 1–80 characters." });
+  }
+  try {
+    const session = token && /^[A-Za-z0-9_-]{40,50}$/.test(token) ? await findActiveSession(hashToken(token)) : null;
+    if (!session) return res.status(401).json({ error: "Sign in to update your profile." });
+    const user = await updateUserProfile({ userId: session.user_id, displayName });
+    if (!user) return res.status(404).json({ error: "Account not found." });
+    return res.json({ ok: true, user });
+  } catch (error) {
+    console.error("[HIRA AI profile update]", error.message);
+    return res.status(500).json({ error: "Profile could not be updated." });
+  }
+});
+
+router.post("/change-password", allowRequest, databaseRequired, async (req, res) => {
+  const token = getCookie(req, SESSION_COOKIE);
+  const { currentPassword, newPassword } = req.body || {};
+  if (typeof currentPassword !== "string" || currentPassword.length > 128 ||
+      typeof newPassword !== "string" || newPassword.length < PASSWORD_MIN_LENGTH || newPassword.length > 128) {
+    return res.status(400).json({ error: "Enter your current password and a new password of 12–128 characters." });
+  }
+  try {
+    const session = token && /^[A-Za-z0-9_-]{40,50}$/.test(token) ? await findActiveSession(hashToken(token)) : null;
+    if (!session) return res.status(401).json({ error: "Sign in again to change your password." });
+    const user = await findUserByEmail(session.email);
+    if (!user || !(await verifyPassword(currentPassword, user.passwordHash))) {
+      return res.status(400).json({ error: "Current password is incorrect." });
+    }
+    const passwordHash = await hashPassword(newPassword);
+    const changed = await updatePasswordAndRevokeSessions({ userId: session.user_id, passwordHash });
+    if (!changed) return res.status(404).json({ error: "Account not found." });
+    await issueSession({ id: session.user_id }, res);
+    return res.json({ ok: true, passwordChanged: true, otherSessionsRevoked: true });
+  } catch (error) {
+    console.error("[HIRA AI password change]", error.message);
+    return res.status(500).json({ error: "Password could not be changed." });
   }
 });
 
