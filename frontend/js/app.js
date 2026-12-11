@@ -673,6 +673,41 @@ function addSourceCards(article, sources) {
     const preview = document.createElement("p");
     preview.textContent = typeof source.preview === "string" ? source.preview : "";
     card.append(title, meta, preview);
+    if (typeof source.fileId === "string" && /^[0-9a-f-]{36}$/i.test(source.fileId)) {
+      const openButton = document.createElement("button");
+      openButton.type = "button";
+      openButton.className = "source-open-button";
+      openButton.textContent = "Open full document";
+      const fullText = document.createElement("pre");
+      fullText.className = "source-full-document";
+      fullText.hidden = true;
+      let offset = 0;
+      let loading = false;
+      const loadNext = async () => {
+        if (loading) return;
+        loading = true;
+        openButton.disabled = true;
+        openButton.textContent = "Loading document…";
+        try {
+          const response = await fetch("/api/files/" + encodeURIComponent(source.fileId) + "/preview?offset=" + offset + "&limit=12000", { credentials: "same-origin", cache: "no-store" });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(data.error || "Document preview unavailable.");
+          if (offset === 0) fullText.textContent = "";
+          fullText.textContent += data.preview.text || "";
+          offset += (data.preview.text || "").length;
+          fullText.hidden = false;
+          openButton.textContent = data.preview.hasMore ? "Load next section" : "Document fully loaded";
+          openButton.disabled = !data.preview.hasMore;
+        } catch (error) {
+          openButton.textContent = error.message || "Could not open document";
+          openButton.disabled = false;
+        } finally {
+          loading = false;
+        }
+      };
+      openButton.addEventListener("click", loadNext);
+      card.append(openButton, fullText);
+    }
     section.append(card);
   });
   if (section.children.length > 1) article.append(section);
