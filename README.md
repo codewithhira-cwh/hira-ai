@@ -2,57 +2,43 @@
 
 **Your Personal AI Ecosystem** — built by CODEWITHHIRA.
 
-HIRA AI is a modular AI workspace. Development starts with a reliable chat foundation and expands into model integrations, memory, voice, agents, and document knowledge.
+HIRA AI is a modular AI workspace. The first milestone is a mobile-friendly chat app backed by a server-side, OpenAI-compatible provider adapter.
 
-## Structure
+## Project structure
 
-```text
-hira-ai/
-├── frontend/              # Browser UI
-│   ├── index.html
-│   ├── css/
-│   └── js/
-├── backend/               # API server
-│   ├── routes/
-│   ├── services/
-│   └── config/
-├── database/              # SQL schema and migrations
-├── docs/                  # Architecture and roadmap
-├── .env.example
-├── .gitignore
-├── package.json
-└── README.md
-```
+- `frontend/` — responsive browser chat UI
+- `backend/server.js` — Express server and static frontend hosting
+- `backend/routes/chat.js` — validated chat API and basic per-IP rate limit
+- `backend/services/ai-provider.js` — server-side AI provider adapter
+- `database/schema.sql` — initial relational schema
+- `docs/` — architecture and roadmap
 
-## Planned modules
-
-1. AI Chat
-2. Multi-model provider hub
-3. Conversation memory
-4. Voice interface
-5. Task agents
-6. PDF and knowledge base (RAG)
-7. Coding and research tools
-8. Admin and usage dashboard
-
-## Security principles
-
-- Provider API keys stay on the server; never expose secrets in frontend code.
-- Never commit real credentials or local environment files.
-- Build and test one module at a time.
-
-## Local development
+## Run locally
 
 Requirements: Node.js 20 or newer.
 
 ```bash
 npm install
 cp .env.example .env
+```
+
+Set `AI_BASE_URL`, `AI_API_KEY`, and `AI_MODEL` in your local `.env`, then:
+
+```bash
 npm run dev
 ```
 
-Configure environment variables in `.env` before enabling provider calls.
+Open `http://localhost:3000`.
 
-## Current status
+The adapter uses the OpenAI-compatible `/chat/completions` API shape. For another provider, use its compatible endpoint or add a dedicated adapter. Provider credentials must stay in server environment variables—never put them in frontend files or commit them.
 
-**Phase 0 — Repository scaffold.** First milestone: a working, secure, mobile-friendly AI chat MVP.
+## API
+
+- `GET /api/health` — service health
+- `POST /api/chat` — body: `{"messages":[{"role":"user","content":"Hello"}]}`
+
+Chat requests accept user/assistant messages, retain only the latest 20 messages, and enforce message-size and basic rate limits. The in-memory rate limit is a starter safeguard, not production-grade abuse protection.
+
+## Roadmap
+
+See [docs/roadmap.md](docs/roadmap.md).
