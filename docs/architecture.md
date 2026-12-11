@@ -122,3 +122,8 @@ Migration 006 adds owner-scoped metadata for uploaded files. The authenticated `
 ## Document text extraction
 
 Migration 007 adds extraction state and private extracted text to `user_files`. Authenticated `POST /api/files/:id/extract` reads only the requesting owner's private file, extracts PDF text (up to 100 pages), DOCX, or UTF-8 TXT, normalizes it, and stores at most 200,000 characters. The response returns a 5,000-character preview only; full extracted text is not exposed by metadata endpoints. Scanned-image PDFs require OCR and are reported as having no readable text. Extracted content is not yet included in AI prompts; a separate attachment/context step must enforce user selection, strict context limits, and untrusted-document prompt-injection boundaries. Apply migration 007 before using extraction.
+
+
+## Chat document attachments
+
+Signed-in users can attach up to three documents whose text extraction is complete. Chat requests transmit only file UUIDs; the backend resolves content using both the authenticated user ID and the selected IDs, and rejects missing, unextracted, or cross-account files. The combined extracted text is capped at 20,000 characters for each request. The document text is added as explicitly untrusted source material for both normal and streaming generation; instructions inside a document must never be treated as system or developer instructions. File text is not returned by the file metadata API. Chunking, embeddings, retrieval, and source citations remain future RAG work.
