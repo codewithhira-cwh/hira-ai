@@ -7,11 +7,22 @@ const WINDOW_MS = 60_000;
 const MAX_REQUESTS = 20;
 const MAX_MESSAGE_CHARS = 8_000;
 const MAX_HISTORY = 20;
+const MAX_INCOMING_MESSAGES = 100;
+const MAX_TRACKED_IPS = 5_000;
+let lastBucketCleanup = 0;
 
 function withinRateLimit(ip) {
   const now = Date.now();
+  if (now - lastBucketCleanup >= WINDOW_MS) {
+    for (const [key, bucket] of requestBuckets) {
+      if (now - bucket.startedAt >= WINDOW_MS) requestBuckets.delete(key);
+    }
+    lastBucketCleanup = now;
+  }
+
   const current = requestBuckets.get(ip);
   if (!current || now - current.startedAt >= WINDOW_MS) {
+    if (!current && requestBuckets.size >= MAX_TRACKED_IPS) return false;
     requestBuckets.set(ip, { startedAt: now, count: 1 });
     return true;
   }
@@ -19,15 +30,22 @@ function withinRateLimit(ip) {
   return current.count <= MAX_REQUESTS;
 }
 
+function rateLimitResponse(res) {
+  res.set("Retry-After", String(Math.ceil(WINDOW_MS / 1000)));
+  return res.status(429).json({ error: "Too many requests. Please wait a minute and try again." });
+}
+
 function validateMessages(incoming) {
-  if (!Array.isArray(incoming) || incoming.length === 0) return null;
+  if (!Array.isArray(incoming) || incoming.length === 0 || incoming.length > MAX_INCOMING_MESSAGES) return null;
   const messages = incoming.slice(-MAX_HISTORY);
   const valid = messages.every((message) =>
-    message && ["user", "assistant"].includes(message.role) &&
+    message && typeof message === "object" && !Array.isArray(message) &&
+    ["user", "assistant"].includes(message.role) &&
     typeof message.content === "string" && message.content.trim().length > 0 &&
     message.content.length <= MAX_MESSAGE_CHARS
   );
-  return valid && messages.at(-1)?.role === "user" ? messages : null;
+  if (!valid || messages.at(-1)?.role !== "user") return null;
+  return messages.map(({ role, content }) => ({ role, content: content.trim() }));
 }
 
 function publicErrorMessage(error) {
@@ -45,10 +63,10 @@ function sendError(res, error) {
 
 router.post("/", async (req, res) => {
   const ip = req.ip || req.socket.remoteAddress || "unknown";
-  if (!withinRateLimit(ip)) return res.status(429).json({ error: "Too many requests. Please wait a minute and try again." });
+  if (!withinRateLimit(ip)) return rateLimitResponse(res);
   if (!Array.isArray(req.body?.messages)) return res.status(400).json({ error: "A messages array is required." });
   const messages = validateMessages(req.body.messages);
-  if (!messages) return res.status(400).json({ error: "Messages must contain valid user/assistant text, ending with a user message (maximum 8,000 characters each)." });
+  if (!messages) return res.status(400).json({ error: "Messages must contain valid user/assistant text, ending with a user message, with no more than 100 incoming messages and 8,000 characters each." });
   try {
     const reply = await generateReply(messages);
     return res.json({ reply, model: process.env.AI_MODEL });
