@@ -30,6 +30,8 @@ test("local embeddings are disabled unless configured for a loopback service", (
   const previousModel = process.env.EMBEDDING_MODEL;
   delete process.env.EMBEDDING_BASE_URL;
   process.env.EMBEDDING_MODEL = "nomic-embed-text";
+  assert.equal(isLocalEmbeddingConfigured(), false);
+  process.env.EMBEDDING_BASE_URL = "http://127.0.0.1:11434";
   assert.equal(isLocalEmbeddingConfigured(), true);
   process.env.EMBEDDING_BASE_URL = "https://example.com";
   assert.equal(isLocalEmbeddingConfigured(), false);
