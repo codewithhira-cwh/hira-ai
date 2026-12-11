@@ -438,3 +438,136 @@ document.addEventListener("hira-auth-changed", async (event) => {
   }
   await Promise.all([loadRegisteredProviders(), loadSavedProviderCredentials()]);
 });
+
+const memoryEnabled = document.querySelector("#memory-enabled");
+const memoryForm = document.querySelector("#memory-form");
+const memoryContent = document.querySelector("#memory-content");
+const memoryCategory = document.querySelector("#memory-category");
+const memoryList = document.querySelector("#memory-list");
+const memoryMessage = document.querySelector("#memory-message");
+
+async function loadMemorySettings() {
+  if (!memoryList || !currentUser) return;
+  memoryList.replaceChildren();
+  memoryEnabled.disabled = true;
+  try {
+    const data = await requestJson("/api/memory", { method: "GET", headers: {} });
+    memoryEnabled.checked = data.enabled === true;
+    memoryEnabled.disabled = false;
+    if (!data.memories?.length) {
+      const empty = document.createElement("p");
+      empty.textContent = "No saved memories. Add one above when you choose.";
+      memoryList.append(empty);
+      return;
+    }
+    for (const memory of data.memories) {
+      const item = document.createElement("article");
+      item.className = "memory-item";
+      const content = document.createElement("p");
+      content.textContent = memory.content;
+      const meta = document.createElement("small");
+      meta.textContent = memory.category + (memory.active ? " · Active" : " · Paused");
+      const actions = document.createElement("div");
+      actions.className = "memory-actions";
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.textContent = "Edit";
+      edit.addEventListener("click", async () => {
+        const next = window.prompt("Edit this saved memory (max 500 characters):", memory.content);
+        if (next === null || !next.trim()) return;
+        const category = window.prompt("Category: general, preference, or project", memory.category);
+        if (category === null) return;
+        try {
+          await requestJson("/api/memory/" + encodeURIComponent(memory.id), {
+            method: "PATCH",
+            body: JSON.stringify({ content: next.trim(), category: ["general", "preference", "project"].includes(category.trim()) ? category.trim() : memory.category, active: memory.active })
+          });
+          memoryMessage.textContent = "Memory updated.";
+          await loadMemorySettings();
+        } catch (error) { memoryMessage.textContent = error.message || "Could not update memory."; }
+      });
+      const pause = document.createElement("button");
+      pause.type = "button";
+      pause.textContent = memory.active ? "Pause" : "Resume";
+      pause.addEventListener("click", async () => {
+        pause.disabled = true;
+        try {
+          await requestJson("/api/memory/" + encodeURIComponent(memory.id), {
+            method: "PATCH",
+            body: JSON.stringify({ content: memory.content, category: memory.category, active: !memory.active })
+          });
+          memoryMessage.textContent = memory.active ? "Memory paused. It will not be included in chats." : "Memory resumed.";
+          await loadMemorySettings();
+        } catch (error) { memoryMessage.textContent = error.message || "Could not change memory state."; pause.disabled = false; }
+      });
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "memory-delete";
+      remove.textContent = "Delete";
+      remove.addEventListener("click", async () => {
+        if (!window.confirm("Permanently delete this saved memory?")) return;
+        remove.disabled = true;
+        try {
+          await requestJson("/api/memory/" + encodeURIComponent(memory.id), { method: "DELETE", body: "{}" });
+          memoryMessage.textContent = "Memory deleted.";
+          await loadMemorySettings();
+        } catch (error) { memoryMessage.textContent = error.message || "Could not delete memory."; remove.disabled = false; }
+      });
+      actions.append(edit, pause, remove);
+      item.append(content, meta, actions);
+      memoryList.append(item);
+    }
+  } catch (error) {
+    memoryEnabled.checked = false;
+    const note = document.createElement("p");
+    note.textContent = error.message || "Memory is unavailable until database setup is complete.";
+    memoryList.append(note);
+  }
+}
+
+memoryEnabled?.addEventListener("change", async () => {
+  memoryEnabled.disabled = true;
+  try {
+    const data = await requestJson("/api/memory/settings", {
+      method: "PATCH", body: JSON.stringify({ enabled: memoryEnabled.checked })
+    });
+    memoryEnabled.checked = data.enabled === true;
+    memoryMessage.textContent = data.enabled
+      ? "Saved memory is enabled for your chats."
+      : "Saved memory is paused for all chats.";
+  } catch (error) {
+    memoryEnabled.checked = !memoryEnabled.checked;
+    memoryMessage.textContent = error.message || "Could not update memory settings.";
+  } finally { memoryEnabled.disabled = false; }
+});
+
+memoryForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (busy || !memoryForm.reportValidity()) return;
+  busy = true;
+  const button = memoryForm.querySelector("button");
+  button.disabled = true;
+  try {
+    await requestJson("/api/memory", {
+      method: "POST",
+      body: JSON.stringify({ content: memoryContent.value.trim(), category: memoryCategory.value })
+    });
+    memoryForm.reset();
+    memoryMessage.textContent = "Memory saved. It will only be used when memory is enabled.";
+    await loadMemorySettings();
+  } catch (error) {
+    memoryMessage.textContent = error.message || "Could not save memory.";
+  } finally { busy = false; button.disabled = false; }
+});
+
+document.addEventListener("hira-auth-changed", (event) => {
+  if (event.detail?.user) loadMemorySettings();
+  else {
+    memoryEnabled.checked = false;
+    memoryEnabled.disabled = true;
+    memoryList.replaceChildren();
+    const note = document.createElement("p");
+    note.textContent = "Sign in to manage saved memory.";
+    memoryList.append(note);
+  }
+});
