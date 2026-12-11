@@ -1,16 +1,18 @@
 # HIRA AI Roadmap
 
-## Phase 0 — Foundation
+## Phase 0 — Repository foundation
 - [x] Create repository and folder structure
-- [x] Add responsive starter page
-- [x] Add Express server and health endpoint
-- [ ] Run locally and verify
+- [x] Add responsive frontend and Express server
+- [x] Add API health endpoint
 
 ## Phase 1 — AI Chat MVP
-- [ ] Choose first AI provider
-- [ ] Add secure server-side provider adapter
-- [ ] Build chat interface and streaming response
-- [ ] Save conversation history
+- [x] Build mobile-friendly chat interface
+- [x] Add server-side OpenAI-compatible provider adapter
+- [x] Validate message roles, size, history length, and basic request rate
+- [ ] Configure provider credentials in a secure server environment
+- [ ] Run end-to-end tests with a configured provider
+- [ ] Add streaming responses
+- [ ] Persist conversations in the database
 
 ## Phase 2 — Core ecosystem
 - [ ] Authentication and user profiles
@@ -24,6 +26,6 @@
 - [ ] Coding and research tools
 
 ## Phase 4 — Operations and mobile
+- [ ] Production-grade abuse protection and monitoring
 - [ ] Admin and usage dashboard
-- [ ] Monitoring, rate limits, and security review
 - [ ] Android app packaging
