@@ -1,0 +1,176 @@
+import { randomUUID } from "node:crypto";
+import { pool } from "./pool.js";
+
+function requireDatabase() {
+  if (!pool) {
+    const error = new Error("Database is not configured.");
+    error.code = "DATABASE_NOT_CONFIGURED";
+    throw error;
+  }
+  return pool;
+}
+
+function safeUser(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    email: row.email,
+    displayName: row.display_name,
+    emailVerifiedAt: row.email_verified_at,
+    status: row.status,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at
+  };
+}
+
+export async function createUser({ email, passwordHash, displayName = "" }) {
+  const db = requireDatabase();
+  if (typeof email !== "string" || !email.trim() ||
+      typeof passwordHash !== "string" || !passwordHash ||
+      typeof displayName !== "string") {
+    throw new TypeError("Valid email, password hash, and display name are required.");
+  }
+
+  const result = await db.query(
+    `INSERT INTO users (id, email, password_hash, display_name)
+     VALUES ($1, $2, $3, $4)
+     RETURNING id, email, display_name, email_verified_at, status, created_at, updated_at`,
+    [randomUUID(), email.trim().toLowerCase(), passwordHash, displayName.trim()]
+  );
+  return safeUser(result.rows[0]);
+}
+
+export async function findUserByEmail(email) {
+  const db = requireDatabase();
+  if (typeof email !== "string" || !email.trim()) return null;
+  const result = await db.query(
+    `SELECT id, email, password_hash, display_name, email_verified_at,
+            status, created_at, updated_at
+     FROM users WHERE email_normalized = lower(trim($1)) LIMIT 1`,
+    [email]
+  );
+  if (!result.rows[0]) return null;
+  return { ...safeUser(result.rows[0]), passwordHash: result.rows[0].password_hash };
+}
+
+export async function createSession({ userId, tokenHash, expiresAt }) {
+  const db = requireDatabase();
+  if (!userId || typeof tokenHash !== "string" || !/^[a-f0-9]{64}$/i.test(tokenHash) || !expiresAt) {
+    throw new TypeError("A user ID, SHA-256 token hash, and expiry are required.");
+  }
+  const result = await db.query(
+    `INSERT INTO sessions (id, user_id, token_hash, expires_at)
+     VALUES ($1, $2, $3, $4)
+     RETURNING id, user_id, expires_at, created_at`,
+    [randomUUID(), userId, tokenHash.toLowerCase(), expiresAt]
+  );
+  return result.rows[0];
+}
+
+export async function findActiveSession(tokenHash) {
+  const db = requireDatabase();
+  if (typeof tokenHash !== "string" || !/^[a-f0-9]{64}$/i.test(tokenHash)) return null;
+  const result = await db.query(
+    `SELECT s.id, s.user_id, s.expires_at, u.email, u.display_name, u.status
+     FROM sessions s
+     JOIN users u ON u.id = s.user_id
+     WHERE s.token_hash = $1 AND s.revoked_at IS NULL
+       AND s.expires_at > NOW() AND u.status = 'active'
+     LIMIT 1`,
+    [tokenHash.toLowerCase()]
+  );
+  return result.rows[0] || null;
+}
+
+export async function revokeSession(tokenHash) {
+  const db = requireDatabase();
+  if (typeof tokenHash !== "string" || !/^[a-f0-9]{64}$/i.test(tokenHash)) return false;
+  const result = await db.query(
+    "UPDATE sessions SET revoked_at = NOW() WHERE token_hash = $1 AND revoked_at IS NULL",
+    [tokenHash.toLowerCase()]
+  );
+  return result.rowCount > 0;
+}
+
+export async function createConversation({ userId, title = "New conversation" }) {
+  const db = requireDatabase();
+  if (!userId || typeof title !== "string") throw new TypeError("User ID and title are required.");
+  const result = await db.query(
+    `INSERT INTO conversations (id, user_id, title)
+     VALUES ($1, $2, $3)
+     RETURNING id, user_id, title, created_at, updated_at, archived_at`,
+    [randomUUID(), userId, title.trim().slice(0, 160) || "New conversation"]
+  );
+  return result.rows[0];
+}
+
+export async function listConversations({ userId, limit = 30, offset = 0 }) {
+  const db = requireDatabase();
+  const safeLimit = Math.min(Math.max(Number.parseInt(limit, 10) || 30, 1), 100);
+  const safeOffset = Math.max(Number.parseInt(offset, 10) || 0, 0);
+  const result = await db.query(
+    `SELECT id, user_id, title, created_at, updated_at, archived_at
+     FROM conversations
+     WHERE user_id = $1 AND archived_at IS NULL
+     ORDER BY updated_at DESC
+     LIMIT $2 OFFSET $3`,
+    [userId, safeLimit, safeOffset]
+  );
+  return result.rows;
+}
+
+export async function listMessages({ userId, conversationId, limit = 100, before }) {
+  const db = requireDatabase();
+  const safeLimit = Math.min(Math.max(Number.parseInt(limit, 10) || 100, 1), 200);
+  const result = await db.query(
+    `SELECT m.id, m.conversation_id, m.role, m.content, m.model, m.metadata, m.created_at
+     FROM messages m
+     JOIN conversations c ON c.id = m.conversation_id AND c.user_id = m.user_id
+     WHERE m.user_id = $1 AND m.conversation_id = $2
+       AND ($3::timestamptz IS NULL OR m.created_at < $3)
+     ORDER BY m.created_at DESC, m.id DESC
+     LIMIT $4`,
+    [userId, conversationId, before || null, safeLimit]
+  );
+  return result.rows.reverse();
+}
+
+export async function appendMessage({ userId, conversationId, role, content, model = null, metadata = {} }) {
+  const db = requireDatabase();
+  if (!userId || !conversationId || !["system", "user", "assistant"].includes(role) ||
+      typeof content !== "string" || !content.trim() || content.length > 100_000 ||
+      !metadata || typeof metadata !== "object" || Array.isArray(metadata)) {
+    throw new TypeError("Valid owner, conversation, role, content, and metadata are required.");
+  }
+
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN");
+    const inserted = await client.query(
+      `INSERT INTO messages (id, conversation_id, user_id, role, content, model, metadata)
+       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)
+       RETURNING id, conversation_id, role, content, model, metadata, created_at`,
+      [randomUUID(), conversationId, userId, role, content, model, JSON.stringify(metadata)]
+    );
+    await client.query(
+      "UPDATE conversations SET updated_at = NOW() WHERE id = $1 AND user_id = $2",
+      [conversationId, userId]
+    );
+    await client.query("COMMIT");
+    return inserted.rows[0];
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function deleteConversation({ userId, conversationId }) {
+  const db = requireDatabase();
+  const result = await db.query(
+    "DELETE FROM conversations WHERE id = $1 AND user_id = $2",
+    [conversationId, userId]
+  );
+  return result.rowCount > 0;
+}
