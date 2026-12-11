@@ -291,3 +291,16 @@ body[data-theme="light"] .account-action-card{background:#fff;border-color:#ddd}
 body[data-theme="light"] .account-settings-form{border-top-color:#00000018}
 body[data-theme="light"] .account-settings-form label{color:#555}
 body[data-theme="light"] .account-settings-form input{background:#f7f7f8;color:#222;border-color:#00000025}
+
+
+/* Account data export and irreversible deletion */
+.account-data-tools{width:100%;margin-top:14px;padding-top:13px;border-top:1px solid #ffffff18;text-align:left}
+.account-data-tools h3,.account-delete-form h3{margin:0 0 7px;color:#c6b4f2;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+.account-data-tools p,.account-delete-form p{margin:0 0 9px;color:#999;font-size:11px;line-height:1.5}
+.account-delete-form{border-top:1px solid #a45b5840}
+.account-delete-form h3{color:#e5a09a}
+.account-delete-submit{width:100%;min-height:39px;margin-top:6px;background:#6e302d;color:#fff;font:inherit;font-size:11px;font-weight:700;cursor:pointer}
+.account-delete-submit:hover{background:#843b37}
+body[data-theme="light"] .account-data-tools{border-top-color:#00000018}
+body[data-theme="light"] .account-data-tools h3{color:#7153b5}
+body[data-theme="light"] .account-data-tools p,body[data-theme="light"] .account-delete-form p{color:#666}
