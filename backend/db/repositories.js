@@ -689,6 +689,8 @@ export async function restoreUserFileVersion({userId,fileId,versionId}) {
   const client=await db.connect();
   try{
     await client.query("BEGIN");
+    await client.query("SELECT id FROM users WHERE id=$1 FOR UPDATE",[userId]);
+    await client.query("SELECT id FROM user_files WHERE id=$1 AND user_id=$2 FOR UPDATE",[fileId,userId]);
     const restored=await client.query(
       `UPDATE user_files f SET original_name=v.original_name,storage_key=v.storage_key,
          mime_type=v.mime_type,file_size=v.file_size,sha256=v.sha256,
