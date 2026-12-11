@@ -11,7 +11,9 @@ import {
   consumeEmailVerificationToken,
   consumePasswordResetToken,
   updateUserProfile,
-  updatePasswordAndRevokeSessions
+  updatePasswordAndRevokeSessions,
+  exportUserData,
+  permanentlyDeleteUser
 } from "../db/repositories.js";
 import { sendAccountEmail } from "../services/email.js";
 import { isDatabaseConfigured } from "../db/pool.js";
@@ -358,6 +360,46 @@ router.post("/change-password", allowRequest, databaseRequired, async (req, res)
   } catch (error) {
     console.error("[HIRA AI password change]", error.message);
     return res.status(500).json({ error: "Password could not be changed." });
+  }
+});
+
+
+router.get("/export", databaseRequired, async (req, res) => {
+  const token = getCookie(req, SESSION_COOKIE);
+  try {
+    const session = token && /^[A-Za-z0-9_-]{40,50}$/.test(token) ? await findActiveSession(hashToken(token)) : null;
+    if (!session) return res.status(401).json({ error: "Sign in to export your account data." });
+    const data = await exportUserData({ userId: session.user_id });
+    if (!data) return res.status(404).json({ error: "Account not found." });
+    res.set("Content-Type", "application/json; charset=utf-8");
+    res.set("Content-Disposition", 'attachment; filename="hira-ai-account-export.json"');
+    return res.json(data);
+  } catch (error) {
+    console.error("[HIRA AI data export]", error.message);
+    return res.status(500).json({ error: "Account data could not be exported." });
+  }
+});
+
+router.delete("/account", allowRequest, databaseRequired, async (req, res) => {
+  const token = getCookie(req, SESSION_COOKIE);
+  const { password, confirmation } = req.body || {};
+  if (typeof password !== "string" || password.length > 128 || confirmation !== "DELETE MY ACCOUNT") {
+    return res.status(400).json({ error: 'Enter your password and the exact confirmation text "DELETE MY ACCOUNT".' });
+  }
+  try {
+    const session = token && /^[A-Za-z0-9_-]{40,50}$/.test(token) ? await findActiveSession(hashToken(token)) : null;
+    if (!session) return res.status(401).json({ error: "Sign in again before deleting your account." });
+    const user = await findUserByEmail(session.email);
+    if (!user || !(await verifyPassword(password, user.passwordHash))) {
+      return res.status(400).json({ error: "Password is incorrect." });
+    }
+    const deleted = await permanentlyDeleteUser({ userId: session.user_id });
+    if (!deleted) return res.status(404).json({ error: "Account not found." });
+    clearSessionCookie(res);
+    return res.json({ ok: true, accountDeleted: true, associatedDataDeleted: true });
+  } catch (error) {
+    console.error("[HIRA AI account deletion]", error.message);
+    return res.status(500).json({ error: "Account could not be deleted." });
   }
 });
 
