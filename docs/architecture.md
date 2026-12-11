@@ -152,3 +152,8 @@ Assistant messages render inline `[SOURCE n]` labels as styled, accessible citat
 ## Retrieval evaluation framework
 
 The backend includes a deterministic evaluation helper for labeled retrieval fixtures. Each case supplies a query, relevant chunk IDs, and ranked retrieved chunk IDs. The report computes Precision@K, Recall@K, F1@K, Mean Reciprocal Rank (MRR), and Hit Rate@K, with per-query results. This is an offline evaluation utility; it does not read private user files, run automatically in production, or claim model quality without a representative labeled dataset. Evaluation tests are added but have not been run.
+
+
+## Private file metadata management
+
+The authenticated file manager supports renaming a stored document's display name through `PATCH /api/files/:fileId`. The route validates the UUID, confirms the file belongs to the signed-in account, sanitizes the submitted name, and requires the original extension to remain unchanged. The repository update includes both `file_id` and `user_id` in its predicate and returns metadata only; the private storage key and physical upload path are not changed or exposed. Bulk actions and collection organization remain future work.
