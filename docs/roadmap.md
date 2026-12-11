@@ -92,7 +92,8 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [x] Add local keyword relevance ranking with bounded retrieved context and document/chunk source labels (tests added, not run)
 - [x] Add optional local Ollama embeddings, stored per private chunk, with cosine-similarity retrieval and lexical fallback (migration 009; tests added, not run)
 - [ ] Add hosted/managed embedding options only after a safe cost and privacy design
-- [x] Render inline `[SOURCE n]` references as accessible citation markers in assistant messages\n- [ ] Add structured source cards with filenames/page or chunk metadata and retrieval evaluation
+- [x] Render inline `[SOURCE n]` references as accessible citation markers in assistant messages
+- [ ] Add structured source cards with filenames/page or chunk metadata and retrieval evaluation
 - [ ] Add file and knowledge-base management controls
 
 ## Phase 6 — Voice and AI agents
