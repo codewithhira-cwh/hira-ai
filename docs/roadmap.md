@@ -71,7 +71,7 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [x] Add encryption, account-binding, tamper-detection, and invalid-key tests (not yet run)
 - [x] Add account settings UI to save, list, and delete encrypted per-user provider credentials
 - [x] Add a personal-credential mode toggle for normal chat and streaming
-- [ ] Add account-specific model discovery/status (credentials still target server-registered providers)
+- [x] Add authenticated account-specific provider/model availability discovery and status labels
 - [ ] Add key rotation and complete security review
 
 ## Phase 5 — Memory and file system
