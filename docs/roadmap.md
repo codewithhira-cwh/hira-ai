@@ -47,7 +47,7 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [x] Add HttpOnly SameSite session cookies, production Secure flag, and basic authentication throttling
 - [x] Protect conversation API routes with authenticated database-backed sessions and same-origin mutation checks
 - [x] Add frontend signup/login UI and connect it to the session APIs
-- [ ] Connect frontend cloud conversation history and message synchronization to the protected API
+- [x] Connect signed-in frontend conversation list, message loading, message append, and deletion to the protected API (database provisioning still pending)
 - [ ] Decide and implement authenticated access for AI generation
 - [ ] Add email verification and password reset
 - [ ] Add user profiles and account settings
