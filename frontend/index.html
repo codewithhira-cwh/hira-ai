@@ -9,38 +9,53 @@
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
-  <main class="app">
-    <header class="topbar">
-      <a class="brand" href="/" aria-label="HIRA AI home"><span class="brand-icon">H</span><span>HIRA AI</span></a>
-      <div class="top-actions">
-        <span class="status" id="api-status"><i></i> CONNECTING</span>
-        <button class="new-chat" id="clear-chat" type="button">＋ <span>New chat</span></button>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar">
+      <div class="side-top">
+        <a class="side-brand" href="/" aria-label="HIRA AI home"><span class="brand-icon">H</span><b>HIRA AI</b></a>
+        <button class="icon-button sidebar-close" id="sidebar-close" type="button" aria-label="Close sidebar">‹</button>
       </div>
-    </header>
-
-    <section class="chat-area" aria-label="AI chat">
-      <div class="messages" id="messages" aria-live="polite">
-        <div class="welcome-block">
-          <h1>What can I help with?</h1>
-          <p class="welcome-subtitle">Ask a question, explore an idea, or get something done.</p>
-          <div class="quick-prompts" aria-label="Suggested prompts">
-            <button class="quick-prompt" type="button" data-prompt="Explain a coding concept in simple steps."><span>⌘</span><b>Learn</b><small>Understand something new</small></button>
-            <button class="quick-prompt" type="button" data-prompt="Help me plan and build a new software project."><span>⌁</span><b>Build</b><small>Turn an idea into a project</small></button>
-            <button class="quick-prompt" type="button" data-prompt="Help me write or improve some content."><span>✎</span><b>Write</b><small>Draft and improve text</small></button>
+      <button class="side-new-chat" id="side-new-chat" type="button"><span>＋</span> New chat</button>
+      <div class="side-section-label">YOUR SPACE</div>
+      <div class="side-link active"><span>◷</span> Chats <small>Current</small></div>
+      <div class="side-section-label recent-label">RECENT</div>
+      <div class="recent-empty">Your recent chats will appear here.</div>
+      <div class="side-bottom"><div class="profile-avatar">H</div><div class="profile-text"><b>Hiralal</b><small>HIRA AI account</small></div><span class="profile-menu">···</span></div>
+    </aside>
+    <div class="sidebar-scrim" id="sidebar-scrim"></div>
+    <main class="main">
+      <header class="topbar">
+        <div class="top-left">
+          <button class="icon-button menu-button" id="sidebar-open" type="button" aria-label="Open sidebar">☰</button>
+          <span class="mobile-brand">HIRA AI</span>
+          <button class="model-select" type="button" aria-label="Current model">HIRA AI <span>⌄</span></button>
+        </div>
+        <div class="top-actions"><span class="status" id="api-status"><i></i> CONNECTING</span><button class="share-button" type="button" title="Sharing is not available yet" disabled>↗ <span>Share</span></button></div>
+      </header>
+      <section class="chat-area" aria-label="AI chat">
+        <div class="messages" id="messages" aria-live="polite">
+          <div class="welcome-block">
+            <div class="welcome-mark">H</div>
+            <h1>What can I help with?</h1>
+            <p class="welcome-subtitle">Ask anything. Let's figure it out together.</p>
+            <div class="quick-prompts" aria-label="Suggested prompts">
+              <button class="quick-prompt" type="button" data-prompt="Explain a coding concept in simple steps."><span>⌘</span><b>Learn something</b></button>
+              <button class="quick-prompt" type="button" data-prompt="Help me plan and build a new software project."><span>⌁</span><b>Build a project</b></button>
+              <button class="quick-prompt" type="button" data-prompt="Help me write or improve some content."><span>✎</span><b>Write something</b></button>
+            </div>
           </div>
         </div>
-      </div>
-
-      <div class="composer-wrap">
-        <form class="composer" id="chat-form">
-          <label class="sr-only" for="prompt">Message HIRA AI</label>
-          <textarea id="prompt" rows="1" maxlength="8000" placeholder="Message HIRA AI" required></textarea>
-          <button id="send-button" type="submit" aria-label="Send message"><span>↑</span></button>
-        </form>
-        <p class="disclaimer" id="chat-note">HIRA AI can make mistakes. Check important information.</p>
-      </div>
-    </section>
-  </main>
+        <div class="composer-wrap">
+          <form class="composer" id="chat-form">
+            <label class="sr-only" for="prompt">Message HIRA AI</label>
+            <textarea id="prompt" rows="1" maxlength="8000" placeholder="Message HIRA AI" required></textarea>
+            <div class="composer-tools"><button class="attach-button" type="button" title="File upload coming later" disabled>＋</button><span class="composer-hint">AI can make mistakes</span><button id="send-button" type="submit" aria-label="Send message"><span>↑</span></button></div>
+          </form>
+          <p class="disclaimer" id="chat-note">HIRA AI · Built by CODEWITHHIRA</p>
+        </div>
+      </section>
+    </main>
+  </div>
   <script src="/js/app.js" type="module"></script>
 </body>
 </html>
