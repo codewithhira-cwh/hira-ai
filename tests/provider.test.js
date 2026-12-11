@@ -136,12 +136,13 @@ test("Gemini adapter uses native generateContent protocol and keeps key out of U
     return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "Gemini reply" }] } }] }), { status: 200 });
   };
   try {
-    assert.equal(await generateReply([{ role: "system", content: "Saved preference: concise replies." }, { role: "user", content: "Hello" }], { providerId: "gemini" }), "Gemini reply");
+    assert.equal(await generateReply([{ role: "system", content: "Saved preference: concise replies." }, { role: "system", content: "Saved project context [project · HIRA AI]: keep API modules isolated." }, { role: "user", content: "Hello" }], { providerId: "gemini" }), "Gemini reply");
     assert.equal(request.url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-test-model:generateContent");
     assert.equal(request.options.headers["x-goog-api-key"], "test-gemini-key");
     assert.equal(new URL(request.url).searchParams.has("key"), false);
     const geminiBody = JSON.parse(request.options.body);
     assert.match(geminiBody.systemInstruction.parts[0].text, /Saved preference: concise replies/);
+    assert.match(geminiBody.systemInstruction.parts[0].text, /Saved project context \\[project · HIRA AI\\]/);
     assert.equal(geminiBody.contents.length, 1);
   } finally {
     globalThis.fetch = originalFetch;
