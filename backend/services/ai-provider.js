@@ -7,7 +7,7 @@ const SYSTEM_PROMPT = "You are HIRA AI, a helpful, accurate assistant. Be clear 
 export async function generateReply(messages) {
   const apiKey = process.env.AI_API_KEY;
   const model = process.env.AI_MODEL;
-  const baseUrl = (process.env.AI_BASE_URL || "https://api.openai.com/v1").replace(/\\/$/, "");
+  const baseUrl = (process.env.AI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
 
   if (!apiKey || !model) {
     const error = new Error("AI provider is not configured. Add AI_API_KEY and AI_MODEL to the server environment.");
@@ -39,7 +39,6 @@ export async function generateReply(messages) {
   });
 
   if (!response.ok) {
-    // Do not forward provider response bodies; they may contain sensitive details.
     const error = new Error("The AI provider could not complete the request. Check the server configuration and provider account.");
     error.status = 502;
     throw error;
