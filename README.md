@@ -52,6 +52,18 @@ Chat requests accept user/assistant messages, retain only the latest 20 messages
 
 See [ANDROID_BUILD.md](ANDROID_BUILD.md). Set a GitHub Actions repository variable named `HIRA_API_BASE_URL` to the deployed HTTPS service origin (for example, the origin only, without `/api/chat`). Then run the **Build HIRA AI Android APK** workflow to create an APK configured for that backend.
 
+## Open source
+
+HIRA AI is released under the [MIT License](LICENSE). Contributions are welcome through GitHub issues and pull requests.
+
+Before opening a pull request:
+1. Explain the change and its purpose.
+2. Test the affected frontend, backend, or Android build.
+3. Do not commit API keys, passwords, tokens, private user data, or local `.env` files.
+4. Update documentation when setup or behavior changes.
+
+Please review the license before reusing or distributing the project. Third-party libraries and services remain subject to their own licenses and terms.
+
 ## Roadmap
 
 See [docs/roadmap.md](docs/roadmap.md).
