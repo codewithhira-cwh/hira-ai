@@ -11,7 +11,13 @@ const currentDir = path.dirname(fileURLToPath(import.meta.url));
 app.use(express.json({ limit: "1mb" }));
 app.use(express.static(path.resolve(currentDir, "../frontend")));
 app.get("/api/health", (_req, res) => {
-  res.json({ ok: true, name: "HIRA AI API", status: "scaffold-ready" });
+  const providerConfigured = Boolean(process.env.AI_API_KEY && process.env.AI_MODEL);
+  res.json({
+    ok: true,
+    name: "HIRA AI API",
+    status: "chat-ready",
+    providerConfigured
+  });
 });
 app.use("/api/chat", chatRouter);
 
