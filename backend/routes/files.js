@@ -250,7 +250,8 @@ router.post("/bulk-delete",async(req,res)=>{
     return res.status(400).json({error:"Select between 1 and 25 files."});
   try {
     const deleted=await deleteUserFiles({userId:req.user.id,fileIds});
-    const results=await Promise.allSettled(deleted.map(file=>removeStoredUpload(file.storage_key)));
+    const storageKeys=deleted.flatMap(file=>file.storageKeys);
+    const results=await Promise.allSettled(storageKeys.map(removeStoredUpload));
     const failedCleanup=results.filter(result=>result.status==="rejected").length;
     return res.set("Cache-Control","no-store").json({ok:true,deletedCount:deleted.length,failedCleanup});
   } catch(error) {
