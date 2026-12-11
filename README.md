@@ -101,3 +101,7 @@ Please review the license before reusing or distributing the project. Third-part
 ## Roadmap
 
 See [docs/roadmap.md](docs/roadmap.md).
+
+
+### Conversation management
+Signed-in users can search cloud conversations by title or message text and rename them from the sidebar. Guest users can search and rename their browser-local conversations. Cloud search is owner-scoped by the authenticated session.
