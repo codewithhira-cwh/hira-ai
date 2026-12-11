@@ -65,7 +65,7 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [x] Add OpenAI-compatible, Gemini, and Claude provider adapters\n- [x] Support DeepSeek through an OpenAI-compatible registry entry
 - [ ] Add custom OpenAI-compatible provider support
 - [ ] Add model selection and provider status UI
-- [ ] Add side-by-side model comparison
+- [x] Add side-by-side comparison for up to three configured models
 - [ ] Add secure per-user provider configuration where appropriate
 
 ## Phase 5 — Memory and file system
