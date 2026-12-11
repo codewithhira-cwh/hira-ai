@@ -112,13 +112,48 @@ function closeSettings() {
   settingsOpen?.focus();
 }
 
+function trapSettingsFocus(event) {
+  if (event.key !== "Tab" || !settingsOverlay || settingsOverlay.hidden) return;
+  const focusable = [...settingsOverlay.querySelectorAll('button:not([disabled]), select:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])')];
+  if (!focusable.length) return;
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+settingsOverlay?.addEventListener("keydown", trapSettingsFocus);
+
 settingsOpen?.addEventListener("click", openSettings);
 settingsClose?.addEventListener("click", closeSettings);
 settingsOverlay?.addEventListener("click", (event) => {
   if (event.target === settingsOverlay) closeSettings();
 });
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && settingsOverlay && !settingsOverlay.hidden) closeSettings();
+  if (event.key === "Escape" && settingsOverlay && !settingsOverlay.hidden) {
+    closeSettings();
+    return;
+  }
+  if (event.key === "Escape") closeSidebar();
+  if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === "o") {
+    event.preventDefault();
+    startNewChat();
+    closeSidebar();
+  }
+  if ((event.ctrlKey || event.metaKey) && event.key === ",") {
+    event.preventDefault();
+    openSettings();
+  }
+  if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey &&
+      !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName) &&
+      !document.activeElement?.isContentEditable) {
+    event.preventDefault();
+    promptInput.focus();
+  }
 });
 settingsTheme?.addEventListener("change", () => {
   currentTheme = settingsTheme.value === "light" ? "light" : "dark";
