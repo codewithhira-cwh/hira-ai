@@ -29,9 +29,11 @@ INSERT INTO user_file_versions(
   extraction_status,extracted_text,extracted_chars,extracted_at,created_at
 )
 SELECT
-  md5(random()::text || clock_timestamp()::text || id::text)::uuid,id,user_id,1,original_name,storage_key,mime_type,file_size,sha256,
-  extraction_status,extracted_text,extracted_chars,extracted_at,created_at
-FROM user_files
+  (substr(generated.hash,1,12)||'4'||substr(generated.hash,14,3)||'8'||substr(generated.hash,18,15))::uuid,
+  f.id,f.user_id,1,f.original_name,f.storage_key,f.mime_type,f.file_size,f.sha256,
+  f.extraction_status,f.extracted_text,f.extracted_chars,f.extracted_at,f.created_at
+FROM user_files f
+CROSS JOIN LATERAL (SELECT md5(random()::text || clock_timestamp()::text || f.id::text) AS hash) generated
 ON CONFLICT(file_id,version_number) DO NOTHING;
 CREATE INDEX IF NOT EXISTS user_file_versions_owner_hash_idx
   ON user_file_versions(user_id,sha256);
