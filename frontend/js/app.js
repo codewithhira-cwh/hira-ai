@@ -360,7 +360,7 @@ async function loadConversation(id) {
   if (isSending) return;
   if (signedInUser) {
     try {
-      const data = await cloudRequest("/api/conversations/" + encodeURIComponent(id) + "/messages?limit=200");
+      const data = await cloudRequest("/api/conversations/" + encodeURIComponent(id) + "/messages?limit=50");
       currentConversationId = id;
       history.splice(0, history.length, ...(data.messages || [])
         .filter((item) => ["user", "assistant"].includes(item.role) && typeof item.content === "string")
