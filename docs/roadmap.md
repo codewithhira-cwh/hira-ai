@@ -66,7 +66,10 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [x] Add administrator-configured custom OpenAI-compatible provider support with server-side secrets and URL validation
 - [ ] Add model selection and provider status UI
 - [x] Add side-by-side comparison for up to three configured models
-- [x] Add authenticated owner-scoped per-user credential vault API with AES-256-GCM encryption at rest (runtime provider integration and UI remain pending)
+- [x] Add authenticated owner-scoped per-user credential vault API with AES-256-GCM encryption at rest
+- [x] Allow authenticated chat and streaming requests to use a saved account credential for a server-registered provider (no automatic fallback)
+- [x] Add encryption, account-binding, tamper-detection, and invalid-key tests (not yet run)
+- [ ] Add provider settings UI and account-specific model discovery/status
 
 ## Phase 5 — Memory and file system
 - [ ] Add user-controlled memory with view, edit, pause, and delete controls
