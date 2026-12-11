@@ -90,3 +90,8 @@ The registry supports three protocol values: `openai-compatible`, `gemini`, and 
 ## Automatic provider fallback
 
 Set `AI_FALLBACK_ORDER` to a comma-separated list of provider IDs from `AI_PROVIDERS_JSON`. The requested provider/model is always attempted first. If it fails with a retryable upstream condition (connection failure, timeout, rate limit, rejected credentials, or upstream error), the backend tries configured fallback providers in the listed order, using each fallback provider's first registered model. Unknown IDs and malformed fallback configuration fail safely. Providers without server-side keys are skipped. Responses report the provider and model that actually generated the answer. Streaming may switch providers only before the first text delta is sent; after output begins, errors are returned instead of mixing two model responses. No keys or fallback secrets are returned to clients. Legacy single-provider configuration remains supported and does not have automatic fallback.
+
+
+## Side-by-side model comparison
+
+`POST /api/chat/compare` accepts one user prompt and two or three distinct provider/model selections. The backend validates each pair against the server registry and runs each selected model independently without automatic fallback, so a failed model is shown as an individual error instead of silently comparing a substitute. The response includes each actual provider/model and either its answer or a safe error. The web client offers a Compare action beside the model picker and renders results as separate cards. This makes up to three upstream generation requests for one comparison; use only with providers that are already configured. API credentials remain server-side.
