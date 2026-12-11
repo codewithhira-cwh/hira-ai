@@ -94,7 +94,7 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [ ] Add hosted/managed embedding options only after a safe cost and privacy design
 - [x] Render inline `[SOURCE n]` references as accessible citation markers in assistant messages
 - [x] Add reusable retrieval evaluation metrics: Precision@K, Recall@K, F1@K, MRR, and HitRate@K (tests added, not run)\n- [x] Add structured source cards with filenames, chunk metadata, and bounded passage previews (page numbers unavailable for current extraction pipeline)
-- [ ] Add file and knowledge-base management controls
+- [x] Add authenticated, owner-scoped paginated extracted-text preview and open-full-document navigation from chat source cards\n- [ ] Add richer file and knowledge-base management controls (rename, bulk actions, collection organization)
 
 ## Phase 6 — Voice and AI agents
 - [ ] Add speech-to-text input
