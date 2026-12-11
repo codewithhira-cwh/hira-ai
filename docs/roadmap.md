@@ -86,7 +86,8 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [x] Store uploads outside the public frontend path using random storage names
 - [x] Add account UI to list and delete uploaded files
 - [ ] Add durable object-storage adapter and production retention/backup policy
-- [x] Extract text from PDF, DOCX, and TXT files with 100-page PDF and 200,000-character output limits; keep full extracted text private per account\n- [ ] Connect selected extracted files to AI chat context with strict token limits and untrusted-document prompt-injection boundaries
+- [x] Extract text from PDF, DOCX, and TXT files with 100-page PDF and 200,000-character output limits; keep full extracted text private per account\n- [x] Attach up to three owner-scoped extracted documents to regular and streaming chat with a 20,000-character context limit and untrusted-document boundaries
+- [ ] Add document chunking, embeddings, retrieval, and source references (RAG)
 - [ ] Add image understanding through supported providers
 - [ ] Add document chunking, embeddings, retrieval, and source references (RAG)
 - [ ] Add file and knowledge-base management controls
