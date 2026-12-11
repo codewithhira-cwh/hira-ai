@@ -4,6 +4,9 @@ const promptInput = document.querySelector("#prompt");
 const sendButton = document.querySelector("#send-button");
 const messagesEl = document.querySelector("#messages");
 const chatNote = document.querySelector("#chat-note");
+const modelSelect = document.querySelector("#model-select");
+let selectedProviderId = "";
+let selectedModelId = "";
 
 const shareButton = document.querySelector("#share-button");
 
@@ -869,7 +872,7 @@ async function sendMessage(content, { retry = false } = {}) {
     const response = await fetch("/api/chat/stream", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: history }),
+      body: JSON.stringify({ messages: history, providerId: selectedProviderId || undefined, model: selectedModelId || undefined }),
       signal: activeController.signal
     });
     if (!response.ok) {
@@ -1053,3 +1056,55 @@ chatSearchInput?.addEventListener("keydown", (event) => {
 });
 renderRecentChats();
 checkApi();
+
+
+async function loadProviderModels() {
+  if (!modelSelect) return;
+  try {
+    const response = await fetch("/api/models", { headers: { Accept: "application/json" } });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not load models.");
+    const providers = Array.isArray(data.providers) ? data.providers : [];
+    modelSelect.replaceChildren();
+    for (const provider of providers) {
+      const group = document.createElement("optgroup");
+      group.label = provider.name + (provider.configured ? "" : " · Not configured");
+      for (const model of provider.models || []) {
+        const option = document.createElement("option");
+        option.value = provider.id + "::" + model.id;
+        option.textContent = model.name + (provider.configured ? "" : " · unavailable");
+        option.disabled = !provider.configured;
+        option.dataset.providerId = provider.id;
+        option.dataset.modelId = model.id;
+        group.append(option);
+      }
+      modelSelect.append(group);
+    }
+    const firstReady = [...modelSelect.options].find((option) => !option.disabled);
+    if (firstReady) {
+      firstReady.selected = true;
+      selectedProviderId = firstReady.dataset.providerId;
+      selectedModelId = firstReady.dataset.modelId;
+      modelSelect.disabled = false;
+    } else {
+      const option = document.createElement("option");
+      option.textContent = "No provider configured";
+      option.value = "";
+      modelSelect.append(option);
+      modelSelect.disabled = true;
+    }
+  } catch {
+    modelSelect.innerHTML = '<option value="">Models unavailable</option>';
+    modelSelect.disabled = true;
+  }
+}
+
+modelSelect?.addEventListener("change", () => {
+  const option = modelSelect.selectedOptions[0];
+  if (!option?.dataset.providerId || !option?.dataset.modelId) return;
+  selectedProviderId = option.dataset.providerId;
+  selectedModelId = option.dataset.modelId;
+  chatNote.textContent = "Selected model: " + option.textContent;
+});
+
+loadProviderModels();
