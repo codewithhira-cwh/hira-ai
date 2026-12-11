@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { generateReply } from "../services/ai-provider.js";
+import { generateReply, streamReply } from "../services/ai-provider.js";
 
 const router = Router();
 const requestBuckets = new Map();
@@ -19,39 +19,73 @@ function withinRateLimit(ip) {
   return current.count <= MAX_REQUESTS;
 }
 
-router.post("/", async (req, res) => {
-  const ip = req.ip || req.socket.remoteAddress || "unknown";
-  if (!withinRateLimit(ip)) {
-    return res.status(429).json({ error: "Too many requests. Please wait a minute and try again." });
-  }
-
-  const incoming = req.body?.messages;
-  if (!Array.isArray(incoming) || incoming.length === 0) {
-    return res.status(400).json({ error: "Send a messages array containing at least one message." });
-  }
-
+function validateMessages(incoming) {
+  if (!Array.isArray(incoming) || incoming.length === 0) return null;
   const messages = incoming.slice(-MAX_HISTORY);
   const valid = messages.every((message) =>
-    message &&
-    ["user", "assistant"].includes(message.role) &&
-    typeof message.content === "string" &&
-    message.content.trim().length > 0 &&
+    message && ["user", "assistant"].includes(message.role) &&
+    typeof message.content === "string" && message.content.trim().length > 0 &&
     message.content.length <= MAX_MESSAGE_CHARS
   );
+  return valid && messages.at(-1)?.role === "user" ? messages : null;
+}
 
-  if (!valid || messages[messages.length - 1]?.role !== "user") {
-    return res.status(400).json({ error: "Messages must contain valid user/assistant text, ending with a user message (maximum 8,000 characters each)." });
-  }
+function sendError(res, error) {
+  const status = Number.isInteger(error.status) ? error.status : 502;
+  if (status >= 500) console.error("[HIRA AI provider]", error.message);
+  return res.status(status).json({
+    error: status === 503 ? error.message : "AI service is temporarily unavailable. Please check server settings and try again."
+  });
+}
 
+router.post("/", async (req, res) => {
+  const ip = req.ip || req.socket.remoteAddress || "unknown";
+  if (!withinRateLimit(ip)) return res.status(429).json({ error: "Too many requests. Please wait a minute and try again." });
+  const messages = validateMessages(req.body?.messages);
+  if (!messages) return res.status(400).json({ error: "Messages must contain valid user/assistant text, ending with a user message (maximum 8,000 characters each)." });
   try {
     const reply = await generateReply(messages);
     return res.json({ reply, model: process.env.AI_MODEL });
   } catch (error) {
-    const status = Number.isInteger(error.status) ? error.status : 502;
-    if (status >= 500) console.error("[HIRA AI provider]", error.message);
-    return res.status(status).json({
-      error: status === 503 ? error.message : "AI service is temporarily unavailable. Please check server settings and try again."
+    return sendError(res, error);
+  }
+});
+
+router.post("/stream", async (req, res) => {
+  const ip = req.ip || req.socket.remoteAddress || "unknown";
+  if (!withinRateLimit(ip)) return res.status(429).json({ error: "Too many requests. Please wait a minute and try again." });
+  const messages = validateMessages(req.body?.messages);
+  if (!messages) return res.status(400).json({ error: "Messages must contain valid user/assistant text, ending with a user message (maximum 8,000 characters each)." });
+
+  const controller = new AbortController();
+  let clientDisconnected = false;
+  req.on("aborted", () => { clientDisconnected = true; controller.abort(); });
+  res.on("close", () => {
+    if (!res.writableEnded) { clientDisconnected = true; controller.abort(); }
+  });
+
+  try {
+    res.status(200);
+    res.set({
+      "Content-Type": "application/x-ndjson; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      "X-Accel-Buffering": "no"
     });
+    res.flushHeaders();
+    const reply = await streamReply(messages, (delta) => {
+      if (!clientDisconnected && !res.destroyed) res.write(JSON.stringify({ delta }) + "\n");
+    }, { signal: controller.signal });
+    if (!clientDisconnected && !res.destroyed) {
+      res.write(JSON.stringify({ done: true, model: process.env.AI_MODEL, reply }) + "\n");
+      res.end();
+    }
+  } catch (error) {
+    if (clientDisconnected || error.name === "AbortError") return;
+    if (!res.headersSent) return sendError(res, error);
+    if (!res.destroyed) {
+      res.write(JSON.stringify({ error: "AI service is temporarily unavailable. Please try again." }) + "\n");
+      res.end();
+    }
   }
 });
 
