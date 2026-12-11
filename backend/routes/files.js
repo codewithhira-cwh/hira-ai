@@ -1,0 +1,45 @@
+import { Router } from "express";
+import { randomUUID } from "node:crypto";
+import { createUserFile, listUserFiles, getUserFile, deleteUserFile } from "../db/repositories.js";
+import { requireAuth, requireSameOrigin } from "../middleware/require-auth.js";
+import { uploadUserFile, validateStoredUpload, discardUpload, safeOriginalName, removeStoredUpload, MAX_FILES_PER_ACCOUNT } from "../services/file-storage.js";
+const router = Router();
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+router.use(requireSameOrigin, requireAuth);
+router.get("/", async (req,res) => {
+  try { const files=await listUserFiles({userId:req.user.id}); return res.set("Cache-Control","no-store").json({ok:true,files,limit:MAX_FILES_PER_ACCOUNT}); }
+  catch(error) { console.error("[HIRA AI files]",error.message); return res.status(503).json({error:"Files are unavailable. Check database setup."}); }
+});
+router.post("/", (req,res,next) => uploadUserFile(req,res,error => {
+  if (!error) return next();
+  if (error.code==="LIMIT_FILE_SIZE") return res.status(413).json({error:"File exceeds the 10 MB limit."});
+  if (error.code==="LIMIT_FILE_COUNT" || error.code==="LIMIT_UNEXPECTED_FILE") return res.status(400).json({error:"Upload exactly one file using the file field."});
+  if (error.code==="UNSUPPORTED_FILE") return res.status(415).json({error:error.message});
+  return res.status(400).json({error:"File upload failed."});
+}), async (req,res) => {
+  if (!req.file) return res.status(400).json({error:"Choose a file to upload."});
+  let stored=false;
+  try {
+    const meta=await validateStoredUpload(req.file);
+    const files=await listUserFiles({userId:req.user.id,limit:MAX_FILES_PER_ACCOUNT+1});
+    if(files.length>=MAX_FILES_PER_ACCOUNT) { await discardUpload(req.file); return res.status(409).json({error:"Your account has reached the 25-file limit."}); }
+    const file=await createUserFile({id:randomUUID(),userId:req.user.id,originalName:safeOriginalName(req.file.originalname),...meta,fileSize:meta.size});
+    stored=true; return res.status(201).json({ok:true,file});
+  } catch(error) {
+    if(!stored) await discardUpload(req.file).catch(()=>{});
+    if(/valid PDF|valid DOCX|valid UTF-8|empty or exceeds/i.test(error.message)) return res.status(415).json({error:error.message});
+    if(error.code==="USER_FILE_LIMIT") return res.status(409).json({error:error.message});
+    console.error("[HIRA AI file upload]",error.message); return res.status(503).json({error:"File could not be saved. Check database and private storage configuration."});
+  }
+});
+router.get("/:fileId", async(req,res)=>{
+  if(!UUID.test(req.params.fileId)) return res.status(400).json({error:"A valid file ID is required."});
+  try { const file=await getUserFile({userId:req.user.id,fileId:req.params.fileId}); if(!file)return res.status(404).json({error:"File not found."}); return res.set("Cache-Control","no-store").json({ok:true,file}); }
+  catch(error){console.error("[HIRA AI file metadata]",error.message);return res.status(503).json({error:"File metadata is unavailable."});}
+});
+router.delete("/:fileId",async(req,res)=>{
+  if(!UUID.test(req.params.fileId))return res.status(400).json({error:"A valid file ID is required."});
+  try { const file=await deleteUserFile({userId:req.user.id,fileId:req.params.fileId});if(!file)return res.status(404).json({error:"File not found."});await removeStoredUpload(file.storage_key);return res.json({ok:true,deleted:true}); }
+  catch(error){console.error("[HIRA AI file delete]",error.message);return res.status(503).json({error:"File could not be deleted."});}
+});
+export default router;
