@@ -96,7 +96,7 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [x] Add reusable retrieval evaluation metrics: Precision@K, Recall@K, F1@K, MRR, and HitRate@K (tests added, not run)\n- [x] Add structured source cards with filenames, chunk metadata, and bounded passage previews (page numbers unavailable for current extraction pipeline)
 - [x] Add authenticated, owner-scoped paginated extracted-text preview and open-full-document navigation from chat source cards\n- [x] Add authenticated owner-scoped file rename with original extension preservation
 - [x] Add owner-scoped bulk file deletion and multi-select UI
-- [ ] Add collection organization
+- [x] Add owner-scoped knowledge-base collections, file assignment, and safe collection deletion
 
 ## Phase 6 — Voice and AI agents
 - [ ] Add speech-to-text input
