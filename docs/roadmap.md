@@ -140,6 +140,6 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 
 - [x] Rename knowledge-base collections with account-scoped updates and duplicate-name handling.
 - [x] Add account-scoped exact-content duplicate detection for uploaded documents.
-- [x] Keep immutable private file version history and support replacement uploads.
+- [x] Keep private file version history, replacement uploads, and restore previous versions.
 - [x] Preserve extracted text with each historical version and invalidate stale chunks on replacement.
 - [x] Remove the arbitrary per-account file-count cap while retaining per-upload validation.
