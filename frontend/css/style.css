@@ -239,3 +239,8 @@ body[data-theme="light"] .file-preview{background:#00000008}
 .chat-attachment-picker p{margin:0;font-size:11px;line-height:1.45;opacity:.72}
 body[data-theme="light"] .chat-attachment-picker{background:#fff;border-color:#00000020}
 body[data-theme="light"] .chat-attachment-picker select{background:#fff;color:#222;border-color:#00000025}
+
+
+/* Inline references to passages retrieved from private attachments */
+.source-citation{display:inline-flex;align-items:center;vertical-align:baseline;margin:0 2px;padding:2px 7px;border:1px solid #7c9cff55;border-radius:999px;background:#7c9cff18;color:#9eb7ff;font-size:.78em;font-weight:650;white-space:nowrap}
+body[data-theme="light"] .source-citation{color:#3158a8;background:#3158a812;border-color:#3158a844}
