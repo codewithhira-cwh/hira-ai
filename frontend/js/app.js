@@ -185,6 +185,8 @@ let generationId = 0;
 let lastUserPrompt = "";
 let currentConversationId = null;
 const recentChatsEl = document.querySelector("#recent-chats");
+const chatSearchInput = document.querySelector("#chat-search");
+let cloudSearchSequence = 0;
 const CHAT_STORAGE_KEY = "hira-ai-conversations-v1";
 
 function readSavedConversations() {
@@ -214,14 +216,19 @@ async function cloudRequest(path, options = {}) {
   return data;
 }
 
-async function refreshCloudConversations() {
+async function refreshCloudConversations(search = "") {
   if (!signedInUser) return;
+  const sequence = ++cloudSearchSequence;
   try {
-    const data = await cloudRequest("/api/conversations?limit=50");
+    const query = new URLSearchParams({ limit: "50" });
+    if (search.trim()) query.set("q", search.trim());
+    const data = await cloudRequest("/api/conversations?" + query.toString());
+    if (sequence !== cloudSearchSequence || !signedInUser) return;
     cloudConversations = Array.isArray(data.conversations) ? data.conversations : [];
     cloudHistoryEnabled = true;
     renderRecentChats();
   } catch (error) {
+    if (sequence !== cloudSearchSequence) return;
     cloudHistoryEnabled = false;
     chatNote.textContent = error.status === 503
       ? "Account is signed in, but cloud history needs PostgreSQL setup."
@@ -304,7 +311,12 @@ function persistCurrentConversation() {
 function renderRecentChats() {
   if (!recentChatsEl) return;
   recentChatsEl.replaceChildren();
-  const chats = signedInUser ? cloudConversations : savedConversations;
+  const term = chatSearchInput?.value.trim().toLowerCase() || "";
+  const chats = signedInUser
+    ? cloudConversations
+    : savedConversations.filter((chat) => !term ||
+        (chat.title || "").toLowerCase().includes(term) ||
+        (chat.messages || []).some((message) => (message.content || "").toLowerCase().includes(term)));
   if (!chats.length) {
     const empty = document.createElement("p");
     empty.className = "recent-empty";
@@ -318,9 +330,11 @@ function renderRecentChats() {
     const item = document.createElement("div"); item.className = "recent-chat-item";
     const open = document.createElement("button"); open.type = "button"; open.className = "recent-chat-open"; open.textContent = chat.title || "New chat"; open.title = chat.title || "New chat";
     open.addEventListener("click", () => loadConversation(chat.id));
+    const rename = document.createElement("button"); rename.type = "button"; rename.className = "recent-chat-rename"; rename.textContent = "✎"; rename.title = "Rename conversation"; rename.setAttribute("aria-label", "Rename conversation");
+    rename.addEventListener("click", () => renameConversation(chat.id));
     const remove = document.createElement("button"); remove.type = "button"; remove.className = "recent-chat-delete"; remove.textContent = "×"; remove.setAttribute("aria-label", "Delete conversation");
     remove.addEventListener("click", () => deleteConversation(chat.id));
-    item.append(open, remove); recentChatsEl.append(item);
+    item.append(open, rename, remove); recentChatsEl.append(item);
   });
 }
 
@@ -354,6 +368,35 @@ async function loadConversation(id) {
   });
   updateShareButton();
   closeSidebar();
+}
+
+async function renameConversation(id) {
+  const chats = signedInUser ? cloudConversations : savedConversations;
+  const chat = chats.find((item) => item.id === id);
+  if (!chat) return;
+  const nextTitle = window.prompt("Rename conversation", chat.title || "New chat");
+  if (nextTitle === null) return;
+  const title = nextTitle.trim();
+  if (!title || title.length > 160) {
+    chatNote.textContent = "Title must be between 1 and 160 characters.";
+    return;
+  }
+  if (signedInUser) {
+    try {
+      const data = await cloudRequest("/api/conversations/" + encodeURIComponent(id), {
+        method: "PATCH", body: JSON.stringify({ title })
+      });
+      Object.assign(chat, data.conversation);
+    } catch {
+      chatNote.textContent = "Could not rename this cloud conversation.";
+      return;
+    }
+  } else {
+    chat.title = title;
+    try { localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(savedConversations)); }
+    catch { chatNote.textContent = "The renamed chat could not be saved in this browser."; }
+  }
+  renderRecentChats();
 }
 
 async function deleteConversation(id) {
@@ -926,5 +969,19 @@ document.querySelector("#sidebar-open")?.addEventListener("click", openSidebar);
 document.querySelector("#sidebar-close")?.addEventListener("click", closeSidebar);
 sidebarScrim?.addEventListener("click", closeSidebar);
 document.querySelector("#side-new-chat")?.addEventListener("click", () => { startNewChat(); closeSidebar(); });
+chatSearchInput?.addEventListener("input", () => {
+  renderRecentChats();
+  if (signedInUser) {
+    clearTimeout(window.hiraChatSearchTimer);
+    window.hiraChatSearchTimer = setTimeout(() => refreshCloudConversations(chatSearchInput.value), 250);
+  }
+});
+chatSearchInput?.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    chatSearchInput.value = "";
+    renderRecentChats();
+    if (signedInUser) refreshCloudConversations();
+  }
+});
 renderRecentChats();
 checkApi();
