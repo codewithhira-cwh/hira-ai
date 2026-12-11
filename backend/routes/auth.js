@@ -280,7 +280,7 @@ router.post("/verify-email", allowRequest, databaseRequired, async (req, res) =>
 
 router.post("/forgot-password", allowRequest, databaseRequired, async (req, res) => {
   const email = req.body?.email;
-  if (typeof email !== "string" || email.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email.trim())) return res.status(400).json({ error: "Enter a valid email address." });
+  if (typeof email !== "string" || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return res.status(400).json({ error: "Enter a valid email address." });
   try {
     const user = await findUserByEmail(email);
     if (user && user.status === "active") {
