@@ -664,9 +664,9 @@ function addSourceCards(article, sources) {
   section.append(heading);
   sources.forEach((source) => {
     if (!source || !Number.isInteger(source.id) || typeof source.fileName !== "string") return;
-    const card = document.createElement("article");
+    const card = document.createElement("details");
     card.className = "source-card";
-    const title = document.createElement("b");
+    const title = document.createElement("summary");
     title.textContent = "[SOURCE " + source.id + "] " + source.fileName;
     const meta = document.createElement("small");
     meta.textContent = source.chunkIndex ? "Chunk " + source.chunkIndex : "Extracted document";
