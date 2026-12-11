@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
-import { createUserFile, listUserFiles, getUserFile, renameUserFile, deleteUserFiles, getUserFileTextPreview, deleteUserFile, saveUserFileExtraction, markUserFileExtractionFailed, getExtractedUserFileForChunking, replaceUserFileChunks, getUserFileChunkSummary } from "../db/repositories.js";
+import { createUserFile, listUserFiles, getUserFile, renameUserFile, deleteUserFiles, listUserFileCollections, createUserFileCollection, deleteUserFileCollection, assignUserFileCollection, getUserFileTextPreview, deleteUserFile, saveUserFileExtraction, markUserFileExtractionFailed, getExtractedUserFileForChunking, replaceUserFileChunks, getUserFileChunkSummary } from "../db/repositories.js";
 import { extractDocumentText } from "../services/document-extractor.js";
 import { chunkDocumentText } from "../services/document-chunker.js";
 import { createLocalEmbeddings, isLocalEmbeddingConfigured } from "../services/local-embeddings.js";
@@ -136,6 +136,27 @@ router.get("/:fileId", async(req,res)=>{
   if(!UUID.test(req.params.fileId)) return res.status(400).json({error:"A valid file ID is required."});
   try { const file=await getUserFile({userId:req.user.id,fileId:req.params.fileId}); if(!file)return res.status(404).json({error:"File not found."}); const {storage_key,...publicFile}=file; return res.set("Cache-Control","no-store").json({ok:true,file:publicFile}); }
   catch(error){console.error("[HIRA AI file metadata]",error.message);return res.status(503).json({error:"File metadata is unavailable."});}
+});
+
+router.get("/collections",async(req,res)=>{
+  try{return res.set("Cache-Control","no-store").json({ok:true,collections:await listUserFileCollections({userId:req.user.id})});}
+  catch(error){console.error("[HIRA AI collections]",error.message);return res.status(503).json({error:"Collections are unavailable. Apply database migration 010."});}
+});
+router.post("/collections",async(req,res)=>{
+  try{const collection=await createUserFileCollection({userId:req.user.id,name:req.body?.name});return res.status(201).set("Cache-Control","no-store").json({ok:true,collection});}
+  catch(error){if(error instanceof TypeError)return res.status(400).json({error:error.message});if(error.code==="23505")return res.status(409).json({error:"A collection with that name already exists."});console.error("[HIRA AI collection create]",error.message);return res.status(503).json({error:"Collection could not be created."});}
+});
+router.delete("/collections/:collectionId",async(req,res)=>{
+  if(!UUID.test(req.params.collectionId))return res.status(400).json({error:"A valid collection ID is required."});
+  try{const result=await deleteUserFileCollection({userId:req.user.id,collectionId:req.params.collectionId});if(!result)return res.status(404).json({error:"Collection not found."});return res.json({ok:true,deleted:true,filesMovedToUnsorted:true});}
+  catch(error){console.error("[HIRA AI collection delete]",error.message);return res.status(503).json({error:"Collection could not be deleted."});}
+});
+router.patch("/:fileId/collection",async(req,res)=>{
+  if(!UUID.test(req.params.fileId))return res.status(400).json({error:"A valid file ID is required."});
+  const collectionId=req.body?.collectionId??null;
+  if(collectionId!==null&&(typeof collectionId!=="string"||!UUID.test(collectionId)))return res.status(400).json({error:"A valid collection ID or null is required."});
+  try{const file=await assignUserFileCollection({userId:req.user.id,fileId:req.params.fileId,collectionId});if(!file)return res.status(404).json({error:"File or collection not found for this account."});return res.set("Cache-Control","no-store").json({ok:true,file});}
+  catch(error){console.error("[HIRA AI collection assignment]",error.message);return res.status(503).json({error:"File could not be moved."});}
 });
 router.post("/bulk-delete",async(req,res)=>{
   const fileIds=req.body?.fileIds;
