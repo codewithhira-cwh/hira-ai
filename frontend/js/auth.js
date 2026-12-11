@@ -443,6 +443,8 @@ const memoryEnabled = document.querySelector("#memory-enabled");
 const memoryForm = document.querySelector("#memory-form");
 const memoryContent = document.querySelector("#memory-content");
 const memoryCategory = document.querySelector("#memory-category");
+const memoryProjectName = document.querySelector("#memory-project-name");
+const memoryProjectContext = document.querySelector("#memory-project-context");
 const memoryList = document.querySelector("#memory-list");
 const memoryMessage = document.querySelector("#memory-message");
 
@@ -454,6 +456,22 @@ async function loadMemorySettings() {
     const data = await requestJson("/api/memory", { method: "GET", headers: {} });
     memoryEnabled.checked = data.enabled === true;
     memoryEnabled.disabled = false;
+    const selectedProject = memoryProjectContext.value;
+    const projects = [...new Set((data.memories || [])
+      .filter((item) => item.category === "project" && item.project_name)
+      .map((item) => item.project_name))].sort((a, b) => a.localeCompare(b));
+    memoryProjectContext.replaceChildren();
+    const generalOption = document.createElement("option");
+    generalOption.value = "";
+    generalOption.textContent = "General memories only (no project)";
+    memoryProjectContext.append(generalOption);
+    for (const projectName of projects) {
+      const option = document.createElement("option");
+      option.value = projectName;
+      option.textContent = projectName;
+      memoryProjectContext.append(option);
+    }
+    memoryProjectContext.value = projects.includes(selectedProject) ? selectedProject : "";
     if (!data.memories?.length) {
       const empty = document.createElement("p");
       empty.textContent = "No saved memories. Add one above when you choose.";
@@ -466,7 +484,7 @@ async function loadMemorySettings() {
       const content = document.createElement("p");
       content.textContent = memory.content;
       const meta = document.createElement("small");
-      meta.textContent = memory.category + (memory.active ? " · Active" : " · Paused");
+      meta.textContent = memory.category + (memory.project_name ? " · " + memory.project_name : "") + (memory.active ? " · Active" : " · Paused");
       const actions = document.createElement("div");
       actions.className = "memory-actions";
       const edit = document.createElement("button");
@@ -477,10 +495,14 @@ async function loadMemorySettings() {
         if (next === null || !next.trim()) return;
         const category = window.prompt("Category: general, preference, or project", memory.category);
         if (category === null) return;
+        const cleanCategory = ["general", "preference", "project"].includes(category.trim()) ? category.trim() : memory.category;
+        const projectName = cleanCategory === "project"
+          ? window.prompt("Project name (max 80 characters):", memory.project_name || "") : null;
+        if (cleanCategory === "project" && (!projectName || !projectName.trim())) return;
         try {
           await requestJson("/api/memory/" + encodeURIComponent(memory.id), {
             method: "PATCH",
-            body: JSON.stringify({ content: next.trim(), category: ["general", "preference", "project"].includes(category.trim()) ? category.trim() : memory.category, active: memory.active })
+            body: JSON.stringify({ content: next.trim(), category: cleanCategory, projectName: projectName?.trim() || null, active: memory.active })
           });
           memoryMessage.textContent = "Memory updated.";
           await loadMemorySettings();
@@ -494,7 +516,7 @@ async function loadMemorySettings() {
         try {
           await requestJson("/api/memory/" + encodeURIComponent(memory.id), {
             method: "PATCH",
-            body: JSON.stringify({ content: memory.content, category: memory.category, active: !memory.active })
+            body: JSON.stringify({ content: memory.content, category: memory.category, projectName: memory.project_name || null, active: !memory.active })
           });
           memoryMessage.textContent = memory.active ? "Memory paused. It will not be included in chats." : "Memory resumed.";
           await loadMemorySettings();
@@ -525,6 +547,14 @@ async function loadMemorySettings() {
   }
 }
 
+
+memoryCategory?.addEventListener("change", () => {
+  const isProject = memoryCategory.value === "project";
+  memoryProjectName.hidden = !isProject;
+  memoryProjectName.required = isProject;
+  if (!isProject) memoryProjectName.value = "";
+});
+
 memoryEnabled?.addEventListener("change", async () => {
   memoryEnabled.disabled = true;
   try {
@@ -550,9 +580,11 @@ memoryForm?.addEventListener("submit", async (event) => {
   try {
     await requestJson("/api/memory", {
       method: "POST",
-      body: JSON.stringify({ content: memoryContent.value.trim(), category: memoryCategory.value })
+      body: JSON.stringify({ content: memoryContent.value.trim(), category: memoryCategory.value, projectName: memoryCategory.value === "project" ? memoryProjectName.value.trim() : null })
     });
     memoryForm.reset();
+    memoryProjectName.hidden = true;
+    memoryProjectName.required = false;
     memoryMessage.textContent = "Memory saved. It will only be used when memory is enabled.";
     await loadMemorySettings();
   } catch (error) {
@@ -565,6 +597,14 @@ document.addEventListener("hira-auth-changed", (event) => {
   else {
     memoryEnabled.checked = false;
     memoryEnabled.disabled = true;
+    memoryProjectContext.replaceChildren();
+    const generalOption = document.createElement("option");
+    generalOption.value = "";
+    generalOption.textContent = "General memories only (no project)";
+    memoryProjectContext.append(generalOption);
+    memoryProjectName.value = "";
+    memoryProjectName.hidden = true;
+    memoryProjectName.required = false;
     memoryList.replaceChildren();
     const note = document.createElement("p");
     note.textContent = "Sign in to manage saved memory.";
