@@ -371,13 +371,19 @@ export async function exportUserData({ userId }) {
      FROM user_memories WHERE user_id = $1 ORDER BY created_at ASC`,
     [userId]
   );
+  const files = await db.query(
+    `SELECT id, original_name, mime_type, file_size, sha256, created_at
+     FROM user_files WHERE user_id = $1 ORDER BY created_at ASC`,
+    [userId]
+  );
   return {
     exportedAt: new Date().toISOString(),
-    format: "hira-ai-account-export-v2",
+    format: "hira-ai-account-export-v3",
     user: safeUser(userResult.rows[0]),
     conversations: conversations.rows,
     messages: messages.rows,
-    memories: memories.rows
+    memories: memories.rows,
+    files: files.rows
   };
 }
 
@@ -591,10 +597,17 @@ export async function getUserProviderCredential({ userId, providerId }) {
 export async function createUserFile({ id, userId, originalName, storageKey, mimeType, fileSize, sha256 }) {
   const db=requireDatabase();
   if(!id||!userId||typeof originalName!=="string"||!originalName||typeof storageKey!=="string"||!/^[0-9a-f-]{36}[.](pdf|docx|txt)$/.test(storageKey)||!["application/pdf","application/vnd.openxmlformats-officedocument.wordprocessingml.document","text/plain"].includes(mimeType)||!Number.isInteger(fileSize)||fileSize<1||fileSize>10*1024*1024||typeof sha256!=="string"||!/^[a-f0-9]{64}$/.test(sha256))throw new TypeError("Valid private file metadata is required.");
-  const count=await db.query("SELECT COUNT(*)::int AS count FROM user_files WHERE user_id=$1",[userId]);
-  if(count.rows[0].count>=25){const error=new Error("Account file limit reached.");error.code="USER_FILE_LIMIT";throw error;}
-  const result=await db.query(`INSERT INTO user_files(id,user_id,original_name,storage_key,mime_type,file_size,sha256) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,original_name,mime_type,file_size,sha256,created_at`,[id,userId,originalName.slice(0,180),storageKey,mimeType,fileSize,sha256]);
-  return result.rows[0];
+  const client=await db.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT id FROM users WHERE id=$1 FOR UPDATE",[userId]);
+    const count=await client.query("SELECT COUNT(*)::int AS count FROM user_files WHERE user_id=$1",[userId]);
+    if(count.rows[0].count>=25){const error=new Error("Account file limit reached.");error.code="USER_FILE_LIMIT";throw error;}
+    const result=await client.query(`INSERT INTO user_files(id,user_id,original_name,storage_key,mime_type,file_size,sha256) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,original_name,mime_type,file_size,sha256,created_at`,[id,userId,originalName.slice(0,180),storageKey,mimeType,fileSize,sha256]);
+    await client.query("COMMIT");
+    return result.rows[0];
+  } catch(error) { await client.query("ROLLBACK"); throw error; }
+  finally { client.release(); }
 }
 export async function listUserFiles({userId,limit=25}) {
   const db=requireDatabase();const safeLimit=Math.min(Math.max(Number.parseInt(limit,10)||25,1),26);
@@ -605,4 +618,10 @@ export async function getUserFile({userId,fileId}) {
 }
 export async function deleteUserFile({userId,fileId}) {
   const db=requireDatabase();const result=await db.query("DELETE FROM user_files WHERE id=$1 AND user_id=$2 RETURNING storage_key",[fileId,userId]);return result.rows[0]||null;
+}
+
+export async function listUserFileStorageKeys({ userId }) {
+  const db=requireDatabase();
+  const result=await db.query("SELECT storage_key FROM user_files WHERE user_id=$1",[userId]);
+  return result.rows.map(row=>row.storage_key);
 }
