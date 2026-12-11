@@ -29,7 +29,7 @@ INSERT INTO user_file_versions(
   extraction_status,extracted_text,extracted_chars,extracted_at,created_at
 )
 SELECT
-  gen_random_uuid(),id,user_id,1,original_name,storage_key,mime_type,file_size,sha256,
+  md5(random()::text || clock_timestamp()::text || id::text)::uuid,id,user_id,1,original_name,storage_key,mime_type,file_size,sha256,
   extraction_status,extracted_text,extracted_chars,extracted_at,created_at
 FROM user_files
 ON CONFLICT(file_id,version_number) DO NOTHING;
