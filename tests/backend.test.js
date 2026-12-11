@@ -34,6 +34,25 @@ test("health endpoint reports backend readiness without provider credentials", a
   assert.equal(body.providerConfigured, false);
 });
 
+test("chat generation can require a database-backed signed-in session", async () => {
+  const previous = process.env.CHAT_AUTH_REQUIRED;
+  process.env.CHAT_AUTH_REQUIRED = "true";
+  try {
+    for (const endpoint of ["/api/chat", "/api/chat/stream"]) {
+      const response = await fetch(`${baseUrl}${endpoint}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": "198.51.100.9" },
+        body: JSON.stringify({ messages: [{ role: "user", content: "Hello" }] })
+      });
+      assert.equal(response.status, 503);
+      assert.match((await response.json()).error, /database is configured/i);
+    }
+  } finally {
+    if (previous === undefined) delete process.env.CHAT_AUTH_REQUIRED;
+    else process.env.CHAT_AUTH_REQUIRED = previous;
+  }
+});
+
 test("chat endpoint rejects a missing messages array", async () => {
   const response = await fetch(`${baseUrl}/api/chat`, {
     method: "POST",
