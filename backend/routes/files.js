@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
-import { createUserFile, listUserFiles, getUserFile, getUserFileTextPreview, deleteUserFile, saveUserFileExtraction, markUserFileExtractionFailed, getExtractedUserFileForChunking, replaceUserFileChunks, getUserFileChunkSummary } from "../db/repositories.js";
+import { createUserFile, listUserFiles, getUserFile, renameUserFile, getUserFileTextPreview, deleteUserFile, saveUserFileExtraction, markUserFileExtractionFailed, getExtractedUserFileForChunking, replaceUserFileChunks, getUserFileChunkSummary } from "../db/repositories.js";
 import { extractDocumentText } from "../services/document-extractor.js";
 import { chunkDocumentText } from "../services/document-chunker.js";
 import { createLocalEmbeddings, isLocalEmbeddingConfigured } from "../services/local-embeddings.js";
@@ -33,6 +33,28 @@ router.post("/", (req,res,next) => uploadUserFile(req,res,error => {
     if(/valid PDF|valid DOCX|valid UTF-8|empty or exceeds/i.test(error.message)) return res.status(415).json({error:error.message});
     if(error.code==="USER_FILE_LIMIT") return res.status(409).json({error:error.message});
     console.error("[HIRA AI file upload]",error.message); return res.status(503).json({error:"File could not be saved. Check database and private storage configuration."});
+  }
+});
+router.patch("/:fileId",async(req,res)=>{
+  if(!UUID.test(req.params.fileId))return res.status(400).json({error:"A valid file ID is required."});
+  const requestedName=req.body?.originalName;
+  if(typeof requestedName!=="string"||!requestedName.trim()||requestedName.length>180)
+    return res.status(400).json({error:"Enter a file name up to 180 characters."});
+  try {
+    const current=await getUserFile({userId:req.user.id,fileId:req.params.fileId});
+    if(!current)return res.status(404).json({error:"File not found."});
+    const cleaned=safeOriginalName(requestedName);
+    const currentExtension=current.original_name.match(/\.[^.]+$/)?.[0]?.toLowerCase()||"";
+    const nextExtension=cleaned.match(/\.[^.]+$/)?.[0]?.toLowerCase()||"";
+    if(!currentExtension||nextExtension!==currentExtension)
+      return res.status(400).json({error:"Keep the original file extension ("+currentExtension+")."});
+    const file=await renameUserFile({userId:req.user.id,fileId:req.params.fileId,originalName:cleaned});
+    if(!file)return res.status(404).json({error:"File not found."});
+    return res.set("Cache-Control","no-store").json({ok:true,file});
+  } catch(error) {
+    if(error instanceof TypeError)return res.status(400).json({error:error.message});
+    console.error("[HIRA AI file rename]",error.message);
+    return res.status(503).json({error:"File could not be renamed."});
   }
 });
 router.post("/:fileId/extract",async(req,res)=>{
