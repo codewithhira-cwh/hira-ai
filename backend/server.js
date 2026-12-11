@@ -31,7 +31,13 @@ app.use((req, res, next) => {
     .filter(Boolean);
 
   if (origin) {
-    if (!allowedOrigins.includes(origin)) {
+    let sameOrigin = false;
+    try {
+      sameOrigin = new URL(origin).host === req.get("host");
+    } catch {
+      sameOrigin = false;
+    }
+    if (!sameOrigin && !allowedOrigins.includes(origin)) {
       return res.status(403).json({ error: "This origin is not allowed to access HIRA AI." });
     }
     res.vary("Origin");
