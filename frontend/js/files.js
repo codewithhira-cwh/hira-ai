@@ -136,12 +136,42 @@ function renderFiles(){
      const data=await fileRequest("/api/files/"+encodeURIComponent(file.id)+"/versions");
      const old=item.querySelector(".file-version-list");if(old)old.remove();
      const panel=document.createElement("div");panel.className="file-version-list";
-     for(const version of data.versions||[]){
+     const versions=data.versions||[];
+     const currentVersion=versions.find(version=>version.is_current);
+     for(const version of versions){
       const row=document.createElement("div");row.className="file-version-row";
       const label=document.createElement("span");label.textContent="v"+version.version_number+" · "+version.original_name+(version.is_current?" · Current":"");
       const info=document.createElement("small");info.textContent=formatSize(Number(version.file_size))+" · "+new Date(version.created_at).toLocaleString();
       row.append(label,info);
       if(!version.is_current){
+       const compare=document.createElement("button");compare.type="button";compare.className="file-version-compare";compare.textContent="Compare with current";
+       compare.disabled=version.extraction_status!=="completed"||currentVersion?.extraction_status!=="completed";
+       compare.title=compare.disabled?"Extract text from both versions before comparing.":"Compare this version with the current version";
+       compare.addEventListener("click",async()=>{
+        compare.disabled=true;compare.textContent="Comparing…";
+        try{
+         const query=new URLSearchParams({left:version.id,right:currentVersion.id});
+         const result=await fileRequest("/api/files/"+encodeURIComponent(file.id)+"/versions/compare?"+query.toString());
+         const oldPanel=panel.querySelector(".file-version-diff");if(oldPanel)oldPanel.remove();
+         const diffPanel=document.createElement("section");diffPanel.className="file-version-diff";
+         const heading=document.createElement("h4");heading.textContent="v"+result.left.versionNumber+" → v"+result.right.versionNumber;
+         const summary=document.createElement("p");summary.className="file-diff-summary";
+         summary.textContent=result.diff.identical?"No text changes found.":result.diff.addedLines+" lines added · "+result.diff.removedLines+" lines removed";
+         diffPanel.append(heading,summary);
+         if(!result.diff.identical){
+          const columns=document.createElement("div");columns.className="file-diff-columns";
+          const before=document.createElement("section");const beforeTitle=document.createElement("b");beforeTitle.textContent="Previous · v"+result.left.versionNumber;
+          const beforeText=document.createElement("pre");beforeText.className="file-diff-removed";beforeText.textContent=result.diff.beforeChanged.map((line,index)=>(result.diff.commonPrefixLines+index+1)+"  − "+line).join("\n")||"No removed lines";
+          before.append(beforeTitle,beforeText);
+          const after=document.createElement("section");const afterTitle=document.createElement("b");afterTitle.textContent="Current · v"+result.right.versionNumber;
+          const afterText=document.createElement("pre");afterText.className="file-diff-added";afterText.textContent=result.diff.afterChanged.map((line,index)=>(result.diff.commonPrefixLines+index+1)+"  + "+line).join("\n")||"No added lines";
+          after.append(afterTitle,afterText);columns.append(before,after);diffPanel.append(columns);
+         }
+         panel.append(diffPanel);
+        }catch(error){message.textContent=error.message||"Version comparison failed.";}
+        finally{compare.disabled=false;compare.textContent="Compare with current";}
+       });
+       row.append(compare);
        const restore=document.createElement("button");restore.type="button";restore.className="file-version-restore";restore.textContent="Restore";
        restore.addEventListener("click",async()=>{
         if(!window.confirm("Restore version "+version.version_number+" as the current document?"))return;
@@ -153,7 +183,7 @@ function renderFiles(){
       }
       panel.append(row);
      }
-     if(!data.versions?.length){const empty=document.createElement("small");empty.textContent="No version history yet.";panel.append(empty);}
+     if(!versions.length){const empty=document.createElement("small");empty.textContent="No version history yet.";panel.append(empty);}
      item.append(panel);
     }catch(error){message.textContent=error.message||"Version history could not be loaded.";}
     finally{versionsButton.disabled=false;versionsButton.textContent="Versions";}
