@@ -73,6 +73,74 @@ themeToggle?.addEventListener("click", () => {
 });
 
 
+
+const SETTINGS_STORAGE_KEY = "hira-ai-settings-v1";
+const settingsOpen = document.querySelector("#settings-open");
+const settingsOverlay = document.querySelector("#settings-overlay");
+const settingsClose = document.querySelector("#settings-close");
+const settingsTheme = document.querySelector("#settings-theme");
+const enterToSendToggle = document.querySelector("#enter-to-send");
+const clearHistoryButton = document.querySelector("#clear-history");
+let enterToSend = true;
+
+try {
+  const preferences = JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY) || "{}");
+  enterToSend = preferences.enterToSend !== false;
+} catch { /* Keep default preferences. */ }
+
+if (settingsTheme) settingsTheme.value = currentTheme;
+if (enterToSendToggle) enterToSendToggle.checked = enterToSend;
+
+function saveSettings() {
+  try {
+    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ enterToSend }));
+  } catch {
+    chatNote.textContent = "Settings could not be saved in this browser.";
+  }
+}
+
+function openSettings() {
+  if (!settingsOverlay) return;
+  settingsOverlay.hidden = false;
+  settingsClose?.focus();
+}
+
+function closeSettings() {
+  if (!settingsOverlay) return;
+  settingsOverlay.hidden = true;
+  settingsOpen?.focus();
+}
+
+settingsOpen?.addEventListener("click", openSettings);
+settingsClose?.addEventListener("click", closeSettings);
+settingsOverlay?.addEventListener("click", (event) => {
+  if (event.target === settingsOverlay) closeSettings();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && settingsOverlay && !settingsOverlay.hidden) closeSettings();
+});
+settingsTheme?.addEventListener("change", () => {
+  currentTheme = settingsTheme.value === "light" ? "light" : "dark";
+  applyTheme(currentTheme);
+  try { localStorage.setItem(THEME_STORAGE_KEY, currentTheme); } catch {
+    chatNote.textContent = "Theme changed for this page, but could not be saved.";
+  }
+});
+enterToSendToggle?.addEventListener("change", () => {
+  enterToSend = enterToSendToggle.checked;
+  saveSettings();
+});
+clearHistoryButton?.addEventListener("click", () => {
+  if (!window.confirm("Clear all HIRA AI chats saved in this browser? This cannot be undone.")) return;
+  savedConversations = [];
+  try { localStorage.removeItem(CHAT_STORAGE_KEY); } catch {}
+  startNewChat();
+  renderRecentChats();
+  chatNote.textContent = "Local chat history cleared.";
+  closeSettings();
+});
+
+
 const history = [];
 let isSending = false;
 let activeController = null;
@@ -625,7 +693,7 @@ function startNewChat() {
 }
 
 promptInput.addEventListener("keydown", (event) => {
-  if (event.key === "Enter" && !event.shiftKey) {
+  if (event.key === "Enter" && !event.shiftKey && enterToSend) {
     event.preventDefault();
     if (!isSending) form.requestSubmit();
   }
