@@ -106,7 +106,7 @@ export async function createConversation({ userId, title = "New conversation" })
 
 export async function listConversations({ userId, limit = 30, offset = 0, search = "" }) {
   const db = requireDatabase();
-  const safeLimit = Math.min(Math.max(Number.parseInt(limit, 10) || 30, 1), 100);
+  const safeLimit = Math.min(Math.max(Number.parseInt(limit, 10) || 30, 1), 101);
   const safeOffset = Math.max(Number.parseInt(offset, 10) || 0, 0);
   const safeSearch = typeof search === "string" ? search.trim().slice(0, 100) : "";
   const result = await db.query(
