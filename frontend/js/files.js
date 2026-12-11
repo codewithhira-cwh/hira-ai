@@ -10,6 +10,20 @@ async function fileRequest(url,options={}){
  return data;
 }
 function formatSize(bytes){if(bytes<1024)return bytes+" B";if(bytes<1048576)return(bytes/1024).toFixed(1)+" KB";return(bytes/1048576).toFixed(1)+" MB";}
+function addChunkButton(file,actions){
+ const chunkButton=document.createElement("button");chunkButton.type="button";chunkButton.className="file-extract";chunkButton.textContent="Build chunks";
+ chunkButton.addEventListener("click",async()=>{
+  chunkButton.disabled=true;chunkButton.textContent="Chunking…";message.textContent="Splitting extracted text into private searchable sections…";
+  try{
+   const result=await fileRequest("/api/files/"+encodeURIComponent(file.id)+"/chunk",{method:"POST"});
+   message.textContent="Document prepared: "+result.chunkCount+" chunks, "+result.totalChars.toLocaleString()+" characters. Retrieval is the next step.";
+   chunkButton.textContent="Rebuild chunks";
+  }catch(error){message.textContent=error.message||"Document chunking failed.";chunkButton.textContent="Retry chunking";}
+  finally{chunkButton.disabled=false;}
+ });
+ actions.insertBefore(chunkButton,actions.lastElementChild);
+ return chunkButton;
+}
 async function loadFiles(){
  list.replaceChildren();
  try{
@@ -23,18 +37,7 @@ async function loadFiles(){
    const extract=document.createElement("button");extract.type="button";extract.className="file-extract";extract.textContent=file.extraction_status==="completed"?"Re-extract text":"Extract text";
    const remove=document.createElement("button");remove.type="button";remove.className="file-delete";remove.textContent="Delete";
    let chunkButton=null;
-   if(file.extraction_status==="completed"){
-    chunkButton=document.createElement("button");chunkButton.type="button";chunkButton.className="file-extract";chunkButton.textContent="Build chunks";
-    chunkButton.addEventListener("click",async()=>{
-     chunkButton.disabled=true;chunkButton.textContent="Chunking…";message.textContent="Splitting extracted text into private searchable sections…";
-     try{
-      const result=await fileRequest("/api/files/"+encodeURIComponent(file.id)+"/chunk",{method:"POST"});
-      message.textContent="Document prepared: "+result.chunkCount+" chunks, "+result.totalChars.toLocaleString()+" characters. Retrieval is the next step.";
-      chunkButton.textContent="Rebuild chunks";
-     }catch(error){message.textContent=error.message||"Document chunking failed.";chunkButton.textContent="Retry chunking";}
-     finally{chunkButton.disabled=false;}
-    });
-   }
+   if(file.extraction_status==="completed")chunkButton=addChunkButton(file,actions);
    remove.addEventListener("click",async()=>{
     if(!window.confirm("Permanently delete this uploaded file?"))return;remove.disabled=true;
     try{await fileRequest("/api/files/"+encodeURIComponent(file.id),{method:"DELETE"});message.textContent="File deleted.";await loadFiles();}
@@ -48,6 +51,7 @@ async function loadFiles(){
      const preview=document.createElement("pre");preview.className="file-preview";preview.textContent=result.preview+(result.previewTruncated?"\n\n[Preview shortened. Full text is stored privately.]":"");
      const old=item.querySelector(".file-preview");if(old)old.remove();item.append(preview);
      extract.textContent="Re-extract text";
+     if(!chunkButton)chunkButton=addChunkButton(file,actions);
     }catch(error){message.textContent=error.message||"Text extraction failed.";extract.textContent="Retry extraction";}
     finally{extract.disabled=false;}
    });
