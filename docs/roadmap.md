@@ -59,9 +59,9 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 ## Phase 4 — Multi-model provider hub
 - [x] Design server-side provider and model registry with secret references
 - [x] Add provider/model discovery endpoint and functional model picker
-- [ ] Add native Gemini and Claude protocol adapters; current registry uses OpenAI-compatible endpoints
+- [x] Add native Gemini and Claude request and streaming protocol adapters
 - [ ] Add provider fallback and clear error handling
-- [ ] Add provider adapters for OpenAI, Gemini, Claude, and DeepSeek
+- [x] Add OpenAI-compatible, Gemini, and Claude provider adapters\n- [x] Support DeepSeek through an OpenAI-compatible registry entry
 - [ ] Add custom OpenAI-compatible provider support
 - [ ] Add model selection and provider status UI
 - [ ] Add provider fallback and clear error handling
