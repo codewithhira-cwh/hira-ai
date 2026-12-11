@@ -10,13 +10,14 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/github-dark.min.css">
 </head>
 <body>
+  <a class="skip-link" href="#prompt">Skip to message input</a>
   <div class="layout">
     <aside class="sidebar" id="sidebar">
       <div class="side-top">
         <a class="side-brand" href="/" aria-label="HIRA AI home"><span class="brand-icon">H</span><b>HIRA AI</b></a>
         <button class="icon-button sidebar-close" id="sidebar-close" type="button" aria-label="Close sidebar">‹</button>
       </div>
-      <button class="side-new-chat" id="side-new-chat" type="button"><span>＋</span> New chat</button>
+      <button class="side-new-chat" id="side-new-chat" type="button" aria-keyshortcuts="Control+Shift+O Meta+Shift+O"><span>＋</span> New chat</button>
       <div class="side-section-label">YOUR SPACE</div>
       <div class="side-link active"><span>◷</span> Chats <small>Current</small></div>
       <div class="side-section-label recent-label">RECENT</div>
@@ -24,17 +25,17 @@
       <div class="side-bottom"><div class="profile-avatar">H</div><div class="profile-text"><b>Hiralal</b><small>HIRA AI account</small></div><span class="profile-menu">···</span></div>
     </aside>
     <div class="sidebar-scrim" id="sidebar-scrim"></div>
-    <main class="main">
+    <main class="main" id="main-content">
       <header class="topbar">
         <div class="top-left">
           <button class="icon-button menu-button" id="sidebar-open" type="button" aria-label="Open sidebar">☰</button>
           <span class="mobile-brand">HIRA AI</span>
           <button class="model-select" type="button" aria-label="Current model">HIRA AI <span>⌄</span></button>
         </div>
-        <div class="top-actions"><button class="settings-toggle" id="settings-open" type="button" aria-label="Open settings" title="Settings">⚙</button><button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to light mode" title="Switch to light mode" aria-pressed="false">☼</button><span class="status" id="api-status"><i></i> CONNECTING</span><button class="share-button" id="share-button" type="button" title="Share this conversation" aria-label="Share this conversation" disabled>↗ <span>Share</span></button></div>
+        <div class="top-actions"><button class="settings-toggle" id="settings-open" type="button" aria-keyshortcuts="Control+, Meta+," aria-label="Open settings" title="Settings">⚙</button><button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to light mode" title="Switch to light mode" aria-pressed="false">☼</button><span class="status" id="api-status"><i></i> CONNECTING</span><button class="share-button" id="share-button" type="button" title="Share this conversation" aria-label="Share this conversation" disabled>↗ <span>Share</span></button></div>
       </header>
       <section class="chat-area" aria-label="AI chat">
-        <div class="messages" id="messages" aria-live="polite">
+        <div class="messages" id="messages" aria-live="polite" aria-relevant="additions text" aria-atomic="false">
           <div class="welcome-block">
             <div class="welcome-mark">H</div>
             <h1>What can I help with?</h1>
@@ -52,7 +53,7 @@
             <textarea id="prompt" rows="1" maxlength="8000" placeholder="Message HIRA AI" required></textarea>
             <div class="composer-tools"><button class="attach-button" type="button" title="File upload coming later" disabled>＋</button><span class="composer-hint">AI can make mistakes</span><button id="send-button" type="submit" aria-label="Send message"><span>↑</span></button></div>
           </form>
-          <p class="disclaimer" id="chat-note">HIRA AI · Built by CODEWITHHIRA</p>
+          <p class="disclaimer" id="chat-note" role="status" aria-live="polite">HIRA AI · Built by CODEWITHHIRA</p>
         </div>
       </section>
     </main>
@@ -62,7 +63,7 @@
     <section class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settings-title">
       <header class="settings-header">
         <div><h2 id="settings-title">Settings</h2><p>Customize your HIRA AI experience.</p></div>
-        <button class="settings-close" id="settings-close" type="button" aria-label="Close settings">×</button>
+        <button class="settings-close" id="settings-close" type="button" aria-keyshortcuts="Escape" aria-label="Close settings">×</button>
       </header>
       <div class="settings-section">
         <h3>Appearance</h3>
