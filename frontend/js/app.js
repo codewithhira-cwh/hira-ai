@@ -342,7 +342,8 @@ async function sendMessage(content, { retry = false } = {}) {
       if (data.error) throw new Error(data.error);
       if (data.delta) received += data.delta;
     }
-    answer.querySelector("p").textContent = received || "Generation stopped.";
+    if (received) renderMarkdown(answer.querySelector(".message-content"), received);
+    else answer.querySelector(".message-content").textContent = "Generation stopped.";
     if (received.trim()) {
       history.push({ role: "assistant", content: received.trim() });
       addAssistantActions(answer, lastUserPrompt || content);
@@ -351,7 +352,8 @@ async function sendMessage(content, { retry = false } = {}) {
     }
   } catch (error) {
     if (error.name === "AbortError") {
-      answer.querySelector("p").textContent = received || "Generation stopped.";
+      if (received) renderMarkdown(answer.querySelector(".message-content"), received);
+      else answer.querySelector(".message-content").textContent = "Generation stopped.";
       if (received.trim()) {
         history.push({ role: "assistant", content: received.trim() });
         addAssistantActions(answer, lastUserPrompt || content);
@@ -359,7 +361,7 @@ async function sendMessage(content, { retry = false } = {}) {
         answer.remove();
       }
     } else {
-      answer.querySelector("p").textContent = error.message || "Could not reach HIRA AI. Please try again.";
+      answer.querySelector(".message-content").textContent = error.message || "Could not reach HIRA AI. Please try again.";
       // Keep the user prompt in history so it can be edited or retried after an error.
     }
   } finally {
