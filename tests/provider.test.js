@@ -193,3 +193,70 @@ test("Claude streaming adapter reads native content_block_delta events", async (
     for (const [key, value] of Object.entries(previous)) value === undefined ? delete process.env[key] : process.env[key] = value;
   }
 });
+
+
+test("generateReply falls back to the next configured provider and reports actual model", async () => {
+  const keys = ["AI_PROVIDERS_JSON", "AI_FALLBACK_ORDER", "PRIMARY_TEST_KEY", "BACKUP_TEST_KEY"];
+  const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+  process.env.AI_PROVIDERS_JSON = JSON.stringify([
+    { id: "primary", name: "Primary", protocol: "openai-compatible", baseUrl: "https://primary.example/v1", apiKeyEnv: "PRIMARY_TEST_KEY", models: [{ id: "primary-model", name: "Primary model" }] },
+    { id: "backup", name: "Backup", protocol: "openai-compatible", baseUrl: "https://backup.example/v1", apiKeyEnv: "BACKUP_TEST_KEY", models: [{ id: "backup-model", name: "Backup model" }] }
+  ]);
+  process.env.AI_FALLBACK_ORDER = "backup";
+  process.env.PRIMARY_TEST_KEY = "primary-test-key";
+  process.env.BACKUP_TEST_KEY = "backup-test-key";
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url: String(url), options });
+    if (String(url).startsWith("https://primary.example")) return new Response("upstream unavailable", { status: 503 });
+    return new Response(JSON.stringify({ choices: [{ message: { content: "Backup answer" } }] }), { status: 200 });
+  };
+  try {
+    const result = await (await import("../backend/services/ai-provider.js")).generateReplyWithMetadata(
+      [{ role: "user", content: "Hello" }], { providerId: "primary", model: "primary-model" }
+    );
+    assert.equal(result.reply, "Backup answer");
+    assert.equal(result.providerId, "backup");
+    assert.equal(result.model, "backup-model");
+    assert.equal(calls.length, 2);
+    assert.match(calls[1].url, /backup\.example/);
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const [key, value] of Object.entries(previous)) value === undefined ? delete process.env[key] : process.env[key] = value;
+  }
+});
+
+test("streamReply falls back only before any text has been emitted", async () => {
+  const keys = ["AI_PROVIDERS_JSON", "AI_FALLBACK_ORDER", "PRIMARY_TEST_KEY", "BACKUP_TEST_KEY"];
+  const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+  process.env.AI_PROVIDERS_JSON = JSON.stringify([
+    { id: "primary", name: "Primary", protocol: "openai-compatible", baseUrl: "https://primary.example/v1", apiKeyEnv: "PRIMARY_TEST_KEY", models: [{ id: "primary-model", name: "Primary model" }] },
+    { id: "backup", name: "Backup", protocol: "openai-compatible", baseUrl: "https://backup.example/v1", apiKeyEnv: "BACKUP_TEST_KEY", models: [{ id: "backup-model", name: "Backup model" }] }
+  ]);
+  process.env.AI_FALLBACK_ORDER = "backup";
+  process.env.PRIMARY_TEST_KEY = "primary-test-key";
+  process.env.BACKUP_TEST_KEY = "backup-test-key";
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url) => {
+    calls.push(String(url));
+    if (String(url).startsWith("https://primary.example")) return new Response("upstream unavailable", { status: 503 });
+    return new Response('data: {"choices":[{"delta":{"content":"Backup stream"}}]}\\n\\ndata: [DONE]\\n\\n', {
+      status: 200, headers: { "content-type": "text/event-stream" }
+    });
+  };
+  try {
+    const { streamReplyWithMetadata } = await import("../backend/services/ai-provider.js");
+    const chunks = [];
+    const result = await streamReplyWithMetadata([{ role: "user", content: "Hello" }], (delta) => chunks.push(delta), { providerId: "primary" });
+    assert.equal(result.reply, "Backup stream");
+    assert.equal(result.providerId, "backup");
+    assert.equal(result.model, "backup-model");
+    assert.deepEqual(chunks, ["Backup stream"]);
+    assert.equal(calls.length, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const [key, value] of Object.entries(previous)) value === undefined ? delete process.env[key] : process.env[key] = value;
+  }
+});
