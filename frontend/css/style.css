@@ -244,3 +244,13 @@ body[data-theme="light"] .chat-attachment-picker select{background:#fff;color:#2
 /* Inline references to passages retrieved from private attachments */
 .source-citation{display:inline-flex;align-items:center;vertical-align:baseline;margin:0 2px;padding:2px 7px;border:1px solid #7c9cff55;border-radius:999px;background:#7c9cff18;color:#9eb7ff;font-size:.78em;font-weight:650;white-space:nowrap}
 body[data-theme="light"] .source-citation{color:#3158a8;background:#3158a812;border-color:#3158a844}
+
+
+/* Structured document source cards */
+.source-cards{display:grid;gap:9px;margin:14px 0 4px;padding-top:12px;border-top:1px solid var(--border)}
+.source-cards-heading{font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--muted);text-transform:uppercase}
+.source-card{display:grid;gap:5px;padding:11px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+.source-card b{font-size:12px;overflow-wrap:anywhere}
+.source-card small{font-size:10px;color:var(--muted)}
+.source-card p{margin:2px 0 0;font-size:12px;line-height:1.55;color:var(--text);opacity:.86;white-space:pre-wrap;overflow-wrap:anywhere}
+body[data-theme="light"] .source-card{background:#fff;border-color:#00000020}
