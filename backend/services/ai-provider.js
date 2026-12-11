@@ -83,6 +83,47 @@ function getProviderConfig(selection = {}) {
   return { apiKey, model, endpoint: safeEndpoint(baseUrl, "/chat/completions"), providerId: "default", protocol: "openai-compatible" };
 }
 
+
+function getProviderConfigs(selection = {}) {
+  const providers = parseProviderRegistry();
+  if (!providers.length) return [getProviderConfig(selection)];
+
+  const primaryId = selection.providerId || providers[0].id;
+  const primary = providers.find((entry) => entry.id === primaryId);
+  if (!primary) throw providerError("Selected AI provider is not available.", 400);
+  const primaryModel = selection.model || primary.models[0].id;
+  if (!primary.models.some((entry) => entry.id === primaryModel)) {
+    throw providerError("Selected AI model is not available for this provider.", 400);
+  }
+
+  const fallbackIds = (process.env.AI_FALLBACK_ORDER || "").split(",").map((id) => id.trim()).filter(Boolean);
+  if (fallbackIds.some((id) => !/^[a-z0-9_-]{1,40}$/i.test(id))) {
+    throw providerError("AI_FALLBACK_ORDER contains an invalid provider ID.", 500);
+  }
+  const ordered = [primary, ...fallbackIds.map((id) => {
+    const provider = providers.find((entry) => entry.id === id);
+    if (!provider) throw providerError("AI_FALLBACK_ORDER references an unknown provider.", 500);
+    return provider;
+  })];
+  const seen = new Set();
+  const configs = [];
+  for (const provider of ordered) {
+    if (seen.has(provider.id)) continue;
+    seen.add(provider.id);
+    const apiKey = process.env[provider.apiKeyEnv];
+    if (!apiKey) continue;
+    const model = provider.id === primary.id ? primaryModel : provider.models[0].id;
+    configs.push(getProviderConfig({ providerId: provider.id, model }));
+  }
+  if (!configs.length) throw providerError("No selected or fallback AI provider is configured on the server.", 503);
+  return configs;
+}
+
+function canFallback(error, signal) {
+  if (signal?.aborted || error?.name === "AbortError") return false;
+  return [429, 502, 503, 504].includes(error?.status);
+}
+
 function requestSignal(signal, timeoutMs) {
   const timeoutSignal = AbortSignal.timeout(timeoutMs);
   return signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
@@ -150,18 +191,32 @@ function extractReply(data, protocol) {
   return data?.choices?.[0]?.message?.content;
 }
 
-export async function generateReply(messages, { signal, providerId, model: selectedModel } = {}) {
-  const config = getProviderConfig({ providerId, model: selectedModel });
-  const response = await callProvider(config, messages, false, signal, 45000);
-  let data;
-  try { data = await response.json(); }
-  catch (error) {
-    if (error?.name === "TimeoutError") throw providerError("The AI provider response timed out. Please try again.", 504);
-    throw providerError("The AI provider returned an invalid response.");
+
+export async function generateReplyWithMetadata(messages, { signal, providerId, model: selectedModel } = {}) {
+  const configs = getProviderConfigs({ providerId, model: selectedModel });
+  let lastError;
+  for (const config of configs) {
+    try {
+      const response = await callProvider(config, messages, false, signal, 45000);
+      let data;
+      try { data = await response.json(); }
+      catch (error) {
+        if (error?.name === "TimeoutError") throw providerError("The AI provider response timed out. Please try again.", 504);
+        throw providerError("The AI provider returned an invalid response.");
+      }
+      const reply = extractReply(data, config.protocol);
+      if (typeof reply !== "string" || !reply.trim()) throw providerError("The AI provider returned an empty response.");
+      return { reply: reply.trim(), providerId: config.providerId, model: config.model };
+    } catch (error) {
+      lastError = error;
+      if (!canFallback(error, signal)) throw error;
+    }
   }
-  const reply = extractReply(data, config.protocol);
-  if (typeof reply !== "string" || !reply.trim()) throw providerError("The AI provider returned an empty response.");
-  return reply.trim();
+  throw lastError || providerError("No configured AI provider is available.", 503);
+}
+
+export async function generateReply(messages, options = {}) {
+  return (await generateReplyWithMetadata(messages, options)).reply;
 }
 
 function parseSseEvent(event) {
@@ -182,21 +237,22 @@ function readStreamDelta(parsed, protocol) {
     typeof choice?.delta?.refusal === "string" ? choice.delta.refusal : "";
 }
 
-export async function streamReply(messages, onDelta, { signal, providerId, model: selectedModel } = {}) {
-  const config = getProviderConfig({ providerId, model: selectedModel });
+
+async function streamWithConfig(config, messages, onDelta, signal) {
   const response = await callProvider(config, messages, true, signal, 90000);
   if (!response.body) throw providerError("The AI provider does not support streaming responses.");
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
   let fullReply = "";
+  let emitted = false;
   let finished = false;
   const consumeEvent = (event) => {
     const parsed = parseSseEvent(event);
     if (parsed.done) { finished = true; return; }
     if (parsed.invalid || !parsed.payload) return;
     const delta = readStreamDelta(parsed, config.protocol);
-    if (delta) { fullReply += delta; onDelta(delta); }
+    if (delta) { fullReply += delta; emitted = true; onDelta(delta); }
     if (config.protocol === "anthropic" && parsed.type === "message_stop") finished = true;
   };
   try {
@@ -212,11 +268,35 @@ export async function streamReply(messages, onDelta, { signal, providerId, model
     if (!finished && buffer.trim()) consumeEvent(buffer);
   } catch (error) {
     if (error?.name === "TimeoutError") throw providerError("The AI provider stream timed out. Please try again.", 504);
+    error.hiraStreamEmitted = emitted;
     throw error;
   } finally {
     if (!finished) { try { await reader.cancel(); } catch { /* Stream may already be closed. */ } }
     reader.releaseLock();
   }
-  if (!fullReply.trim()) throw providerError("The AI provider returned an empty response.");
-  return fullReply.trim();
+  if (!fullReply.trim()) {
+    const error = providerError("The AI provider returned an empty response.");
+    error.hiraStreamEmitted = emitted;
+    throw error;
+  }
+  return { reply: fullReply.trim(), emitted };
+}
+
+export async function streamReplyWithMetadata(messages, onDelta, { signal, providerId, model: selectedModel } = {}) {
+  const configs = getProviderConfigs({ providerId, model: selectedModel });
+  let lastError;
+  for (const config of configs) {
+    try {
+      const result = await streamWithConfig(config, messages, onDelta, signal);
+      return { reply: result.reply, providerId: config.providerId, model: config.model };
+    } catch (error) {
+      lastError = error;
+      if (error.hiraStreamEmitted || !canFallback(error, signal)) throw error;
+    }
+  }
+  throw lastError || providerError("No configured AI provider is available.", 503);
+}
+
+export async function streamReply(messages, onDelta, options = {}) {
+  return (await streamReplyWithMetadata(messages, onDelta, options)).reply;
 }
