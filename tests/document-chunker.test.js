@@ -20,5 +20,5 @@ test("document chunker normalizes line endings and handles a short document", ()
 test("document chunker rejects invalid limits and excessive chunk counts", () => {
   assert.throws(() => chunkDocumentText("text", { chunkSize: 100 }), /limits/);
   const source = "x".repeat(200000);
-  assert.throws(() => chunkDocumentText(source), /too many chunks/i);
+  assert.throws(() => chunkDocumentText(source, { chunkSize: 200, overlap: 0 }), /too many chunks/i);
 });
