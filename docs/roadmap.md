@@ -143,3 +143,5 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [x] Keep private file version history, replacement uploads, and restore previous versions.
 - [x] Preserve extracted text with each historical version and invalidate stale chunks on replacement.
 - [x] Remove the arbitrary per-account file-count cap while retaining per-upload validation.
+
+- [x] Compare extracted text between historical and current document versions with owner-scoped API and side-by-side change preview (tests added, not run).
