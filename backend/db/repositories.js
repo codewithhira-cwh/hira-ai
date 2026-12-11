@@ -684,13 +684,23 @@ export async function renameUserFile({userId,fileId,originalName}) {
      typeof originalName!=="string"||!originalName.trim()||originalName.length>180) {
     throw new TypeError("A valid file name and ID are required.");
   }
-  const result=await db.query(
-    `UPDATE user_files SET original_name=$3
-     WHERE id=$1 AND user_id=$2
-     RETURNING id,original_name,mime_type,file_size,sha256,extraction_status,extracted_chars,created_at`,
-    [fileId,userId,originalName.trim()]
-  );
-  return result.rows[0]||null;
+  const client=await db.connect();
+  try{
+    await client.query("BEGIN");
+    const result=await client.query(
+      `UPDATE user_files SET original_name=$3
+       WHERE id=$1 AND user_id=$2
+       RETURNING id,original_name,mime_type,file_size,sha256,extraction_status,extracted_chars,created_at`,
+      [fileId,userId,originalName.trim()]
+    );
+    if(result.rows[0])await client.query(
+      "UPDATE user_file_versions SET original_name=$3 WHERE file_id=$1 AND user_id=$2 AND storage_key=(SELECT storage_key FROM user_files WHERE id=$1 AND user_id=$2)",
+      [fileId,userId,originalName.trim()]
+    );
+    await client.query("COMMIT");
+    return result.rows[0]||null;
+  }catch(error){await client.query("ROLLBACK");throw error;}
+  finally{client.release();}
 }
 export async function listUserFiles({userId,limit=25}) {
   const db=requireDatabase();const safeLimit=Math.min(Math.max(Number.parseInt(limit,10)||25,1),101);
@@ -835,23 +845,48 @@ export async function saveUserFileExtraction({ userId, fileId, extractedText, ex
      !Number.isInteger(extractedChars)||extractedChars!==extractedText.length) {
     throw new TypeError("Valid extracted document text is required.");
   }
-  const result=await db.query(
-    `UPDATE user_files SET extraction_status='completed',extracted_text=$3,
-       extracted_chars=$4,extracted_at=NOW()
-     WHERE id=$1 AND user_id=$2
-     RETURNING id,original_name,mime_type,file_size,extraction_status,extracted_chars,extracted_at`,
-    [fileId,userId,extractedText,extractedChars]
-  );
-  return result.rows[0]||null;
+  const client=await db.connect();
+  try{
+    await client.query("BEGIN");
+    const result=await client.query(
+      `UPDATE user_files SET extraction_status='completed',extracted_text=$3,
+         extracted_chars=$4,extracted_at=NOW()
+       WHERE id=$1 AND user_id=$2
+       RETURNING id,original_name,mime_type,file_size,extraction_status,extracted_chars,extracted_at,storage_key`,
+      [fileId,userId,extractedText,extractedChars]
+    );
+    const file=result.rows[0];
+    if(file)await client.query(
+      `UPDATE user_file_versions SET extraction_status='completed',extracted_text=$3,
+         extracted_chars=$4,extracted_at=NOW()
+       WHERE file_id=$1 AND user_id=$2 AND storage_key=$5`,
+      [fileId,userId,extractedText,extractedChars,file.storage_key]
+    );
+    await client.query("COMMIT");
+    if(file)delete file.storage_key;
+    return file||null;
+  }catch(error){await client.query("ROLLBACK");throw error;}
+  finally{client.release();}
 }
 export async function markUserFileExtractionFailed({ userId, fileId }) {
   const db=requireDatabase();
-  await db.query(
-    `UPDATE user_files SET extraction_status='failed',extracted_text=NULL,
-       extracted_chars=0,extracted_at=NULL
-     WHERE id=$1 AND user_id=$2`,
-    [fileId,userId]
-  );
+  const client=await db.connect();
+  try{
+    await client.query("BEGIN");
+    const current=await client.query("SELECT storage_key FROM user_files WHERE id=$1 AND user_id=$2",[fileId,userId]);
+    await client.query(
+      `UPDATE user_files SET extraction_status='failed',extracted_text=NULL,
+         extracted_chars=0,extracted_at=NULL WHERE id=$1 AND user_id=$2`,
+      [fileId,userId]
+    );
+    if(current.rows[0])await client.query(
+      `UPDATE user_file_versions SET extraction_status='failed',extracted_text=NULL,
+         extracted_chars=0,extracted_at=NULL WHERE file_id=$1 AND user_id=$2 AND storage_key=$3`,
+      [fileId,userId,current.rows[0].storage_key]
+    );
+    await client.query("COMMIT");
+  }catch(error){await client.query("ROLLBACK");throw error;}
+  finally{client.release();}
 }
 
 
