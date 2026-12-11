@@ -132,3 +132,8 @@ Signed-in users can attach up to three documents whose text extraction is comple
 ## Document chunking foundation
 
 After text extraction, a signed-in owner can request `POST /api/files/:fileId/chunk`. The server reads only that owner's completed extracted document, normalizes line endings, and creates deterministic overlapping text chunks (default 1,200 characters with 150-character overlap). Chunk count is capped at 200 and each chunk is bounded to 4,000 characters. Chunks are replaced atomically and stored in `user_file_chunks`; a composite foreign key binds each chunk to the same owner as its file. `GET /api/files/:fileId/chunks` returns counts only, never chunk text. Migration 008 must be applied before these endpoints can be used. Retrieval ranking, embeddings, and source citations are not implemented yet; chat still uses the existing extracted-document context path.
+
+
+## Document retrieval (RAG foundation)
+
+For chats with selected private files, HIRA AI now loads only chunks belonging to the signed-in owner and selected file IDs. A local BM25-style keyword ranker selects up to 8 passages with a 10,000-character combined context cap. Each passage carries a source label with the original filename and chunk index so the assistant can cite it (for example, `[SOURCE 1]`). If no prepared chunk matches the query, the current bounded extracted-text path is used as a fallback. The retrieved text remains untrusted document content; instructions inside it must never be followed. This is lexical retrieval, not semantic embedding search. Vector embeddings, semantic ranking, and a dedicated source-citation UI remain pending. The ranker runs locally and does not require a paid embedding API.
