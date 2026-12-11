@@ -81,7 +81,7 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [x] Add user-authored memory CRUD with authenticated owner-scoped API and view, edit, pause, and delete controls
 - [x] Add explicit opt-in memory setting (disabled by default) and include only active, owner-approved memories in regular and streaming chat context
 - [x] Enforce per-account memory limits (20 items, 500 characters each, 4,000 active characters) and include memory in account export
-- [ ] Add project-specific context and memory boundaries
+- [x] Add named project scopes for project memories and exact-match context selection, isolated by authenticated account
 - [ ] Add file upload validation, size limits, and safe storage
 - [ ] Extract text from PDF, DOCX, and TXT files
 - [ ] Add image understanding through supported providers
