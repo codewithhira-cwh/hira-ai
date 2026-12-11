@@ -10,13 +10,31 @@
 </head>
 <body>
   <main class="shell">
-    <header class="topbar"><span class="brand-mark">H</span><span>HIRA AI</span><span class="status">FOUNDATION</span></header>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="HIRA AI home"><span class="brand-mark">H</span><span>HIRA AI</span></a>
+      <span class="status" id="api-status">CONNECTING</span>
+    </header>
+
     <section class="hero">
       <p class="eyebrow">YOUR PERSONAL AI ECOSYSTEM</p>
-      <h1>One workspace.<br><span>Many possibilities.</span></h1>
-      <p class="intro">A new AI workspace by CODEWITHHIRA. The first milestone is a reliable chat foundation.</p>
-      <div class="status-card"><span class="pulse"></span><div><strong>Project scaffold is live</strong><p>Frontend and API foundation are connected.</p></div></div>
-      <p class="footnote" id="api-status">Checking API status…</p>
+      <h1>Think bigger.<br><span>Build with AI.</span></h1>
+      <p class="intro">Your AI workspace by CODEWITHHIRA. Ask a question and start building something useful.</p>
+    </section>
+
+    <section class="chat-panel" aria-label="AI chat">
+      <div class="chat-heading">
+        <div><span class="online-dot"></span><strong>HIRA AI Chat</strong></div>
+        <button class="clear-button" id="clear-chat" type="button">New chat</button>
+      </div>
+      <div class="messages" id="messages" aria-live="polite">
+        <div class="message assistant-message"><div class="message-label">HIRA AI</div><p>Hey! I'm ready. What would you like to work on today?</p></div>
+      </div>
+      <form class="composer" id="chat-form">
+        <label class="sr-only" for="prompt">Message HIRA AI</label>
+        <textarea id="prompt" rows="1" maxlength="8000" placeholder="Message HIRA AI…" required></textarea>
+        <button id="send-button" type="submit" aria-label="Send message"><span>Send</span><span aria-hidden="true">↗</span></button>
+      </form>
+      <p class="disclaimer" id="chat-note">AI can make mistakes. Verify important information.</p>
     </section>
     <footer>© 2026 CODEWITHHIRA · HIRA AI</footer>
   </main>
