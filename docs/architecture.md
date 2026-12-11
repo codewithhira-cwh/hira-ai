@@ -160,3 +160,7 @@ The authenticated file manager supports renaming a stored document's display nam
 
 
 Bulk file deletion is available through `POST /api/files/bulk-delete`. The authenticated route accepts 1–25 unique UUIDs, deletes only rows owned by the current account in one database statement, and relies on the composite ownership foreign key to cascade associated chunks. Private disk objects are removed after the database deletion; cleanup failures are reported as a count for operational follow-up. The frontend supports selecting individual files or all listed files and requires confirmation before deletion.
+
+## Knowledge-base collections
+
+Migration 010 adds account-owned collections and an optional collection reference on each private file. Composite ownership constraints prevent a file from being assigned to another account's collection. Authenticated APIs list and create collections, assign or unassign owned files, and delete collections. Collection deletion runs in a transaction: files are first moved to the unfiled state, then the collection is removed; file contents and extracted chunks remain intact. Collection names are unique per account and limited to 80 characters. The file manager exposes collection creation, per-file assignment, and collection deletion. Existing databases must apply migration 010 before using these controls.
