@@ -190,3 +190,25 @@ test("request bodies over one megabyte receive a JSON 413 response", async () =>
   assert.equal(response.status, 413);
   assert.match((await response.json()).error, /1 MB/i);
 });
+
+test("signup and login require a configured database before account operations", async () => {
+  for (const endpoint of ["/api/auth/signup", "/api/auth/login"]) {
+    const response = await fetch(`${baseUrl}${endpoint}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-forwarded-for": "198.51.100.41" },
+      body: JSON.stringify({ email: "sample@example.test", password: "a-long-test-password" })
+    });
+    assert.equal(response.status, 503);
+    assert.match((await response.json()).error, /database is configured/i);
+  }
+});
+
+test("authentication rejects weak signup passwords before database access", async () => {
+  const response = await fetch(`${baseUrl}/api/auth/signup`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-forwarded-for": "198.51.100.42" },
+    body: JSON.stringify({ email: "sample@example.test", password: "short" })
+  });
+  assert.equal(response.status, 400);
+  assert.match((await response.json()).error, /12–128 characters/i);
+});
