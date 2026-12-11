@@ -244,3 +244,68 @@ export async function renameConversation({ userId, conversationId, title }) {
   return result.rows[0] || null;
 }
 
+
+
+const TOKEN_TABLES = Object.freeze({
+  verification: "email_verification_tokens",
+  "password-reset": "password_reset_tokens"
+});
+
+export async function createOneTimeToken({ kind, userId, tokenHash, expiresAt }) {
+  const db = requireDatabase();
+  const table = TOKEN_TABLES[kind];
+  if (!table || !userId || typeof tokenHash !== "string" || !/^[a-f0-9]{64}$/i.test(tokenHash) || !expiresAt) {
+    throw new TypeError("A valid token kind, user, hash, and expiry are required.");
+  }
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(`UPDATE ${table} SET used_at = NOW() WHERE user_id = $1 AND used_at IS NULL`, [userId]);
+    await client.query(`INSERT INTO ${table} (id, user_id, token_hash, expires_at) VALUES ($1, $2, $3, $4)`, [randomUUID(), userId, tokenHash.toLowerCase(), expiresAt]);
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally { client.release(); }
+}
+
+export async function consumeEmailVerificationToken(tokenHash) {
+  const db = requireDatabase();
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN");
+    const found = await client.query(
+      "SELECT id, user_id FROM email_verification_tokens WHERE token_hash = $1 AND used_at IS NULL AND expires_at > NOW() FOR UPDATE",
+      [tokenHash]
+    );
+    if (!found.rows[0]) { await client.query("ROLLBACK"); return false; }
+    await client.query("UPDATE email_verification_tokens SET used_at = NOW() WHERE id = $1", [found.rows[0].id]);
+    await client.query("UPDATE users SET email_verified_at = COALESCE(email_verified_at, NOW()) WHERE id = $1", [found.rows[0].user_id]);
+    await client.query("UPDATE email_verification_tokens SET used_at = NOW() WHERE user_id = $1 AND used_at IS NULL", [found.rows[0].user_id]);
+    await client.query("COMMIT");
+    return true;
+  } catch (error) { await client.query("ROLLBACK"); throw error; }
+  finally { client.release(); }
+}
+
+export async function consumePasswordResetToken({ tokenHash, passwordHash }) {
+  const db = requireDatabase();
+  if (typeof passwordHash !== "string" || !passwordHash.startsWith("scrypt$")) throw new TypeError("A valid password hash is required.");
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN");
+    const found = await client.query(
+      "SELECT id, user_id FROM password_reset_tokens WHERE token_hash = $1 AND used_at IS NULL AND expires_at > NOW() FOR UPDATE",
+      [tokenHash]
+    );
+    if (!found.rows[0]) { await client.query("ROLLBACK"); return false; }
+    const { id, user_id: userId } = found.rows[0];
+    await client.query("UPDATE password_reset_tokens SET used_at = NOW() WHERE id = $1", [id]);
+    await client.query("UPDATE password_reset_tokens SET used_at = NOW() WHERE user_id = $1 AND used_at IS NULL", [userId]);
+    await client.query("UPDATE users SET password_hash = $2 WHERE id = $1", [userId, passwordHash]);
+    await client.query("UPDATE sessions SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL", [userId]);
+    await client.query("COMMIT");
+    return true;
+  } catch (error) { await client.query("ROLLBACK"); throw error; }
+  finally { client.release(); }
+}
