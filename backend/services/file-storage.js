@@ -3,7 +3,6 @@ import { chmod, mkdir, readFile, unlink } from "node:fs/promises";
 import path from "node:path";
 import multer from "multer";
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
-export const MAX_FILES_PER_ACCOUNT = 25;
 const TYPES = Object.freeze({ ".pdf":"application/pdf", ".docx":"application/vnd.openxmlformats-officedocument.wordprocessingml.document", ".txt":"text/plain" });
 export function getPrivateFileDirectory() { return path.resolve(process.env.FILE_STORAGE_DIR || path.join(process.cwd(),"var","private-files")); }
 export function safeOriginalName(value) {
