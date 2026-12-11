@@ -95,3 +95,8 @@ Set `AI_FALLBACK_ORDER` to a comma-separated list of provider IDs from `AI_PROVI
 ## Side-by-side model comparison
 
 `POST /api/chat/compare` accepts one user prompt and two or three distinct provider/model selections. The backend validates each pair against the server registry and runs each selected model independently without automatic fallback, so a failed model is shown as an individual error instead of silently comparing a substitute. The response includes each actual provider/model and either its answer or a safe error. The web client offers a Compare action beside the model picker and renders results as separate cards. This makes up to three upstream generation requests for one comparison; use only with providers that are already configured. API credentials remain server-side.
+
+
+## Custom OpenAI-compatible providers
+
+A custom provider is added by an administrator in the server-side `AI_PROVIDERS_JSON` registry with a unique provider ID, display name, documented HTTPS API base URL, a secret environment-variable name, and one or more model IDs/labels. The actual key is stored separately in the host's secret settings. HIRA AI appends `/chat/completions` to the configured base URL and uses the standard OpenAI-compatible request/streaming format. The provider appears in `GET /api/models` and the model picker only as a name, models, protocol, and configured status; its base URL and key are not sent to browsers. Remote HTTP, embedded URL credentials, query strings, and fragments are rejected. This is administrator-managed configuration, not a user-facing API-key form; per-user encrypted provider credentials require a separate vault and key-management design.
