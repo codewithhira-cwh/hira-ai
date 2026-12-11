@@ -21,7 +21,7 @@
 4. Repository queries include that user ID for every conversation/message operation. A conversation owned by another account is returned as not found.
 5. Mutation requests with an `Origin` header must match the request's exact origin.
 
-Endpoints: `GET/POST /api/conversations`, `GET/POST /api/conversations/:id/messages`, `PATCH/DELETE /api/conversations/:id`. The browser has Login/Create account UI and restores the current session with `GET /api/auth/me`. The stateless `/api/chat` generation endpoint does not persist history; cloud history UI and message synchronization remain pending.
+Endpoints: `GET/POST /api/conversations`, `GET/POST /api/conversations/:id/messages`, `PATCH/DELETE /api/conversations/:id`. The browser has Login/Create account UI and restores the current session with `GET /api/auth/me`. Signed-in sessions load the user's cloud conversation list, fetch messages when a conversation is opened, append user and assistant messages, and delete cloud conversations. Guests continue using local browser storage. The stateless `/api/chat` generation endpoint remains separate from persistence. PostgreSQL must still be provisioned, migrated, and connected before cloud persistence works in a deployed environment.
 
 ## Chat request flow
 
@@ -52,7 +52,7 @@ Repository methods use parameterized SQL. Conversation/message reads and deletes
 ## Security and production gaps
 
 - The current per-IP rate limiter is in-memory and resets on restart; replace it with a shared store for production.
-- Signup/login/logout routes, scrypt password hashing, and database-backed session middleware are implemented. Sessions use random tokens stored as SHA-256 hashes and HttpOnly SameSite cookies. Conversation/history routes are authenticated and owner-scoped. Remaining: connect the frontend login/history UI, decide whether AI generation should require login, add email verification/reset delivery, and stronger distributed abuse controls.
+- Signup/login/logout routes, scrypt password hashing, and database-backed session middleware are implemented. Sessions use random tokens stored as SHA-256 hashes and HttpOnly SameSite cookies. Conversation/history routes are authenticated and owner-scoped. Remaining: synchronize edits/regeneration cleanly with stored messages, decide whether AI generation should require login, add email verification/reset delivery, and stronger distributed abuse controls.
 - Session and one-time-token tables store token hashes, not raw bearer tokens.
 - Configure secrets in the deployment platform, not in the repository.
 - Provider errors are sanitized before returning to the browser.
