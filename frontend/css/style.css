@@ -254,3 +254,10 @@ body[data-theme="light"] .source-citation{color:#3158a8;background:#3158a812;bor
 .source-card small{font-size:10px;color:var(--muted)}
 .source-card p{margin:2px 0 0;font-size:12px;line-height:1.55;color:var(--text);opacity:.86;white-space:pre-wrap;overflow-wrap:anywhere}
 body[data-theme="light"] .source-card{background:#fff;border-color:#00000020}
+
+
+.source-card summary{cursor:pointer;list-style:none}
+.source-card summary::-webkit-details-marker{display:none}
+.source-open-button{justify-self:start;padding:7px 10px;border:1px solid var(--border);border-radius:8px;background:transparent;color:var(--text);font-size:11px}
+.source-open-button:disabled{opacity:.55;cursor:default}
+.source-full-document{max-height:360px;overflow:auto;margin:5px 0 0;padding:12px;border-radius:8px;background:#111;color:#ddd;font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
