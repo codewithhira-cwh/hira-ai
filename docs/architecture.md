@@ -146,7 +146,7 @@ HIRA AI can optionally create semantic vectors through an Ollama service running
 
 ## Chat source citation display
 
-Assistant messages render inline `[SOURCE n]` labels as styled, accessible citation markers. The marker refers to a passage label inserted into the untrusted document context by the backend. It is not currently a clickable link or a verified page-level citation: structured source metadata, document preview navigation, and page numbers remain future work.
+Assistant messages render inline `[SOURCE n]` labels as styled, accessible citation markers. For document-backed regular and streaming chats, the backend also returns structured source metadata: source number, owner-selected file ID, sanitized original filename, chunk number when available, retrieval method, and a bounded passage preview. Streaming sends this metadata as its own NDJSON record before text deltas; the web client renders source cards beneath the answer using text-only DOM nodes. If prepared chunks are unavailable, bounded extracted-document fallback entries are shown instead. The current PDF/DOCX/TXT extraction pipeline does not preserve page coordinates, so these are chunk/document references rather than page-verified citations. Source cards are display-only; a dedicated document preview/navigation action remains future work.
 
 
 ## Retrieval evaluation framework
