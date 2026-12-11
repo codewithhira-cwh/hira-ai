@@ -5,12 +5,43 @@ const sendButton = document.querySelector("#send-button");
 const messagesEl = document.querySelector("#messages");
 const chatNote = document.querySelector("#chat-note");
 
+const THEME_STORAGE_KEY = "hira-ai-theme-v1";
+const themeToggle = document.querySelector("#theme-toggle");
+const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+
+function applyTheme(theme) {
+  const selected = theme === "light" ? "light" : "dark";
+  document.body.dataset.theme = selected;
+  if (themeColorMeta) themeColorMeta.content = selected === "light" ? "#f7f7f8" : "#212121";
+  if (themeToggle) {
+    const lightMode = selected === "light";
+    themeToggle.textContent = lightMode ? "☾" : "☼";
+    themeToggle.title = lightMode ? "Switch to dark mode" : "Switch to light mode";
+    themeToggle.setAttribute("aria-label", themeToggle.title);
+    themeToggle.setAttribute("aria-pressed", String(lightMode));
+  }
+}
+
+let currentTheme = "dark";
+try {
+  currentTheme = localStorage.getItem(THEME_STORAGE_KEY) === "light" ? "light" : "dark";
+} catch { /* Use dark mode when storage is unavailable. */ }
+applyTheme(currentTheme);
+
+themeToggle?.addEventListener("click", () => {
+  currentTheme = currentTheme === "dark" ? "light" : "dark";
+  applyTheme(currentTheme);
+  try { localStorage.setItem(THEME_STORAGE_KEY, currentTheme); } catch { /* Theme still changes for this page. */ }
+});
+
+
 const history = [];
 let isSending = false;
 let activeController = null;
 let activeReader = null;
 let generationId = 0;
-let lastUserPrompt = "";\nlet currentConversationId = null;
+let lastUserPrompt = "";
+let currentConversationId = null;
 const recentChatsEl = document.querySelector("#recent-chats");
 const CHAT_STORAGE_KEY = "hira-ai-conversations-v1";
 
@@ -340,7 +371,8 @@ function addAssistantActions(article, promptForThisAnswer) {
     const userArticle = messagesEl.children[answerIndex - 1];
     const historyIndex = userArticle?.dataset.historyIndex;
     if (historyIndex === undefined) return;
-    history.splice(Number(historyIndex) + 1);\n    persistCurrentConversation();
+    history.splice(Number(historyIndex) + 1);
+    persistCurrentConversation();
     let next = article.nextElementSibling;
     while (next) {
       const current = next;
@@ -577,4 +609,5 @@ document.querySelector("#sidebar-open")?.addEventListener("click", openSidebar);
 document.querySelector("#sidebar-close")?.addEventListener("click", closeSidebar);
 sidebarScrim?.addEventListener("click", closeSidebar);
 document.querySelector("#side-new-chat")?.addEventListener("click", () => { startNewChat(); closeSidebar(); });
-renderRecentChats();\ncheckApi();
+renderRecentChats();
+checkApi();
