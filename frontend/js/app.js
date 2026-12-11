@@ -873,7 +873,7 @@ async function sendMessage(content, { retry = false } = {}) {
     const response = await fetch("/api/chat/stream", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: history, providerId: selectedProviderId || undefined, model: selectedModelId || undefined }),
+      body: JSON.stringify({ messages: history, providerId: selectedProviderId || undefined, model: selectedModelId || undefined, useAccountCredential: document.querySelector("#use-account-provider")?.checked === true }),
       signal: activeController.signal
     });
     if (!response.ok) {
@@ -1063,6 +1063,10 @@ checkApi();
 const compareModelsButton = document.querySelector("#compare-models");
 
 async function compareAvailableModels() {
+  if (document.querySelector("#use-account-provider")?.checked) {
+    chatNote.textContent = "Model comparison abhi personal saved credentials support nahi karta. Account credential mode off karo."; 
+    return;
+  }
   const prompt = promptInput.value.trim();
   if (!prompt) {
     chatNote.textContent = "Comparison ke liye pehle message box mein prompt likho.";
