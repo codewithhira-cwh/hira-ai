@@ -64,3 +64,18 @@ body[data-theme="light"] .memory-item{border-color:#00000020}
 .memory-manager #memory-project-context{margin:5px 0 8px}
 .memory-manager #memory-project-name[hidden]{display:none}
 body[data-theme="light"] .memory-manager #memory-project-name,body[data-theme="light"] .memory-manager #memory-project-context{background:#fff;color:#222;border-color:#00000025}
+
+/* Private account file manager */
+.file-manager{margin:18px 0;padding:16px;border:1px solid #ffffff20;border-radius:12px;background:#ffffff05}
+.file-manager h3{margin:0 0 8px;font-size:15px}
+.file-manager>p{font-size:12px;line-height:1.5;opacity:.72}
+.file-manager input[type=file]{box-sizing:border-box;width:100%;padding:10px;border:1px solid #ffffff25;border-radius:8px;background:#202020;color:inherit}
+.file-manager .account-settings-form{display:grid;gap:9px}
+.file-list{display:grid;gap:9px;margin-top:14px}
+.file-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px;border:1px solid #ffffff1b;border-radius:9px;overflow-wrap:anywhere}
+.file-item>div{display:grid;gap:5px;min-width:0}
+.file-item b{font-size:13px;overflow-wrap:anywhere}
+.file-item small{font-size:11px;opacity:.65}
+.file-delete{flex:none;border:1px solid #b85a5a66;border-radius:7px;background:transparent;color:#e89b9b;padding:6px 9px;font-size:12px}
+body[data-theme="light"] .file-manager input[type=file]{background:#fff;color:#222;border-color:#00000025}
+body[data-theme="light"] .file-item{border-color:#00000020}
