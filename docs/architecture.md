@@ -70,3 +70,8 @@ The auth API supports one-time email verification and password-reset tokens. Onl
 ## Profile and account security
 
 Signed-in users can update their display name through `PATCH /api/auth/profile`. Password changes use `POST /api/auth/change-password`, require the current password and a new password of at least 12 characters, and revoke all existing sessions before issuing a fresh session to the current browser. Email address changes, account deletion, and account data export remain future work.
+
+
+## Account data export and deletion
+
+`GET /api/auth/export` returns a signed-in user's profile, conversations, and messages as a downloadable JSON document. It excludes password hashes, session tokens, and one-time token records. `DELETE /api/auth/account` requires the current password and the exact confirmation phrase `DELETE MY ACCOUNT`; the database deletes the user row in a transaction, and foreign-key cascades remove sessions, conversations, messages, and account tokens. The browser adds a second confirmation prompt. Account deletion is permanent.
