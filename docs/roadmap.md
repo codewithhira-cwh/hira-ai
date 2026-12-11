@@ -16,7 +16,7 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [x] Add stop-generation and client-disconnect cancellation
 - [x] Enforce provider request/stream timeouts
 - [x] Handle provider connection, authentication, rate-limit, empty-response, and malformed-response errors
-- [ ] Add automated provider-adapter tests with mocked upstream responses
+- [x] Add automated provider-adapter tests with mocked upstream responses (generation, provider rate limit, SSE parsing, insecure URL rejection, empty stream)
 - [ ] Configure a provider securely on a hosted backend (guardian assistance required for any account or billing setup)
 - [ ] Run end-to-end tests with a configured provider
 - [ ] Add persistent conversation storage (database phase)
