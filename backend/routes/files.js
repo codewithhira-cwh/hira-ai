@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { createUserFile, listUserFiles, getUserFile, deleteUserFile, saveUserFileExtraction, markUserFileExtractionFailed, getExtractedUserFileForChunking, replaceUserFileChunks, getUserFileChunkSummary } from "../db/repositories.js";
 import { extractDocumentText } from "../services/document-extractor.js";
 import { chunkDocumentText } from "../services/document-chunker.js";
+import { createLocalEmbeddings, isLocalEmbeddingConfigured } from "../services/local-embeddings.js";
 import { requireAuth, requireSameOrigin } from "../middleware/require-auth.js";
 import { uploadUserFile, validateStoredUpload, discardUpload, safeOriginalName, removeStoredUpload, MAX_FILES_PER_ACCOUNT } from "../services/file-storage.js";
 const router = Router();
@@ -62,13 +63,20 @@ router.post("/:fileId/chunk",async(req,res)=>{
     const file=await getExtractedUserFileForChunking({userId:req.user.id,fileId:req.params.fileId});
     if(!file)return res.status(404).json({error:"Extracted file not found. Extract this file first."});
     const chunks=chunkDocumentText(file.extracted_text);
+    let embeddingModel=null;
+    if(isLocalEmbeddingConfigured()) {
+      try {
+        const embedded=await createLocalEmbeddings(chunks.map((chunk)=>chunk.content));
+        if(embedded) { embeddingModel=embedded.model; chunks.forEach((chunk,index)=>{chunk.embedding=embedded.vectors[index];chunk.embeddingModel=embedded.model;}); }
+      } catch(error) { console.warn("[HIRA AI local embeddings unavailable]",error.message); }
+    }
     const result=await replaceUserFileChunks({userId:req.user.id,fileId:file.id,chunks});
-    return res.set("Cache-Control","no-store").json({ok:true,fileId:file.id,originalName:file.original_name,...result});
+    return res.set("Cache-Control","no-store").json({ok:true,fileId:file.id,originalName:file.original_name,...result,embeddingStatus:embeddingModel?"ready":"unavailable",embeddingModel});
   } catch(error) {
     if(error.code==="TOO_MANY_DOCUMENT_CHUNKS")return res.status(413).json({error:error.message});
     if([400,404].includes(error.status))return res.status(error.status).json({error:error.message});
     console.error("[HIRA AI document chunking]",error.message);
-    return res.status(503).json({error:"Document chunking failed. Check database migration 008."});
+    return res.status(503).json({error:"Document chunking failed. Check database migrations 008 and 009."});
   }
 });
 router.get("/:fileId/chunks",async(req,res)=>{
