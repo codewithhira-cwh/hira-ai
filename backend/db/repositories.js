@@ -679,3 +679,68 @@ export async function markUserFileExtractionFailed({ userId, fileId }) {
     [fileId,userId]
   );
 }
+
+
+export async function getExtractedUserFileForChunking({ userId, fileId }) {
+  const db = requireDatabase();
+  const result = await db.query(
+    `SELECT id, original_name, extracted_text, extracted_chars, extraction_status
+     FROM user_files
+     WHERE id = $1 AND user_id = $2 AND extraction_status = 'completed'
+       AND extracted_text IS NOT NULL
+     LIMIT 1`,
+    [fileId, userId]
+  );
+  return result.rows[0] || null;
+}
+
+export async function replaceUserFileChunks({ userId, fileId, chunks }) {
+  const db = requireDatabase();
+  if (!userId || !fileId || !Array.isArray(chunks) || chunks.length < 1 || chunks.length > 200 ||
+      !chunks.every((chunk, index) => chunk && chunk.chunkIndex === index &&
+        typeof chunk.content === "string" && chunk.content.trim().length > 0 &&
+        chunk.content.length <= 4000 && chunk.charCount === chunk.content.length)) {
+    throw new TypeError("A valid bounded list of document chunks is required.");
+  }
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN");
+    const owner = await client.query(
+      `SELECT id FROM user_files
+       WHERE id = $1 AND user_id = $2 AND extraction_status = 'completed'
+       FOR UPDATE`,
+      [fileId, userId]
+    );
+    if (!owner.rows[0]) {
+      const error = new Error("Extracted file not found for this account.");
+      error.status = 404;
+      throw error;
+    }
+    await client.query("DELETE FROM user_file_chunks WHERE file_id = $1 AND user_id = $2", [fileId, userId]);
+    for (const chunk of chunks) {
+      await client.query(
+        `INSERT INTO user_file_chunks (id, file_id, user_id, chunk_index, content, char_count)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [randomUUID(), fileId, userId, chunk.chunkIndex, chunk.content, chunk.charCount]
+      );
+    }
+    await client.query("COMMIT");
+    return { fileId, chunkCount: chunks.length, totalChars: chunks.reduce((sum, chunk) => sum + chunk.charCount, 0) };
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function getUserFileChunkSummary({ userId, fileId }) {
+  const db = requireDatabase();
+  const result = await db.query(
+    `SELECT count(*)::int AS chunk_count, COALESCE(sum(char_count), 0)::int AS total_chars
+     FROM user_file_chunks
+     WHERE user_id = $1 AND file_id = $2`,
+    [userId, fileId]
+  );
+  return result.rows[0] || { chunk_count: 0, total_chars: 0 };
+}
