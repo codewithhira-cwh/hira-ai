@@ -89,3 +89,24 @@ test("chat endpoint enforces its per-IP request limit", async () => {
   });
   assert.equal(limited.status, 429);
 });
+
+
+test("stream endpoint validates requests before opening a stream", async () => {
+  const response = await fetch(`${baseUrl}/api/chat/stream`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-forwarded-for": "198.51.100.21" },
+    body: JSON.stringify({ messages: [{ role: "user", content: "   " }] })
+  });
+  assert.equal(response.status, 400);
+  assert.match((await response.json()).error, /valid user\/assistant/i);
+});
+
+test("stream endpoint reports missing provider configuration before streaming", async () => {
+  const response = await fetch(`${baseUrl}/api/chat/stream`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-forwarded-for": "198.51.100.22" },
+    body: JSON.stringify({ messages: [{ role: "user", content: "Hello" }] })
+  });
+  assert.equal(response.status, 503);
+  assert.match((await response.json()).error, /not configured/i);
+});
