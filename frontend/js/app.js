@@ -24,7 +24,74 @@ function addMessage(role, content) {
   return article;
 }
 
-function addAssistantActions(article) {
+function addUserActions(article, historyIndex) {
+  const actions = document.createElement("div");
+  actions.className = "message-actions";
+
+  const editButton = document.createElement("button");
+  editButton.type = "button";
+  editButton.textContent = "Edit";
+  editButton.addEventListener("click", () => {
+    if (isSending || article.querySelector(".message-editor")) return;
+
+    const body = article.querySelector("p");
+    if (!body || !history[historyIndex]) return;
+
+    const editor = document.createElement("div");
+    editor.className = "message-editor";
+    const textarea = document.createElement("textarea");
+    textarea.rows = 2;
+    textarea.maxLength = 8000;
+    textarea.value = history[historyIndex].content;
+    textarea.setAttribute("aria-label", "Edit your message");
+
+    const editorActions = document.createElement("div");
+    editorActions.className = "editor-actions";
+    const cancelButton = document.createElement("button");
+    cancelButton.type = "button";
+    cancelButton.textContent = "Cancel";
+    const saveButton = document.createElement("button");
+    saveButton.type = "button";
+    saveButton.textContent = "Save & submit";
+    saveButton.className = "editor-save";
+
+    cancelButton.addEventListener("click", () => editor.remove());
+    saveButton.addEventListener("click", () => {
+      const updatedPrompt = textarea.value.trim();
+      if (!updatedPrompt || isSending) {
+        textarea.focus();
+        return;
+      }
+
+      history[historyIndex].content = updatedPrompt;
+      history.splice(historyIndex + 1);
+      lastUserPrompt = updatedPrompt;
+
+      let next = article.nextElementSibling;
+      while (next) {
+        const current = next;
+        next = next.nextElementSibling;
+        current.remove();
+      }
+
+      body.textContent = updatedPrompt;
+      editor.remove();
+      actions.remove();
+      addUserActions(article, historyIndex);
+      sendMessage(updatedPrompt, { retry: true });
+    });
+
+    editorActions.append(cancelButton, saveButton);
+    editor.append(textarea, editorActions);
+    actions.before(editor);
+    textarea.focus();
+  });
+
+  actions.append(editButton);
+  article.append(actions);
+}
+
+function addAssistantActions(article, promptForThisAnswer) {
   const actions = document.createElement("div");
   actions.className = "message-actions";
 
@@ -48,11 +115,21 @@ function addAssistantActions(article) {
   regenerateButton.type = "button";
   regenerateButton.textContent = "Regenerate";
   regenerateButton.addEventListener("click", () => {
-    if (isSending || !lastUserPrompt) return;
-    const lastHistoryMessage = history.at(-1);
-    if (lastHistoryMessage?.role === "assistant") history.pop();
+    if (isSending || !promptForThisAnswer) return;
+    const answerIndex = Array.from(messagesEl.children).indexOf(article);
+    const userArticle = messagesEl.children[answerIndex - 1];
+    const historyIndex = userArticle?.dataset.historyIndex;
+    if (historyIndex === undefined) return;
+    history.splice(Number(historyIndex) + 1);
+    let next = article.nextElementSibling;
+    while (next) {
+      const current = next;
+      next = next.nextElementSibling;
+      current.remove();
+    }
     article.remove();
-    sendMessage(lastUserPrompt, { retry: true });
+    lastUserPrompt = promptForThisAnswer;
+    sendMessage(promptForThisAnswer, { retry: true });
   });
   actions.append(regenerateButton);
   article.append(actions);
@@ -88,8 +165,11 @@ async function sendMessage(content, { retry = false } = {}) {
   if (!content || isSending) return;
   if (!retry) {
     lastUserPrompt = content;
+    const historyIndex = history.length;
     history.push({ role: "user", content });
-    addMessage("user", content);
+    const userArticle = addMessage("user", content);
+    userArticle.dataset.historyIndex = String(historyIndex);
+    addUserActions(userArticle, historyIndex);
   }
   setBusy(true);
   activeController = new AbortController();
@@ -106,6 +186,7 @@ async function sendMessage(content, { retry = false } = {}) {
       const data = await response.json().catch(() => ({}));
       throw new Error(data.error || "Request failed");
     }
+    if (!response.body) throw new Error("Streaming is not supported by this connection.");
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
@@ -126,6 +207,7 @@ async function sendMessage(content, { retry = false } = {}) {
         }
       }
     }
+    buffer += decoder.decode();
     if (buffer.trim()) {
       const data = JSON.parse(buffer);
       if (data.error) throw new Error(data.error);
@@ -134,18 +216,22 @@ async function sendMessage(content, { retry = false } = {}) {
     answer.querySelector("p").textContent = received || "Generation stopped.";
     if (received.trim()) {
       history.push({ role: "assistant", content: received.trim() });
-      addAssistantActions(answer);
-    } else if (!received) history.pop();
+      addAssistantActions(answer, lastUserPrompt || content);
+    } else {
+      answer.remove();
+    }
   } catch (error) {
     if (error.name === "AbortError") {
       answer.querySelector("p").textContent = received || "Generation stopped.";
       if (received.trim()) {
         history.push({ role: "assistant", content: received.trim() });
-        addAssistantActions(answer);
-      } else history.pop();
+        addAssistantActions(answer, lastUserPrompt || content);
+      } else {
+        answer.remove();
+      }
     } else {
       answer.querySelector("p").textContent = error.message || "Could not reach HIRA AI. Please try again.";
-      history.pop();
+      if (!retry) history.pop();
     }
   } finally {
     activeController = null;
@@ -170,6 +256,7 @@ form.addEventListener("submit", (event) => {
 function startNewChat() {
   if (isSending) activeController?.abort();
   history.length = 0;
+  lastUserPrompt = "";
   messagesEl.replaceChildren();
   addMessage("assistant", "New conversation started. What shall we build?");
   promptInput.focus();
