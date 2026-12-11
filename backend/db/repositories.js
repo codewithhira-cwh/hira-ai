@@ -690,6 +690,19 @@ export async function deleteUserFile({userId,fileId}) {
   const db=requireDatabase();const result=await db.query("DELETE FROM user_files WHERE id=$1 AND user_id=$2 RETURNING storage_key",[fileId,userId]);return result.rows[0]||null;
 }
 
+export async function deleteUserFiles({userId,fileIds}) {
+  const db=requireDatabase();
+  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if(!userId||!Array.isArray(fileIds)||fileIds.length<1||fileIds.length>25||
+     !fileIds.every(id=>typeof id==="string"&&uuid.test(id))||new Set(fileIds).size!==fileIds.length) {
+    throw new TypeError("Select between 1 and 25 unique valid files.");
+  }
+  const result=await db.query(
+    "DELETE FROM user_files WHERE user_id=$1 AND id=ANY($2::uuid[]) RETURNING id,storage_key",
+    [userId,fileIds]
+  );
+  return result.rows;
+}
 export async function listUserFileStorageKeys({ userId }) {
   const db=requireDatabase();
   const result=await db.query("SELECT storage_key FROM user_files WHERE user_id=$1",[userId]);
