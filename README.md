@@ -47,7 +47,7 @@ The PostgreSQL layer is optional until a database is provisioned.
 
 Migrations are numbered SQL files under `database/migrations/`. Applied migrations are recorded in `schema_migrations`; do not edit an applied migration—add the next numbered file instead. The migration runner uses an advisory lock and applies each migration transactionally.
 
-Repository functions are in `backend/db/repositories.js`. They use parameterized SQL and require the owning user ID for conversation/message operations. Authentication routes are not yet connected, so the repositories are not exposed as public API endpoints.
+Repository functions are in `backend/db/repositories.js`. They use parameterized SQL and require the owning user ID for conversation/message operations. Authentication endpoints are now connected. The chat API is not yet protected by the session middleware; that integration is a separate next step.
 
 Never paste database URLs or passwords into ChatGPT, issues, or GitHub commits. Any paid hosting or account setup should be handled with a parent/guardian.
 
@@ -63,6 +63,10 @@ To enable AI chat, configure `AI_BASE_URL`, `AI_API_KEY`, and `AI_MODEL` in the 
 
 - `GET /api/health` — service health and provider/database configuration status
 - `GET /api/health/database` — PostgreSQL connectivity status
+- `POST /api/auth/signup` — create an account (database required)
+- `POST /api/auth/login` — sign in and receive an HttpOnly session cookie
+- `GET /api/auth/me` — get the signed-in account
+- `POST /api/auth/logout` — revoke the current session
 - `POST /api/chat` — body: `{"messages":[{"role":"user","content":"Hello"}]}`
 
 Chat requests accept user/assistant messages, retain only the latest 20 messages, and enforce message-size and basic rate limits. The in-memory rate limit is a starter safeguard, not production-grade abuse protection.
