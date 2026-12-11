@@ -41,7 +41,7 @@ async function sendVerification(user) {
   const { token, tokenHash } = createOneTimeSecret();
   await createOneTimeToken({ kind: "verification", userId: user.id, tokenHash, expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000) });
   if (!process.env.APP_BASE_URL) return false;
-  const link = new URL("/verify-email?token=" + encodeURIComponent(token), process.env.APP_BASE_URL).toString();
+  const link = new URL("/verify-email.html?token=" + encodeURIComponent(token), process.env.APP_BASE_URL).toString();
   return sendAccountEmail({ to: user.email, subject: "Verify your HIRA AI email", text: "Verify your HIRA AI email within 24 hours: " + link });
 }
 
@@ -227,7 +227,8 @@ router.get("/me", databaseRequired, async (req, res) => {
         id: session.user_id,
         email: session.email,
         displayName: session.display_name,
-        status: session.status
+        status: session.status,
+        emailVerifiedAt: session.email_verified_at
       }
     });
   } catch (error) {
@@ -287,7 +288,7 @@ router.post("/forgot-password", allowRequest, databaseRequired, async (req, res)
       const { token, tokenHash } = createOneTimeSecret();
       await createOneTimeToken({ kind: "password-reset", userId: user.id, tokenHash, expiresAt: new Date(Date.now() + 30 * 60 * 1000) });
       if (process.env.APP_BASE_URL) {
-        const link = new URL("/reset-password?token=" + encodeURIComponent(token), process.env.APP_BASE_URL).toString();
+        const link = new URL("/reset-password.html?token=" + encodeURIComponent(token), process.env.APP_BASE_URL).toString();
         try { await sendAccountEmail({ to: user.email, subject: "Reset your HIRA AI password", text: "This reset link expires in 30 minutes: " + link }); }
         catch (mailError) { console.error("[HIRA AI password email]", mailError.message); }
       }
