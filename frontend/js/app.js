@@ -1140,20 +1140,21 @@ compareModelsButton?.addEventListener("click", compareAvailableModels);
 async function loadProviderModels() {
   if (!modelSelect) return;
   try {
-    const response = await fetch("/api/models", { headers: { Accept: "application/json" } });
+    const response = await fetch(signedInUser ? "/api/models/account" : "/api/models", { credentials: "same-origin", headers: { Accept: "application/json" } });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Could not load models.");
     const providers = Array.isArray(data.providers) ? data.providers : [];
-    availableProviderModels = providers.filter((provider) => provider.configured).flatMap((provider) => (provider.models || []).map((model) => ({ providerId: provider.id, providerName: provider.name, model: model.id, modelName: model.name })));
+    availableProviderModels = providers.filter((provider) => provider.available ?? provider.configured).flatMap((provider) => (provider.models || []).map((model) => ({ providerId: provider.id, providerName: provider.name, model: model.id, modelName: model.name })));
     modelSelect.replaceChildren();
     for (const provider of providers) {
       const group = document.createElement("optgroup");
-      group.label = provider.name + (provider.configured ? "" : " · Not configured");
+      const available = provider.available ?? provider.configured;
+      group.label = provider.name + (available ? (provider.accountConfigured ? " · Personal key" : "") : " · Not configured");
       for (const model of provider.models || []) {
         const option = document.createElement("option");
         option.value = provider.id + "::" + model.id;
-        option.textContent = model.name + (provider.configured ? "" : " · unavailable");
-        option.disabled = !provider.configured;
+        option.textContent = model.name + (available ? "" : " · unavailable");
+        option.disabled = !available;
         option.dataset.providerId = provider.id;
         option.dataset.modelId = model.id;
         group.append(option);
@@ -1178,6 +1179,8 @@ async function loadProviderModels() {
     modelSelect.disabled = true;
   }
 }
+
+document.addEventListener("hira-auth-changed", () => loadProviderModels());
 
 modelSelect?.addEventListener("change", () => {
   const option = modelSelect.selectedOptions[0];
