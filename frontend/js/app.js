@@ -8,6 +8,8 @@ const chatNote = document.querySelector("#chat-note");
 const history = [];
 let isSending = false;
 let activeController = null;
+let activeReader = null;
+let generationId = 0;
 let lastUserPrompt = "";
 
 function appendInlineMarkdown(parent, source) {
@@ -320,6 +322,7 @@ async function checkApi() {
 
 async function sendMessage(content, { retry = false } = {}) {
   if (!content || isSending) return;
+  const requestId = ++generationId;
   if (!retry) {
     lastUserPrompt = content;
     const historyIndex = history.length;
@@ -345,10 +348,15 @@ async function sendMessage(content, { retry = false } = {}) {
     }
     if (!response.body) throw new Error("Streaming is not supported by this connection.");
     const reader = response.body.getReader();
+    activeReader = reader;
     const decoder = new TextDecoder();
     let buffer = "";
     while (true) {
       const { value, done } = await reader.read();
+      if (requestId !== generationId) {
+        await reader.cancel().catch(() => {});
+        return;
+      }
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split("\n");
@@ -364,6 +372,7 @@ async function sendMessage(content, { retry = false } = {}) {
         }
       }
     }
+    if (requestId !== generationId) return;
     buffer += decoder.decode();
     if (buffer.trim()) {
       const data = JSON.parse(buffer);
@@ -379,6 +388,7 @@ async function sendMessage(content, { retry = false } = {}) {
       answer.remove();
     }
   } catch (error) {
+    if (requestId !== generationId) return;
     if (error.name === "AbortError") {
       if (received) renderMarkdown(answer.querySelector(".message-content"), received);
       else answer.querySelector(".message-content").textContent = "Generation stopped.";
@@ -393,16 +403,21 @@ async function sendMessage(content, { retry = false } = {}) {
       // Keep the user prompt in history so it can be edited or retried after an error.
     }
   } finally {
-    activeController = null;
-    setBusy(false);
-    promptInput.focus();
-    messagesEl.scrollTop = messagesEl.scrollHeight;
+    if (requestId === generationId) {
+      activeReader = null;
+      activeController = null;
+      setBusy(false);
+      promptInput.focus();
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
   }
 }
 
 form.addEventListener("submit", (event) => {
   event.preventDefault();
   if (isSending) {
+    sendButton.disabled = true;
+    activeReader?.cancel().catch(() => {});
     activeController?.abort();
     return;
   }
@@ -413,7 +428,14 @@ form.addEventListener("submit", (event) => {
 });
 
 function startNewChat() {
-  if (isSending) activeController?.abort();
+  generationId++;
+  if (isSending) {
+    activeReader?.cancel().catch(() => {});
+    activeController?.abort();
+  }
+  activeReader = null;
+  activeController = null;
+  setBusy(false);
   history.length = 0;
   lastUserPrompt = "";
   messagesEl.replaceChildren();
