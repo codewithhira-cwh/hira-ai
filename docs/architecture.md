@@ -85,3 +85,8 @@ The backend exposes `GET /api/models` with provider and model labels plus config
 ## Native provider protocols
 
 The registry supports three protocol values: `openai-compatible`, `gemini`, and `anthropic`. Gemini uses the Generative Language `generateContent` / `streamGenerateContent?alt=sse` endpoints and sends its key in the `x-goog-api-key` header. Claude uses the Anthropic Messages API with `x-api-key` and the required version header; streaming text is read from `content_block_delta` SSE events. Provider selection and model IDs must match the server registry. Gemini and Anthropic base URLs default to their official API hosts; only server-side environment variables hold credentials. Provider registry URLs for custom OpenAI-compatible endpoints must use HTTPS except localhost.
+
+
+## Automatic provider fallback
+
+Set `AI_FALLBACK_ORDER` to a comma-separated list of provider IDs from `AI_PROVIDERS_JSON`. The requested provider/model is always attempted first. If it fails with a retryable upstream condition (connection failure, timeout, rate limit, rejected credentials, or upstream error), the backend tries configured fallback providers in the listed order, using each fallback provider's first registered model. Unknown IDs and malformed fallback configuration fail safely. Providers without server-side keys are skipped. Responses report the provider and model that actually generated the answer. Streaming may switch providers only before the first text delta is sent; after output begins, errors are returned instead of mixing two model responses. No keys or fallback secrets are returned to clients. Legacy single-provider configuration remains supported and does not have automatic fallback.
