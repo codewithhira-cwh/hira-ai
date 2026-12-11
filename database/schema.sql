@@ -194,6 +194,59 @@ ALTER TABLE user_files ADD COLUMN IF NOT EXISTS search_vector tsvector
 CREATE INDEX IF NOT EXISTS user_files_search_vector_idx ON user_files USING GIN(search_vector);
 CREATE INDEX IF NOT EXISTS user_files_owner_created_id_idx ON user_files(user_id, created_at DESC, id DESC);
 
+CREATE TABLE IF NOT EXISTS user_file_versions (
+  id UUID PRIMARY KEY,
+  file_id UUID NOT NULL,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  version_number INTEGER NOT NULL CHECK (version_number >= 1),
+  original_name VARCHAR(180) NOT NULL,
+  storage_key VARCHAR(80) NOT NULL UNIQUE,
+  mime_type TEXT NOT NULL CHECK (mime_type IN ('application/pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document','text/plain')),
+  file_size BIGINT NOT NULL CHECK (file_size BETWEEN 1 AND 10485760),
+  sha256 CHAR(64) NOT NULL CHECK (sha256 ~ '^[a-f0-9]{64}-- HIRA AI owner-scoped document chunks (migration 008).
+ALTER TABLE user_files
+  ADD CONSTRAINT user_files_id_user_unique UNIQUE (id, user_id);
+CREATE TABLE IF NOT EXISTS user_file_chunks (
+  id UUID PRIMARY KEY,
+  file_id UUID NOT NULL,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  chunk_index INTEGER NOT NULL CHECK (chunk_index BETWEEN 0 AND 199),
+  content TEXT NOT NULL CHECK (char_length(content) BETWEEN 1 AND 4000),
+  char_count INTEGER NOT NULL CHECK (char_count BETWEEN 1 AND 4000),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT user_file_chunks_file_owner_fk FOREIGN KEY (file_id, user_id)
+    REFERENCES user_files(id, user_id) ON DELETE CASCADE,
+  CONSTRAINT user_file_chunks_file_index_unique UNIQUE (file_id, chunk_index),
+  CONSTRAINT user_file_chunks_char_count_check CHECK (char_count = char_length(content))
+);
+CREATE INDEX IF NOT EXISTS user_file_chunks_owner_file_idx
+  ON user_file_chunks(user_id, file_id, chunk_index);
+
+-- HIRA AI optional local semantic embeddings (migration 009).
+ALTER TABLE user_file_chunks
+  ADD COLUMN embedding JSONB,
+  ADD COLUMN embedding_model VARCHAR(120),
+  ADD CONSTRAINT user_file_chunks_embedding_array_check
+    CHECK (embedding IS NULL OR jsonb_typeof(embedding) = 'array');
+),
+  extraction_status TEXT NOT NULL DEFAULT 'pending' CHECK (extraction_status IN ('pending','completed','failed')),
+  extracted_text TEXT,
+  extracted_chars INTEGER NOT NULL DEFAULT 0 CHECK (extracted_chars BETWEEN 0 AND 200000),
+  extracted_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT user_file_versions_file_owner_fk FOREIGN KEY (file_id,user_id)
+    REFERENCES user_files(id,user_id) ON DELETE CASCADE,
+  CONSTRAINT user_file_versions_number_unique UNIQUE (file_id,version_number),
+  CONSTRAINT user_file_versions_extraction_check CHECK (
+    (extraction_status='completed' AND extracted_text IS NOT NULL
+      AND extracted_chars=char_length(extracted_text) AND extracted_at IS NOT NULL)
+    OR (extraction_status IN ('pending','failed') AND extracted_text IS NULL
+      AND extracted_chars=0 AND extracted_at IS NULL)
+  )
+);
+CREATE INDEX IF NOT EXISTS user_file_versions_owner_hash_idx ON user_file_versions(user_id,sha256);
+CREATE INDEX IF NOT EXISTS user_file_versions_file_version_idx ON user_file_versions(file_id,version_number DESC);
+
 -- HIRA AI owner-scoped document chunks (migration 008).
 ALTER TABLE user_files
   ADD CONSTRAINT user_files_id_user_unique UNIQUE (id, user_id);
