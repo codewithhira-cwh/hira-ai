@@ -22,6 +22,19 @@ async function loadFiles(){
    const actions=document.createElement("div");actions.className="file-actions";
    const extract=document.createElement("button");extract.type="button";extract.className="file-extract";extract.textContent=file.extraction_status==="completed"?"Re-extract text":"Extract text";
    const remove=document.createElement("button");remove.type="button";remove.className="file-delete";remove.textContent="Delete";
+   let chunkButton=null;
+   if(file.extraction_status==="completed"){
+    chunkButton=document.createElement("button");chunkButton.type="button";chunkButton.className="file-extract";chunkButton.textContent="Build chunks";
+    chunkButton.addEventListener("click",async()=>{
+     chunkButton.disabled=true;chunkButton.textContent="Chunking…";message.textContent="Splitting extracted text into private searchable sections…";
+     try{
+      const result=await fileRequest("/api/files/"+encodeURIComponent(file.id)+"/chunk",{method:"POST"});
+      message.textContent="Document prepared: "+result.chunkCount+" chunks, "+result.totalChars.toLocaleString()+" characters. Retrieval is the next step.";
+      chunkButton.textContent="Rebuild chunks";
+     }catch(error){message.textContent=error.message||"Document chunking failed.";chunkButton.textContent="Retry chunking";}
+     finally{chunkButton.disabled=false;}
+    });
+   }
    remove.addEventListener("click",async()=>{
     if(!window.confirm("Permanently delete this uploaded file?"))return;remove.disabled=true;
     try{await fileRequest("/api/files/"+encodeURIComponent(file.id),{method:"DELETE"});message.textContent="File deleted.";await loadFiles();}
@@ -38,7 +51,7 @@ async function loadFiles(){
     }catch(error){message.textContent=error.message||"Text extraction failed.";extract.textContent="Retry extraction";}
     finally{extract.disabled=false;}
    });
-   actions.append(extract,remove);item.append(details,actions);list.append(item);
+   actions.append(extract);if(chunkButton)actions.append(chunkButton);actions.append(remove);item.append(details,actions);list.append(item);
   }
  }catch(error){const note=document.createElement("p");note.textContent=error.message||"File storage is unavailable until database and private storage are configured.";list.append(note);}
 }
