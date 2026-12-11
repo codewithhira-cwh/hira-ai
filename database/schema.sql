@@ -194,6 +194,10 @@ ALTER TABLE user_files ADD COLUMN IF NOT EXISTS search_vector tsvector
 CREATE INDEX IF NOT EXISTS user_files_search_vector_idx ON user_files USING GIN(search_vector);
 CREATE INDEX IF NOT EXISTS user_files_owner_created_id_idx ON user_files(user_id, created_at DESC, id DESC);
 
+
+-- HIRA AI owner-scoped document chunks (migration 008).
+ALTER TABLE user_files
+  ADD CONSTRAINT user_files_id_user_unique UNIQUE (id, user_id);
 CREATE TABLE IF NOT EXISTS user_file_versions (
   id UUID PRIMARY KEY,
   file_id UUID NOT NULL,
@@ -246,10 +250,6 @@ ALTER TABLE user_file_chunks
 );
 CREATE INDEX IF NOT EXISTS user_file_versions_owner_hash_idx ON user_file_versions(user_id,sha256);
 CREATE INDEX IF NOT EXISTS user_file_versions_file_version_idx ON user_file_versions(file_id,version_number DESC);
-
--- HIRA AI owner-scoped document chunks (migration 008).
-ALTER TABLE user_files
-  ADD CONSTRAINT user_files_id_user_unique UNIQUE (id, user_id);
 CREATE TABLE IF NOT EXISTS user_file_chunks (
   id UUID PRIMARY KEY,
   file_id UUID NOT NULL,
