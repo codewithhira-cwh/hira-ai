@@ -14,6 +14,8 @@ const account = document.querySelector("#auth-account");
 const accountName = document.querySelector("#auth-user-name");
 const accountEmail = document.querySelector("#auth-user-email");
 const accountAvatar = document.querySelector("#auth-user-avatar");
+const verificationStatus = document.querySelector("#auth-verification-status");
+const verifyEmailButton = document.querySelector("#auth-verify-email");
 const logoutButton = document.querySelector("#auth-logout");
 const title = document.querySelector("#auth-title");
 const subtitle = document.querySelector("#auth-subtitle");
@@ -57,11 +59,16 @@ function renderAccount(user) {
     accountName.textContent = name;
     accountEmail.textContent = currentUser.email || "";
     accountAvatar.textContent = name.trim().charAt(0).toUpperCase() || "H";
+    const verified = Boolean(currentUser.emailVerifiedAt);
+    verificationStatus.textContent = verified ? "Email verified" : "Email not verified";
+    verifyEmailButton.hidden = verified;
     openButton.textContent = name;
     openButton.setAttribute("aria-label", "Account: " + name);
     title.textContent = "Your account";
     subtitle.textContent = "Signed in to HIRA AI.";
   } else {
+    verificationStatus.textContent = "";
+    verifyEmailButton.hidden = true;
     openButton.textContent = "Sign in";
     openButton.setAttribute("aria-label", "Sign in to HIRA AI");
     setMode("login");
@@ -177,3 +184,18 @@ signupTab.addEventListener("click", () => setMode("signup"));
 
 renderAccount(null);
 loadCurrentUser();
+
+verifyEmailButton.addEventListener("click", async () => {
+  if (busy) return;
+  busy = true;
+  verifyEmailButton.disabled = true;
+  try {
+    const data = await requestJson("/api/auth/request-verification", { method: "POST", body: "{}" });
+    verificationStatus.textContent = data.alreadyVerified ? "Email verified" : data.emailSent ? "Verification email sent. Check your inbox." : "Email delivery is not configured on the server yet.";
+  } catch (error) {
+    verificationStatus.textContent = error.message || "Could not request verification email.";
+  } finally {
+    busy = false;
+    verifyEmailButton.disabled = false;
+  }
+});
