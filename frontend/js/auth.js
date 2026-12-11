@@ -315,14 +315,21 @@ if (useAccountProvider) {
 async function loadRegisteredProviders() {
   if (!providerSelect) return;
   try {
-    const response = await fetch("/api/models", { headers: { Accept: "application/json" } });
+    const response = await fetch("/api/models/account", {
+      credentials: "same-origin",
+      headers: { Accept: "application/json" }
+    });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "Could not load provider registry.");
+    if (!response.ok) throw new Error(data.error || "Could not load account provider status.");
     providerSelect.replaceChildren();
     for (const provider of data.providers || []) {
       const option = document.createElement("option");
       option.value = provider.id;
-      option.textContent = provider.name + (provider.configured ? "" : " · server key unavailable");
+      const status = provider.accountConfigured
+        ? "Personal credential saved"
+        : provider.configured ? "Server credential ready" : "Not configured";
+      option.textContent = provider.name + " · " + status;
+      option.disabled = !(provider.accountConfigured || provider.configured);
       providerSelect.append(option);
     }
     if (!providerSelect.options.length) {
