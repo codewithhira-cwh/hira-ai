@@ -126,3 +126,38 @@ body[data-theme="light"] .settings-section{border-bottom-color:#00000012}
 body[data-theme="light"] .settings-section h3{color:#7153b5}
 body[data-theme="light"] .settings-close{color:#555}
 body[data-theme="light"] .settings-row select{background:#f4f4f5;color:#222;border-color:#00000025}
+
+/* Accessibility and small-screen ergonomics */
+.skip-link{position:fixed;z-index:100;top:8px;left:8px;transform:translateY(-160%);padding:10px 13px;border-radius:8px;background:#7655cf;color:#fff;text-decoration:none;font-size:13px}
+.skip-link:focus{transform:translateY(0)}
+:where(button,a,select,input,textarea,[tabindex]):focus-visible{outline:2px solid #a88bea;outline-offset:3px}
+button:disabled{cursor:not-allowed}
+@media(max-width:700px){
+  .topbar{height:54px;padding:0 10px}
+  .top-left,.top-actions{gap:5px}
+  .chat-area{padding:0 10px}
+  .messages{padding:17px 3px 14px;gap:17px}
+  .message{max-width:94%;padding:11px 12px}
+  .assistant-message{padding-left:2px}
+  .message p{font-size:13px}
+  .welcome-block{padding:22px 0}
+  .welcome-subtitle{font-size:12px;margin-bottom:20px}
+  .quick-prompts{gap:7px}
+  .quick-prompt{padding:9px 10px;font-size:10px}
+  .composer-wrap{padding:8px 0 max(10px,env(safe-area-inset-bottom))}
+  .composer{border-radius:14px;padding:10px 10px 8px}
+  .composer textarea{font-size:16px}
+  .status{font-size:8px;letter-spacing:0}
+  .model-select{font-size:12px;padding:6px 3px}
+  .share-button{padding:6px}
+}
+@media(max-width:380px){
+  .status{display:none}
+  .mobile-brand{font-size:12px}
+  .quick-prompt{flex:1 1 100%;justify-content:center}
+  .top-actions{gap:4px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+body[data-theme="light"] .skip-link{background:#6043a4;color:#fff}
