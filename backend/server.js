@@ -6,6 +6,7 @@ import chatRouter from "./routes/chat.js";
 import authRouter from "./routes/auth.js";
 import conversationsRouter from "./routes/conversations.js";
 import { checkDatabaseConnection, isDatabaseConfigured } from "./db/pool.js";
+import { getAvailableModels } from "./services/ai-provider.js";
 
 const app = express();
 const port = Number(process.env.PORT) || 3000;
@@ -45,6 +46,11 @@ app.use((req, res, next) => {
 
 app.use(express.json({ limit: "1mb" }));
 app.use(express.static(path.resolve(currentDir, "../frontend")));
+
+app.get("/api/models", (_req, res) => {
+  try { return res.set("Cache-Control", "no-store").json({ providers: getAvailableModels() }); }
+  catch (error) { return res.status(500).json({ error: "Provider registry configuration is invalid." }); }
+});
 
 app.get("/api/health", (_req, res) => {
   const providerConfigured = Boolean(process.env.AI_API_KEY && process.env.AI_MODEL);
