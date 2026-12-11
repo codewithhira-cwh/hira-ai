@@ -352,6 +352,7 @@ async function loadSavedProviderCredentials() {
   providerList.replaceChildren();
   try {
     const data = await requestJson("/api/account/providers", { method: "GET", headers: {} });
+    if (useAccountProvider) useAccountProvider.disabled = data.credentials?.length === 0;
     if (!data.credentials?.length) {
       const empty = document.createElement("p");
       empty.textContent = "No personal provider credentials saved.";
@@ -415,6 +416,7 @@ providerForm?.addEventListener("submit", async (event) => {
   } catch (error) {
     providerMessage.textContent = error.message || "Could not save provider credential.";
   } finally {
+    providerKeyInput.value = "";
     busy = false;
     saveButton.disabled = false;
   }
