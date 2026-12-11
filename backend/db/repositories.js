@@ -847,11 +847,17 @@ export async function createUserFileCollection({userId,name}) {
 }
 export async function deleteUserFileCollection({userId,collectionId}) {
   const db=requireDatabase();
-  const result=await db.query(
-    "DELETE FROM user_file_collections WHERE id=$1 AND user_id=$2 RETURNING id",
-    [collectionId,userId]
-  );
-  return result.rows[0]||null;
+  const client=await db.connect();
+  try {
+    await client.query("BEGIN");
+    const owner=await client.query("SELECT id FROM user_file_collections WHERE id=$1 AND user_id=$2 FOR UPDATE",[collectionId,userId]);
+    if(!owner.rows[0]){await client.query("ROLLBACK");return null;}
+    await client.query("UPDATE user_files SET collection_id=NULL WHERE collection_id=$1 AND user_id=$2",[collectionId,userId]);
+    await client.query("DELETE FROM user_file_collections WHERE id=$1 AND user_id=$2",[collectionId,userId]);
+    await client.query("COMMIT");
+    return {id:collectionId};
+  } catch(error){await client.query("ROLLBACK");throw error;}
+  finally{client.release();}
 }
 export async function assignUserFileCollection({userId,fileId,collectionId}) {
   const db=requireDatabase();
