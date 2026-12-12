@@ -248,6 +248,8 @@ ALTER TABLE user_file_chunks
 );
 CREATE INDEX IF NOT EXISTS user_file_versions_owner_hash_idx ON user_file_versions(user_id,sha256);
 CREATE INDEX IF NOT EXISTS user_file_versions_file_version_idx ON user_file_versions(file_id,version_number DESC);
+ALTER TABLE user_file_versions ADD COLUMN IF NOT EXISTS is_pinned BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE INDEX IF NOT EXISTS user_file_versions_pinned_idx ON user_file_versions(user_id,file_id,version_number DESC) WHERE is_pinned=TRUE;
 ALTER TABLE user_file_versions
   ADD COLUMN IF NOT EXISTS label VARCHAR(80),
   ADD COLUMN IF NOT EXISTS notes VARCHAR(1000);
