@@ -387,7 +387,7 @@ public class MainActivity extends Activity {
 
     private void refreshInteractionState() {
         boolean busy = conversationBusy || generating;
-        if (sendButton != null) sendButton.setEnabled(!busy);
+        if (sendButton != null) sendButton.setEnabled(generating || !conversationBusy);
         if (messageInput != null) messageInput.setEnabled(!busy);
         if (modelSpinner != null) modelSpinner.setEnabled(!busy);
         if (accountButton != null) accountButton.setEnabled(!conversationBusy);
