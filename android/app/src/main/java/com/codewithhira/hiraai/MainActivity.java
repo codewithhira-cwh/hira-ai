@@ -763,7 +763,7 @@ public class MainActivity extends Activity {
     private void editLastPrompt() {
         if (conversationBusy || generating || lastUserPromptBubble == null) return;
         String current = lastUserPromptBubble.getText().toString();
-        int separator = current.indexOf("\\n");
+        int separator = current.indexOf("\n");
         if (separator >= 0) current = current.substring(separator + 1);
         if (current.equals("[Image attachment]")) {
             Toast.makeText(this, "Image prompts cannot be edited yet. Send a new message instead.", Toast.LENGTH_LONG).show();
@@ -817,7 +817,7 @@ public class MainActivity extends Activity {
                     }
                     clearRetryButton();
                     clearEditPromptButton();
-                    lastUserPromptBubble.setText("YOU\\n" + revised);
+                    lastUserPromptBubble.setText("YOU\n" + revised);
                     int userHistoryIndex = -1;
                     synchronized (history) {
                         for (int i = history.length() - 1; i >= 0; i--) {
@@ -864,7 +864,7 @@ public class MainActivity extends Activity {
                 final boolean[] firstChunk = {true};
                 answer = requestReply(delta -> runOnUiThread(() -> {
                     if (firstChunk[0]) {
-                        waiting.setText("HIRA AI\\n");
+                        waiting.setText("HIRA AI\n");
                         firstChunk[0] = false;
                     }
                     waiting.append(delta);
@@ -875,7 +875,7 @@ public class MainActivity extends Activity {
             }
             final String result = answer;
             runOnUiThread(() -> {
-                waiting.setText("HIRA AI\\n" + result);
+                waiting.setText("HIRA AI\n" + result);
                 if (!generationCancelled && !result.startsWith("Error:")) {
                     appendHistory("assistant", result);
                     pendingUserMessageSavedToCloud = false;
