@@ -1279,8 +1279,13 @@ public class MainActivity extends Activity {
     }
 
     private TextView createBubble(String label, String text, boolean isUser) {
+        return createBubble(label, text, isUser, null);
+    }
+
+    private TextView createBubble(String label, String text, boolean isUser, String createdAt) {
         TextView bubble = new TextView(this);
-        bubble.setText(label + "\n" + text);
+        String timestamp = formatMessageTimestamp(createdAt);
+        bubble.setText(label + "\n" + text + "\n\n" + timestamp);
         bubble.setTextColor(getColor(isUser ? R.color.user_text : R.color.message_text));
         bubble.setTextSize(15);
         // Allow native Android text selection and the contextual Copy action.
