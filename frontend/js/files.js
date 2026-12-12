@@ -142,7 +142,28 @@ function renderFiles(){
       const row=document.createElement("div");row.className="file-version-row";
       const label=document.createElement("span");label.textContent="v"+version.version_number+" · "+version.original_name+(version.is_current?" · Current":"");
       const info=document.createElement("small");info.textContent=formatSize(Number(version.file_size))+" · "+new Date(version.created_at).toLocaleString();
+      if(version.label)label.textContent="v"+version.version_number+" · "+version.label+(version.is_current?" · Current":"");
       row.append(label,info);
+      if(version.notes){const note=document.createElement("small");note.className="file-version-note";note.textContent=version.notes;row.append(note);}
+      const annotate=document.createElement("button");annotate.type="button";annotate.className="file-version-annotate";annotate.textContent="Edit label / notes";
+      annotate.addEventListener("click",async()=>{
+       const nextLabel=window.prompt("Version label (up to 80 characters):",version.label||"");
+       if(nextLabel===null)return;
+       const nextNotes=window.prompt("Version notes (up to 1,000 characters):",version.notes||"");
+       if(nextNotes===null)return;
+       annotate.disabled=true;annotate.textContent="Saving…";
+       try{
+        const saved=await fileRequest("/api/files/"+encodeURIComponent(file.id)+"/versions/"+encodeURIComponent(version.id),{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({label:nextLabel,notes:nextNotes})});
+        version.label=saved.version.label;version.notes=saved.version.notes;
+        label.textContent="v"+version.version_number+" · "+(version.label||version.original_name)+(version.is_current?" · Current":"");
+        let note=row.querySelector(".file-version-note");
+        if(version.notes){if(!note){note=document.createElement("small");note.className="file-version-note";row.append(note);}note.textContent=version.notes;}
+        else if(note)note.remove();
+        message.textContent="Version details saved.";
+       }catch(error){message.textContent=error.message||"Version details could not be saved.";}
+       finally{annotate.disabled=false;annotate.textContent="Edit label / notes";}
+      });
+      row.append(annotate);
       const previewButton=document.createElement("button");previewButton.type="button";previewButton.className="file-version-preview";previewButton.textContent="Preview text";
       previewButton.disabled=version.extraction_status!=="completed";
       previewButton.title=previewButton.disabled?"Extract this version before previewing.":"Read the extracted text for this version";
