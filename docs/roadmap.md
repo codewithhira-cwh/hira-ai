@@ -82,7 +82,7 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [x] Add explicit opt-in memory setting (disabled by default) and include only active, owner-approved memories in regular and streaming chat context
 - [x] Enforce per-account memory limits (20 items, 500 characters each, 4,000 active characters) and include memory in account export
 - [x] Add named project scopes for project memories and exact-match context selection, isolated by authenticated account
-- [x] Add authenticated private upload API for PDF, DOCX, and TXT with signature checks, 10 MB limit, 25-file account limit, checksums, and owner-scoped metadata
+- [x] Add authenticated private upload API for PDF, DOCX, and TXT with signature checks, per-upload size validation, checksums, and owner-scoped metadata
 - [x] Store uploads outside the public frontend path using random storage names
 - [x] Add account UI to list and delete uploaded files
 - [ ] Add durable object-storage adapter and production retention/backup policy
@@ -145,3 +145,4 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [x] Remove the arbitrary per-account file-count cap while retaining per-upload validation.
 
 - [x] Compare extracted text between historical and current document versions with owner-scoped API and side-by-side change preview (tests added, not run).
+- [x] Add owner-scoped paginated extracted-text preview for every historical document version (tests pending).
