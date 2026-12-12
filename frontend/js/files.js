@@ -161,11 +161,13 @@ function renderFiles(){
    shareButton.addEventListener("click",async()=>{
     const raw=window.prompt("Share link expiry in hours (1–720):","24");if(raw===null)return;
     const hours=Number(raw);if(!Number.isInteger(hours)||hours<1||hours>720){message.textContent="Choose an expiry between 1 and 720 hours.";return;}
+    const password=window.prompt("Optional share password (8–128 characters). Leave blank for link-only access:","");if(password===null)return;
+    if(password&&(password.length<8||password.length>128)){message.textContent="Share password must be 8–128 characters.";return;}
     shareButton.disabled=true;shareButton.textContent="Creating…";
     try{
-     const data=await fileRequest("/api/files/"+encodeURIComponent(file.id)+"/shares",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({expiresInHours:hours})});
+     const data=await fileRequest("/api/files/"+encodeURIComponent(file.id)+"/shares",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({expiresInHours:hours,password})});
      const url=data.share.url;
-     try{await navigator.clipboard.writeText(url);message.textContent="Read-only share link created and copied. Expires "+new Date(data.share.expires_at).toLocaleString()+".";}
+     try{await navigator.clipboard.writeText(url);message.textContent="Read-only "+(data.share.password_protected?"password-protected ":"")+"share link created and copied. Expires "+new Date(data.share.expires_at).toLocaleString()+".";}
      catch{window.prompt("Copy this read-only share link:",url);message.textContent="Share link created. Keep it private; anyone with it can view the document text.";}
     }catch(error){message.textContent=error.message||"Share link could not be created.";}
     finally{shareButton.disabled=false;shareButton.textContent="Create share link";}
@@ -179,7 +181,7 @@ function renderFiles(){
      const panel=document.createElement("div");panel.className="file-share-list";
      for(const share of (data.shares||[])){
       const row=document.createElement("div");row.className="file-share-row";
-      const info=document.createElement("small");info.textContent=(share.active?"Active":"Expired / revoked")+" · Expires "+new Date(share.expires_at).toLocaleString();
+      const info=document.createElement("small");info.textContent=(share.active?"Active":"Expired / revoked")+(share.password_protected?" · Password protected":" · Link access")+" · Expires "+new Date(share.expires_at).toLocaleString();
       row.append(info);
       if(share.active){
        const revoke=document.createElement("button");revoke.type="button";revoke.textContent="Revoke";revoke.className="file-share-revoke";
