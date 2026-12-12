@@ -2,7 +2,7 @@ import { Router } from "express";
 import { randomUUID, randomBytes, createHash, scrypt as scryptCallback } from "node:crypto";
 import { promisify } from "node:util";
 const scrypt=promisify(scryptCallback);
-import { createUserFile, addUserFileVersion, listUserFileVersions, restoreUserFileVersion, listUserFiles, browseUserFiles, getUserFile, renameUserFile, deleteUserFiles, listUserFileCollections, listUserFileTags, updateUserFileTags, createUserFileShare, listUserFileShares, revokeUserFileShare, createUserFileCollection, renameUserFileCollection, deleteUserFileCollection, assignUserFileCollection, getUserFileTextPreview, getUserFileVersionTextPreview, updateUserFileVersionAnnotations, setUserFileVersionPinned, getUserFileVersionComparison, deleteUserFile, saveUserFileExtraction, markUserFileExtractionFailed, getExtractedUserFileForChunking, replaceUserFileChunks, getUserFileChunkSummary } from "../db/repositories.js";
+import { createUserFile, addUserFileVersion, listUserFileVersions, restoreUserFileVersion, listUserFiles, browseUserFiles, getUserFile, renameUserFile, deleteUserFiles, listUserFileCollections, listUserFileTags, updateUserFileTags, createUserFileShare, listUserFileShares, revokeUserFileShare, revokeAllUserFileShares, createUserFileCollection, renameUserFileCollection, deleteUserFileCollection, assignUserFileCollection, getUserFileTextPreview, getUserFileVersionTextPreview, updateUserFileVersionAnnotations, setUserFileVersionPinned, getUserFileVersionComparison, deleteUserFile, saveUserFileExtraction, markUserFileExtractionFailed, getExtractedUserFileForChunking, replaceUserFileChunks, getUserFileChunkSummary } from "../db/repositories.js";
 import { extractDocumentText } from "../services/document-extractor.js";
 import { compareDocumentText } from "../services/document-diff.js";
 import { chunkDocumentText } from "../services/document-chunker.js";
@@ -343,6 +343,17 @@ router.post("/:fileId/shares",async(req,res)=>{
     if(error instanceof TypeError)return res.status(400).json({error:error.message});
     console.error("[HIRA AI share create]",error.message);
     return res.status(503).json({error:"Share link could not be created. Apply database migrations 016–019."});
+  }
+});
+router.delete("/:fileId/shares",async(req,res)=>{
+  if(!UUID.test(req.params.fileId))return res.status(400).json({error:"A valid file ID is required."});
+  try{
+    const result=await revokeAllUserFileShares({userId:req.user.id,fileId:req.params.fileId});
+    return res.set("Cache-Control","no-store").json({ok:true,...result});
+  }catch(error){
+    if(error instanceof TypeError)return res.status(400).json({error:error.message});
+    console.error("[HIRA AI revoke all shares]",error.message);
+    return res.status(503).json({error:"Share links could not be revoked."});
   }
 });
 router.delete("/:fileId/shares/:shareId",async(req,res)=>{
