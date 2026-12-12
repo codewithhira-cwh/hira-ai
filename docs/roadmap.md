@@ -52,7 +52,11 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [x] Add one-time email verification and password-reset API flows with hashed tokens and expiry
 - [x] Revoke all sessions after a successful password reset
 - [x] Add optional SMTP delivery adapter; deployment configuration and UI remain pending
-- [x] Add authenticated profile display-name editing\n- [x] Add authenticated password change with current-password verification and revocation of other sessions\n- [ ] Add email change workflow\n- [x] Add authenticated JSON account-data export\n- [x] Add password-confirmed permanent account deletion with typed confirmation and cascading cloud-data removal
+- [x] Add authenticated profile display-name editing
+- [x] Add authenticated password change with current-password verification and revocation of other sessions
+- [ ] Add email change workflow
+- [x] Add authenticated JSON account-data export
+- [x] Add password-confirmed permanent account deletion with typed confirmation and cascading cloud-data removal
 - [x] Store, list, rename, paginate, and delete conversations/messages through owner-scoped authenticated API routes
 - [x] Add native Android cloud conversation list, create, load, owner-scoped message persistence, and delete with confirmation (requires configured PostgreSQL)
 - [x] Serialize Android cloud conversation switching; keep history and active conversation changes on the UI thread and lock the composer/navigation during create, open, and delete operations
@@ -64,7 +68,8 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [x] Add native Gemini and Claude request and streaming protocol adapters
 - [x] Add configured provider fallback order and safe streaming fallback before output begins
 - [x] Return the actual provider/model used after fallback
-- [x] Add OpenAI-compatible, Gemini, and Claude provider adapters\n- [x] Support DeepSeek through an OpenAI-compatible registry entry
+- [x] Add OpenAI-compatible, Gemini, and Claude provider adapters
+- [x] Support DeepSeek through an OpenAI-compatible registry entry
 - [x] Add administrator-configured custom OpenAI-compatible provider support with server-side secrets and URL validation
 - [ ] Add model selection and provider status UI
 - [x] Add side-by-side comparison for up to three configured models
@@ -88,15 +93,18 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [x] Store uploads outside the public frontend path using random storage names
 - [x] Add account UI to list and delete uploaded files
 - [ ] Add durable object-storage adapter and production retention/backup policy
-- [x] Extract text from PDF, DOCX, and TXT files with 100-page PDF and 200,000-character output limits; keep full extracted text private per account\n- [x] Attach up to three owner-scoped extracted documents to regular and streaming chat with a 20,000-character context limit and untrusted-document boundaries
+- [x] Extract text from PDF, DOCX, and TXT files with 100-page PDF and 200,000-character output limits; keep full extracted text private per account
+- [x] Attach up to three owner-scoped extracted documents to regular and streaming chat with a 20,000-character context limit and untrusted-document boundaries
 - [ ] Complete image understanding: authenticated chat API now validates bounded JPEG/PNG/WebP attachments and maps image parts to OpenAI-compatible, Gemini, and Claude vision request formats; frontend image picker and preview are implemented; explicit per-model vision capability metadata and frontend text-only safeguards are implemented; deployment configuration must mark only verified vision models with `vision: true`. Live vision-provider tests and native Android gallery picker and bounded imageAttachments request payload are implemented; authenticated Android sign-in and vision-model selection are still prerequisites before image analysis can work end-to-end.
 - [x] Add deterministic overlapping document chunking with a 200-chunk bound and authenticated owner-scoped chunk storage (migration 008; tests added, not run)
 - [x] Add local keyword relevance ranking with bounded retrieved context and document/chunk source labels (tests added, not run)
 - [x] Add optional local Ollama embeddings, stored per private chunk, with cosine-similarity retrieval and lexical fallback (migration 009; tests added, not run)
 - [ ] Add hosted/managed embedding options only after a safe cost and privacy design
 - [x] Render inline `[SOURCE n]` references as accessible citation markers in assistant messages
-- [x] Add reusable retrieval evaluation metrics: Precision@K, Recall@K, F1@K, MRR, and HitRate@K (tests added, not run)\n- [x] Add structured source cards with filenames, chunk metadata, and bounded passage previews (page numbers unavailable for current extraction pipeline)
-- [x] Add authenticated, owner-scoped paginated extracted-text preview and open-full-document navigation from chat source cards\n- [x] Add authenticated owner-scoped file rename with original extension preservation
+- [x] Add reusable retrieval evaluation metrics: Precision@K, Recall@K, F1@K, MRR, and HitRate@K (tests added, not run)
+- [x] Add structured source cards with filenames, chunk metadata, and bounded passage previews (page numbers unavailable for current extraction pipeline)
+- [x] Add authenticated, owner-scoped paginated extracted-text preview and open-full-document navigation from chat source cards
+- [x] Add authenticated owner-scoped file rename with original extension preservation
 - [x] Add owner-scoped bulk file deletion and multi-select UI
 - [x] Add owner-scoped knowledge-base collections, file assignment, and safe collection deletion
 
