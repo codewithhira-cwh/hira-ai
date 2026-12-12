@@ -10,7 +10,7 @@ const router = Router();
 
 // Keep guest chat available by default; deployments can require a verified session.
 router.use((req, res, next) => {
-  if (process.env.CHAT_AUTH_REQUIRED !== "true" && req.body?.useAccountCredential !== true && req.body?.useMemory !== true && !(Array.isArray(req.body?.fileIds) && req.body.fileIds.length)) return next();
+  if (process.env.CHAT_AUTH_REQUIRED !== "true" && req.body?.useAccountCredential !== true && req.body?.useMemory !== true && !(Array.isArray(req.body?.fileIds) && req.body.fileIds.length) && !(Array.isArray(req.body?.imageAttachments) && req.body.imageAttachments.length)) return next();
   return requireSameOrigin(req, res, () => requireAuth(req, res, next));
 });
 const requestBuckets = new Map();
@@ -57,6 +57,45 @@ function validateMessages(incoming) {
   );
   if (!valid || messages.at(-1)?.role !== "user") return null;
   return messages.map(({ role, content }) => ({ role, content: content.trim() }));
+}
+
+function validateImageAttachments(value) {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length < 1 || value.length > 3) {
+    const error = new Error("Attach between one and three supported images."); error.status = 400; throw error;
+  }
+  let totalBytes = 0;
+  return value.map((image) => {
+    if (!image || !["image/jpeg", "image/png", "image/webp"].includes(image.mimeType) ||
+        typeof image.data !== "string" || image.data.length < 16 ||
+        image.data.length > 220000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(image.data) || image.data.length % 4 !== 0) {
+      const error = new Error("Each image must be a valid JPEG, PNG, or WebP image within the size limit."); error.status = 400; throw error;
+    }
+    const bytes = Buffer.from(image.data, "base64");
+    if (!bytes.length || bytes.toString("base64") !== image.data) {
+      const error = new Error("An attached image has invalid base64 data."); error.status = 400; throw error;
+    }
+    const validSignature =
+      (image.mimeType === "image/png" && bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))) ||
+      (image.mimeType === "image/jpeg" && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) ||
+      (image.mimeType === "image/webp" && bytes.toString("ascii",0,4) === "RIFF" && bytes.toString("ascii",8,12) === "WEBP");
+    if (!validSignature) {
+      const error = new Error("Image data does not match its declared file type."); error.status = 400; throw error;
+    }
+    totalBytes += bytes.length;
+    if (totalBytes > 500 * 1024) {
+      const error = new Error("Attached images must total no more than 500 KB."); error.status = 413; throw error;
+    }
+    return { type: "image", mimeType: image.mimeType, data: image.data };
+  });
+}
+
+function addImageAttachments(messages, attachments) {
+  if (!attachments.length) return messages;
+  const result = messages.map((message) => ({ ...message }));
+  const last = result.at(-1);
+  last.content = [{ type: "text", text: last.content }, ...attachments];
+  return result;
 }
 
 function publicErrorMessage(error) {
@@ -185,7 +224,9 @@ router.post("/", async (req, res) => {
     const options = await accountCredentialOptions(req, selection);
     const withFiles = await addApprovedFileContext(req, messages);
     const contextualMessages = await addApprovedMemoryContext(req, withFiles);
-    const result = await generateReplyWithMetadata(contextualMessages, options);
+    const imageAttachments = validateImageAttachments(req.body?.imageAttachments);
+    const multimodalMessages = addImageAttachments(contextualMessages, imageAttachments);
+    const result = await generateReplyWithMetadata(multimodalMessages, options);
     return res.json({ ...result, sources: req.hiraSources || [] });
   } catch (error) {
     return sendError(res, error);
@@ -254,8 +295,10 @@ router.post("/stream", async (req, res) => {
     const selection = await accountCredentialOptions(req, { providerId: req.body?.providerId, model: req.body?.model });
     const withFiles = await addApprovedFileContext(req, messages);
     const contextualMessages = await addApprovedMemoryContext(req, withFiles);
+    const imageAttachments = validateImageAttachments(req.body?.imageAttachments);
+    const multimodalMessages = addImageAttachments(contextualMessages, imageAttachments);
     if (!clientDisconnected && !res.destroyed && req.hiraSources?.length) res.write(JSON.stringify({ sources: req.hiraSources }) + "\n");
-    const result = await streamReplyWithMetadata(contextualMessages, (delta) => {
+    const result = await streamReplyWithMetadata(multimodalMessages, (delta) => {
       if (!clientDisconnected && !res.destroyed) res.write(JSON.stringify({ delta }) + "\n");
     }, { signal: controller.signal, ...selection });
     if (!clientDisconnected && !res.destroyed) {
