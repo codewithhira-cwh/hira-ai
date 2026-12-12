@@ -20,6 +20,7 @@ const imageAttachButton = document.querySelector("#attach-images");
 const imageSelect = document.querySelector("#chat-image-select");
 const imagePreview = document.querySelector("#chat-image-preview");
 const MAX_CHAT_IMAGE_BYTES = 500 * 1024;
+let selectedModelSupportsVision = false;
 
 const shareButton = document.querySelector("#share-button");
 
@@ -998,6 +999,11 @@ function appendImagePreviews(article, images) {
 
 async function sendMessage(content, { retry = false } = {}) {
   if (!content || isSending) return;
+  const pendingImages = retry ? lastTurnImageAttachments : selectedChatImages;
+  if (pendingImages.length && !selectedModelSupportsVision) {
+    chatNote.textContent = "The selected model is text-only. Choose a model marked Images to analyze attachments.";
+    return;
+  }
   if (!retry) { lastTurnFileIds = [...selectedChatFileIds]; lastTurnImageAttachments = selectedChatImages.map(({ name, mimeType, data, size, previewUrl }) => ({ name, mimeType, data, size, previewUrl })); }
   const requestId = ++generationId;
   if (!retry) {
@@ -1371,7 +1377,7 @@ async function loadProviderModels() {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Could not load models.");
     const providers = Array.isArray(data.providers) ? data.providers : [];
-    availableProviderModels = providers.filter((provider) => provider.available ?? provider.configured).flatMap((provider) => (provider.models || []).map((model) => ({ providerId: provider.id, providerName: provider.name, model: model.id, modelName: model.name })));
+    availableProviderModels = providers.filter((provider) => provider.available ?? provider.configured).flatMap((provider) => (provider.models || []).map((model) => ({ providerId: provider.id, providerName: provider.name, model: model.id, modelName: model.name, visionSupported: model.visionSupported === true })));
     modelSelect.replaceChildren();
     for (const provider of providers) {
       const group = document.createElement("optgroup");
@@ -1380,7 +1386,8 @@ async function loadProviderModels() {
       for (const model of provider.models || []) {
         const option = document.createElement("option");
         option.value = provider.id + "::" + model.id;
-        option.textContent = model.name + (available ? "" : " · unavailable");
+        option.textContent = model.name + (model.visionSupported === true ? " · Images" : " · Text only") + (available ? "" : " · unavailable");
+        option.dataset.visionSupported = String(model.visionSupported === true);
         option.disabled = !available;
         option.dataset.providerId = provider.id;
         option.dataset.modelId = model.id;
@@ -1393,6 +1400,8 @@ async function loadProviderModels() {
       firstReady.selected = true;
       selectedProviderId = firstReady.dataset.providerId;
       selectedModelId = firstReady.dataset.modelId;
+      selectedModelSupportsVision = firstReady.dataset.visionSupported === "true";
+      if (imageAttachButton) { imageAttachButton.disabled = !selectedModelSupportsVision; imageAttachButton.title = selectedModelSupportsVision ? "Attach images to this vision-capable model" : "Current model is text-only. Select a model marked Images."; }
       modelSelect.disabled = false;
     } else {
       const option = document.createElement("option");
@@ -1414,7 +1423,10 @@ modelSelect?.addEventListener("change", () => {
   if (!option?.dataset.providerId || !option?.dataset.modelId) return;
   selectedProviderId = option.dataset.providerId;
   selectedModelId = option.dataset.modelId;
-  chatNote.textContent = "Selected model: " + option.textContent;
+  selectedModelSupportsVision = option.dataset.visionSupported === "true";
+  if (imageAttachButton) { imageAttachButton.disabled = !selectedModelSupportsVision; imageAttachButton.title = selectedModelSupportsVision ? "Attach images to this vision-capable model" : "Current model is text-only. Select a model marked Images."; }
+  if (!selectedModelSupportsVision && selectedChatImages.length) { chatNote.textContent = "Selected model is text-only. Your attached images remain selected, but switch to an Images model before sending."; }
+  else chatNote.textContent = "Selected model: " + option.textContent;
 });
 
 loadProviderModels();
