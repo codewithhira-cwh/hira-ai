@@ -12,6 +12,7 @@ import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.HorizontalScrollView;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -54,6 +55,8 @@ public class MainActivity extends Activity {
     private Button sendButton;
     private Button attachImageButton;
     private Button accountButton;
+    private Button newChatButton;
+    private Button historyButton;
     private TextView imageStatus;
     private Spinner modelSpinner;
     private final List<JSONObject> selectedImageAttachments = new ArrayList<>();
@@ -63,6 +66,7 @@ public class MainActivity extends Activity {
     private final JSONArray history = new JSONArray();
     private final ExecutorService networkExecutor = Executors.newSingleThreadExecutor();
     private volatile boolean signedIn = false;
+    private volatile String cloudConversationId = null;
     private CookieManager cookieManager;
     private static final String SESSION_KEY_ALIAS = "com.codewithhira.hiraai.session.v1";
     private static final String SESSION_PREFS = "hira_secure_session";
@@ -99,15 +103,21 @@ public class MainActivity extends Activity {
         sendButton = findViewById(R.id.send_button);
         attachImageButton = findViewById(R.id.attach_image_button);
         accountButton = findViewById(R.id.account_button);
+        newChatButton = findViewById(R.id.new_chat_button);
+        historyButton = findViewById(R.id.history_button);
         imageStatus = findViewById(R.id.image_status);
         modelSpinner = findViewById(R.id.model_spinner);
 
-        addBubble("HIRA AI", "Welcome! Sign in to use account features. Select an available model to start chatting.", false);
+        addBubble("HIRA AI", "Welcome! Sign in to use cloud history. Select an available model to start chatting.", false);
+        newChatButton.setEnabled(false);
+        historyButton.setEnabled(false);
         sendButton.setOnClickListener(v -> sendMessage());
         attachImageButton.setOnClickListener(v -> openImagePicker());
         accountButton.setOnClickListener(v -> {
             if (signedIn) logout(); else showLoginDialog();
         });
+        newChatButton.setOnClickListener(v -> startNewCloudConversation());
+        historyButton.setOnClickListener(v -> showCloudConversationHistory());
         modelSpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
                 if (position < 0 || position >= modelOptions.size()) return;
@@ -143,12 +153,19 @@ public class MainActivity extends Activity {
                 String display = user == null ? "" : user.optString("displayName", user.optString("email", "Account"));
                 runOnUiThread(() -> {
                     accountButton.setText(signedIn ? "Sign out" : "Sign in");
+                    newChatButton.setEnabled(signedIn);
+                    historyButton.setEnabled(signedIn);
                     Toast.makeText(this, signedIn ? "Signed in as " + display : "Sign in to enable image analysis.", Toast.LENGTH_SHORT).show();
                 });
                 loadModels();
+                if (signedIn) loadCloudConversations(false);
             } catch (Exception error) {
                 signedIn = false;
-                runOnUiThread(() -> accountButton.setText("Sign in"));
+                runOnUiThread(() -> {
+                    accountButton.setText("Sign in");
+                    newChatButton.setEnabled(false);
+                    historyButton.setEnabled(false);
+                });
                 loadModels();
             }
         });
@@ -193,8 +210,11 @@ public class MainActivity extends Activity {
                     runOnUiThread(() -> {
                         dialog.dismiss();
                         accountButton.setText(signedIn ? "Sign out" : "Sign in");
+                        newChatButton.setEnabled(signedIn);
+                        historyButton.setEnabled(signedIn);
                         Toast.makeText(this, signedIn ? "Login successful." : "Login response was incomplete.", Toast.LENGTH_LONG).show();
                         loadModels();
+                        if (signedIn) loadCloudConversations(false);
                     });
                 } catch (Exception error) {
                     runOnUiThread(() -> {
@@ -216,8 +236,14 @@ public class MainActivity extends Activity {
             }
             clearStoredSessionCookie();
             signedIn = false;
+            cloudConversationId = null;
+            synchronized (history) { while (history.length() > 0) history.remove(0); }
             runOnUiThread(() -> {
                 accountButton.setText("Sign in");
+                newChatButton.setEnabled(false);
+                historyButton.setEnabled(false);
+                messageList.removeAllViews();
+                addBubble("HIRA AI", "You are signed out. Sign in to access cloud conversations.", false);
                 selectedImageAttachments.clear();
                 renderImageStatus();
                 Toast.makeText(this, "Signed out.", Toast.LENGTH_SHORT).show();
@@ -286,6 +312,125 @@ public class MainActivity extends Activity {
             selectedImageAttachments.clear();
             renderImageStatus();
         }
+    }
+
+
+    private void startNewCloudConversation() {
+        if (!signedIn) {
+            Toast.makeText(this, "Sign in to create cloud conversations.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        networkExecutor.execute(() -> {
+            try {
+                JSONObject response = requestJson("/api/conversations", "POST", new JSONObject().put("title", "New conversation"));
+                JSONObject conversation = response.optJSONObject("conversation");
+                if (conversation == null || conversation.optString("id", "").isEmpty()) throw new java.io.IOException("Server did not return the new conversation.");
+                cloudConversationId = conversation.optString("id");
+                synchronized (history) { while (history.length() > 0) history.remove(0); }
+                runOnUiThread(() -> {
+                    messageList.removeAllViews();
+                    addBubble("HIRA AI", "New cloud conversation created.", false);
+                    Toast.makeText(this, "New chat ready.", Toast.LENGTH_SHORT).show();
+                });
+                loadCloudConversations(false);
+            } catch (Exception error) {
+                runOnUiThread(() -> Toast.makeText(this, safeMessage(error), Toast.LENGTH_LONG).show());
+            }
+        });
+    }
+
+    private void loadCloudConversations(boolean showPicker) {
+        if (!signedIn) return;
+        networkExecutor.execute(() -> {
+            try {
+                JSONObject response = requestJson("/api/conversations?limit=50&offset=0", "GET", null);
+                JSONArray conversations = response.optJSONArray("conversations");
+                if (conversations == null) conversations = new JSONArray();
+                final JSONArray items = conversations;
+                runOnUiThread(() -> {
+                    historyButton.setEnabled(signedIn && items.length() > 0);
+                    if (showPicker) showConversationPicker(items);
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> Toast.makeText(this, "Cloud history unavailable: " + safeMessage(error), Toast.LENGTH_LONG).show());
+            }
+        });
+    }
+
+    private void showCloudConversationHistory() {
+        if (!signedIn) return;
+        loadCloudConversations(true);
+    }
+
+    private void showConversationPicker(JSONArray conversations) {
+        if (conversations.length() == 0) {
+            Toast.makeText(this, "No saved cloud conversations yet.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] labels = new String[conversations.length()];
+        for (int i = 0; i < conversations.length(); i++) {
+            JSONObject item = conversations.optJSONObject(i);
+            labels[i] = item == null ? "Conversation" : item.optString("title", "New conversation");
+        }
+        new AlertDialog.Builder(this).setTitle("Cloud conversation history")
+                .setItems(labels, (dialog, which) -> {
+                    JSONObject item = conversations.optJSONObject(which);
+                    if (item != null) openCloudConversation(item.optString("id", ""));
+                }).setNegativeButton("Close", null).show();
+    }
+
+    private void openCloudConversation(String conversationId) {
+        if (conversationId == null || conversationId.isEmpty()) return;
+        networkExecutor.execute(() -> {
+            try {
+                JSONObject response = requestJson("/api/conversations/" + conversationId + "/messages?limit=100", "GET", null);
+                JSONArray messages = response.optJSONArray("messages");
+                if (messages == null) messages = new JSONArray();
+                JSONArray restored = new JSONArray();
+                List<String[]> bubbles = new ArrayList<>();
+                for (int i = 0; i < messages.length(); i++) {
+                    JSONObject message = messages.optJSONObject(i);
+                    if (message == null) continue;
+                    String role = message.optString("role", "");
+                    String content = message.optString("content", "");
+                    if (!"user".equals(role) && !"assistant".equals(role)) continue;
+                    restored.put(new JSONObject().put("role", role).put("content", content));
+                    bubbles.add(new String[]{"user".equals(role) ? "YOU" : "HIRA AI", content, "user".equals(role) ? "1" : "0"});
+                }
+                cloudConversationId = conversationId;
+                synchronized (history) {
+                    while (history.length() > 0) history.remove(0);
+                    for (int i = 0; i < restored.length(); i++) history.put(restored.getJSONObject(i));
+                }
+                runOnUiThread(() -> {
+                    messageList.removeAllViews();
+                    for (String[] bubble : bubbles) addBubble(bubble[0], bubble[1], "1".equals(bubble[2]));
+                    if (bubbles.isEmpty()) addBubble("HIRA AI", "This conversation is empty. Send a message to begin.", false);
+                    scrollToBottom();
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> Toast.makeText(this, safeMessage(error), Toast.LENGTH_LONG).show());
+            }
+        });
+    }
+
+    private void saveCloudMessage(String role, String content, String model) throws Exception {
+        if (!signedIn) return;
+        if (cloudConversationId == null || cloudConversationId.isEmpty()) {
+            JSONObject created = requestJson("/api/conversations", "POST", new JSONObject().put("title", makeConversationTitle(content)));
+            JSONObject conversation = created.optJSONObject("conversation");
+            if (conversation == null || conversation.optString("id", "").isEmpty()) throw new java.io.IOException("Could not create cloud conversation.");
+            cloudConversationId = conversation.optString("id");
+        }
+        JSONObject payload = new JSONObject().put("role", role).put("content", content);
+        if (model != null && !model.isEmpty()) payload.put("model", model);
+        requestJson("/api/conversations/" + cloudConversationId + "/messages", "POST", payload);
+    }
+
+    private String makeConversationTitle(String content) {
+        String title = content == null ? "New conversation" : content.trim().replaceAll("\\s+", " ");
+        if (title.isEmpty()) return "New conversation";
+        return title.length() > 60 ? title.substring(0, 57) + "..." : title;
     }
 
     private void appendHistory(String role, String content) {
@@ -416,9 +561,16 @@ public class MainActivity extends Activity {
             for (JSONObject image : selectedImageAttachments) images.put(new JSONObject(image.toString()));
             payload.put("imageAttachments", images);
         }
+        if (signedIn && history.length() > 0) {
+            JSONObject latestUser = history.optJSONObject(history.length() - 1);
+            if (latestUser != null && "user".equals(latestUser.optString("role"))) {
+                saveCloudMessage("user", latestUser.optString("content"), selectedModelId);
+            }
+        }
         JSONObject response = requestJson("/api/chat", "POST", payload);
         String reply = response.optString("reply", "").trim();
         if (reply.isEmpty()) throw new java.io.IOException("The AI returned an empty response.");
+        if (signedIn) saveCloudMessage("assistant", reply, response.optString("model", selectedModelId));
         return reply;
     }
 
