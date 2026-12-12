@@ -398,3 +398,26 @@ test("custom provider rejects URL query strings and duplicate provider IDs", asy
     else process.env.AI_PROVIDERS_JSON = previous;
   }
 });
+
+test("OpenAI-compatible provider receives validated multimodal image content as data URLs", async () => {
+  await withProviderConfig(async () => {
+    const originalFetch = globalThis.fetch;
+    let payload;
+    globalThis.fetch = async (_url, options) => {
+      payload = JSON.parse(options.body);
+      return new Response(JSON.stringify({ choices: [{ message: { content: "Image received" } }] }), { status: 200 });
+    };
+    try {
+      const image = Buffer.from([137,80,78,71,13,10,26,10]).toString("base64");
+      const reply = await generateReply([{
+        role: "user",
+        content: [{ type: "text", text: "Describe this image." }, { type: "image", mimeType: "image/png", data: image }]
+      }]);
+      assert.equal(reply, "Image received");
+      assert.equal(payload.messages.at(-1).content[0].text, "Describe this image.");
+      assert.equal(payload.messages.at(-1).content[1].image_url.url, "data:image/png;base64," + image);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
