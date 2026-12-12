@@ -27,6 +27,7 @@ const subtitle = document.querySelector("#auth-subtitle");
 let mode = "login";
 let currentUser = null;
 let busy = false;
+let authStateRequestSequence = 0;
 
 function setMessage(text, success = false) {
   message.textContent = text;
@@ -53,6 +54,7 @@ function setMode(nextMode) {
 }
 
 function renderAccount(user) {
+  authStateRequestSequence++;
   currentUser = user || null;
   const signedIn = Boolean(currentUser);
   form.hidden = signedIn;
@@ -117,10 +119,13 @@ async function requestJson(url, options = {}) {
 }
 
 async function loadCurrentUser() {
+  const requestSequence = ++authStateRequestSequence;
   try {
     const data = await requestJson("/api/auth/me", { method: "GET", headers: {} });
+    if (requestSequence !== authStateRequestSequence) return;
     renderAccount(data.user);
   } catch (error) {
+    if (requestSequence !== authStateRequestSequence) return;
     if (error.status === 401) renderAccount(null);
     else if (error.status === 503) {
       openButton.title = "Database setup is required before accounts can be used.";
