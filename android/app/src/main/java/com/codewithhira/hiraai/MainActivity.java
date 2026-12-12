@@ -68,6 +68,10 @@ public class MainActivity extends Activity {
     private final ExecutorService networkExecutor = Executors.newSingleThreadExecutor();
     private volatile boolean signedIn = false;
     private volatile String cloudConversationId = null;
+    private String oldestMessageAt = null;
+    private String oldestMessageId = null;
+    private boolean olderMessagesAvailable = false;
+    private Button olderMessagesButton;
     private CookieManager cookieManager;
     private static final String SESSION_KEY_ALIAS = "com.codewithhira.hiraai.session.v1";
     private static final String SESSION_PREFS = "hira_secure_session";
@@ -274,6 +278,10 @@ public class MainActivity extends Activity {
             clearStoredSessionCookie();
             signedIn = false;
             cloudConversationId = null;
+            oldestMessageAt = null;
+            oldestMessageId = null;
+            olderMessagesAvailable = false;
+            olderMessagesButton = null;
             synchronized (history) { while (history.length() > 0) history.remove(0); }
             runOnUiThread(() -> {
                 accountButton.setText("Sign in");
@@ -511,6 +519,10 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     if (conversationId.equals(cloudConversationId)) {
                         cloudConversationId = null;
+                        oldestMessageAt = null;
+                        oldestMessageId = null;
+                        olderMessagesAvailable = false;
+                        olderMessagesButton = null;
                         synchronized (history) { while (history.length() > 0) history.remove(0); }
                         messageList.removeAllViews();
                         addBubble("HIRA AI", "Conversation deleted. Start a new chat whenever you are ready.", false);
@@ -536,6 +548,10 @@ public class MainActivity extends Activity {
                 if (messages == null) messages = new JSONArray();
                 JSONArray restored = new JSONArray();
                 List<String[]> bubbles = new ArrayList<>();
+                JSONObject oldestMessage = messages.length() > 0 ? messages.optJSONObject(0) : null;
+                final String firstMessageAt = oldestMessage == null ? null : oldestMessage.optString("created_at", null);
+                final String firstMessageId = oldestMessage == null ? null : oldestMessage.optString("id", null);
+                final boolean hasOlderMessages = response.optBoolean("hasMore", false);
                 for (int i = 0; i < messages.length(); i++) {
                     JSONObject message = messages.optJSONObject(i);
                     if (message == null) continue;
@@ -547,6 +563,9 @@ public class MainActivity extends Activity {
                 }
                 runOnUiThread(() -> {
                     cloudConversationId = conversationId;
+                    oldestMessageAt = firstMessageAt;
+                    oldestMessageId = firstMessageId;
+                    olderMessagesAvailable = hasOlderMessages;
                     synchronized (history) {
                         while (history.length() > 0) history.remove(0);
                         for (int i = 0; i < restored.length(); i++) {
@@ -555,6 +574,8 @@ public class MainActivity extends Activity {
                         }
                     }
                     messageList.removeAllViews();
+                    olderMessagesButton = null;
+                    if (olderMessagesAvailable) addOlderMessagesButton();
                     for (String[] bubble : bubbles) addBubble(bubble[0], bubble[1], "1".equals(bubble[2]));
                     if (bubbles.isEmpty()) addBubble("HIRA AI", "This conversation is empty. Send a message to begin.", false);
                     scrollToBottom();
@@ -893,7 +914,7 @@ public class MainActivity extends Activity {
         return message == null || message.trim().isEmpty() ? "Request failed. Check your connection and backend settings." : message;
     }
 
-    private TextView addBubble(String label, String text, boolean isUser) {
+    private TextView createBubble(String label, String text, boolean isUser) {
         TextView bubble = new TextView(this);
         bubble.setText(label + "\n" + text);
         bubble.setTextColor(getColor(isUser ? R.color.user_text : R.color.message_text));
@@ -907,9 +928,87 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT);
         params.bottomMargin = dp(12);
         params.gravity = isUser ? android.view.Gravity.END : android.view.Gravity.START;
-        messageList.addView(bubble, params);
+        bubble.setLayoutParams(params);
+        return bubble;
+    }
+
+    private TextView addBubble(String label, String text, boolean isUser) {
+        TextView bubble = createBubble(label, text, isUser);
+        messageList.addView(bubble);
         scrollToBottom();
         return bubble;
+    }
+
+    private void addOlderMessagesButton() {
+        olderMessagesButton = new Button(this);
+        olderMessagesButton.setText("Load older messages");
+        olderMessagesButton.setOnClickListener(view -> loadOlderCloudMessages());
+        messageList.addView(olderMessagesButton, 0);
+    }
+
+    private void loadOlderCloudMessages() {
+        if (!signedIn || conversationBusy || generating || !olderMessagesAvailable ||
+                cloudConversationId == null || oldestMessageAt == null || oldestMessageId == null) return;
+        final String conversationId = cloudConversationId;
+        final String before = oldestMessageAt;
+        final String beforeId = oldestMessageId;
+        if (olderMessagesButton != null) olderMessagesButton.setEnabled(false);
+        networkExecutor.execute(() -> {
+            try {
+                String url = "/api/conversations/" + conversationId + "/messages?limit=100&before=" +
+                        java.net.URLEncoder.encode(before, "UTF-8") + "&beforeId=" + beforeId;
+                JSONObject response = requestJson(url, "GET", null);
+                JSONArray messages = response.optJSONArray("messages");
+                if (messages == null) messages = new JSONArray();
+                List<String[]> older = new ArrayList<>();
+                JSONObject oldest = messages.length() > 0 ? messages.optJSONObject(0) : null;
+                final String nextBefore = oldest == null ? null : oldest.optString("created_at", null);
+                final String nextBeforeId = oldest == null ? null : oldest.optString("id", null);
+                final boolean hasMore = response.optBoolean("hasMore", false);
+                for (int i = 0; i < messages.length(); i++) {
+                    JSONObject item = messages.optJSONObject(i);
+                    if (item == null) continue;
+                    String role = item.optString("role", "");
+                    if (!"user".equals(role) && !"assistant".equals(role)) continue;
+                    older.add(new String[]{"user".equals(role) ? "YOU" : "HIRA AI",
+                            item.optString("content", ""), "user".equals(role) ? "1" : "0"});
+                }
+                runOnUiThread(() -> {
+                    if (!conversationId.equals(cloudConversationId)) return;
+                    int insertAt = olderMessagesButton == null ? 0 : 1;
+                    for (int i = older.size() - 1; i >= 0; i--) {
+                        String[] item = older.get(i);
+                        messageList.addView(createBubble(item[0], item[1], "1".equals(item[2])), insertAt);
+                    }
+                    if (!older.isEmpty()) {
+                        JSONArray merged = new JSONArray();
+                        for (String[] item : older) {
+                            try { merged.put(new JSONObject().put("role", "1".equals(item[2]) ? "user" : "assistant").put("content", item[1])); }
+                            catch (org.json.JSONException ignored) { }
+                        }
+                        synchronized (history) {
+                            JSONArray current = new JSONArray();
+                            for (int i = 0; i < history.length(); i++) current.put(history.optJSONObject(i));
+                            while (history.length() > 0) history.remove(0);
+                            for (int i = 0; i < merged.length(); i++) history.put(merged.optJSONObject(i));
+                            for (int i = 0; i < current.length(); i++) history.put(current.optJSONObject(i));
+                        }
+                    }
+                    oldestMessageAt = nextBefore;
+                    oldestMessageId = nextBeforeId;
+                    olderMessagesAvailable = hasMore && nextBefore != null && nextBeforeId != null;
+                    if (olderMessagesButton != null) {
+                        olderMessagesButton.setEnabled(true);
+                        olderMessagesButton.setVisibility(olderMessagesAvailable ? View.VISIBLE : View.GONE);
+                    }
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    if (olderMessagesButton != null) olderMessagesButton.setEnabled(true);
+                    Toast.makeText(this, "Older messages unavailable: " + safeMessage(error), Toast.LENGTH_LONG).show();
+                });
+            }
+        });
     }
 
     private void scrollToBottom() {
