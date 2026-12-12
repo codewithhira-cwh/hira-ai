@@ -1463,16 +1463,22 @@ async function compareAvailableModels() {
 
 compareModelsButton?.addEventListener("click", compareAvailableModels);
 
+let providerModelsLoadSequence = 0;
+
 async function loadProviderModels() {
   if (!modelSelect) return;
-  const previousProviderId = selectedProviderId;
-  const previousModelId = selectedModelId;
+  const requestSequence = ++providerModelsLoadSequence;
+  const requestSession = authSessionSequence;
+  const usePersonalCredential = document.querySelector("#use-account-provider")?.checked === true;
+  const modelsEndpoint = signedInUser ? "/api/models/account" : "/api/models";
   try {
-    const response = await fetch(signedInUser ? "/api/models/account" : "/api/models", { credentials: "same-origin", headers: { Accept: "application/json" } });
+    const response = await fetch(modelsEndpoint, { credentials: "same-origin", headers: { Accept: "application/json" } });
     const data = await response.json();
+    if (requestSequence !== providerModelsLoadSequence || requestSession !== authSessionSequence) return;
     if (!response.ok) throw new Error(data.error || "Could not load models.");
     const providers = Array.isArray(data.providers) ? data.providers : [];
-    const usePersonalCredential = document.querySelector("#use-account-provider")?.checked === true;
+    const previousProviderId = selectedProviderId;
+    const previousModelId = selectedModelId;
     // Model comparison uses server credentials; personal-key-only providers cannot be compared by /api/chat/compare.
     availableProviderModels = providers.filter((provider) => provider.configured === true).flatMap((provider) => (provider.models || []).map((model) => ({ providerId: provider.id, providerName: provider.name, model: model.id, modelName: model.name, visionSupported: model.visionSupported === true })));
     modelSelect.replaceChildren();
@@ -1514,6 +1520,7 @@ async function loadProviderModels() {
       modelSelect.disabled = true;
     }
   } catch {
+    if (requestSequence !== providerModelsLoadSequence || requestSession !== authSessionSequence) return;
     selectedProviderId = "";
     selectedModelId = "";
     selectedModelSupportsVision = false;
