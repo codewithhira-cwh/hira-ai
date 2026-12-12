@@ -494,7 +494,9 @@ async function loadOlderMessages() {
 }
 
 async function renameConversation(id) {
-  const chats = signedInUser ? cloudConversations : savedConversations;
+  const sessionSequence = authSessionSequence;
+  const cloudMode = Boolean(signedInUser);
+  const chats = cloudMode ? cloudConversations : savedConversations;
   const chat = chats.find((item) => item.id === id);
   if (!chat) return;
   const nextTitle = window.prompt("Rename conversation", chat.title || "New chat");
@@ -504,41 +506,49 @@ async function renameConversation(id) {
     chatNote.textContent = "Title must be between 1 and 160 characters.";
     return;
   }
-  if (signedInUser) {
+  if (cloudMode) {
     try {
       const data = await cloudRequest("/api/conversations/" + encodeURIComponent(id), {
         method: "PATCH", body: JSON.stringify({ title })
       });
+      if (sessionSequence !== authSessionSequence || !signedInUser || !cloudConversations.includes(chat)) return;
       Object.assign(chat, data.conversation);
     } catch {
-      chatNote.textContent = "Could not rename this cloud conversation.";
+      if (sessionSequence === authSessionSequence && signedInUser) {
+        chatNote.textContent = "Could not rename this cloud conversation.";
+      }
       return;
     }
   } else {
+    if (sessionSequence !== authSessionSequence || signedInUser || !savedConversations.includes(chat)) return;
     chat.title = title;
     try { localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(savedConversations)); }
     catch { chatNote.textContent = "The renamed chat could not be saved in this browser."; }
   }
-  renderRecentChats();
+  if (sessionSequence === authSessionSequence) renderRecentChats();
 }
 
 async function deleteConversation(id) {
+  const sessionSequence = authSessionSequence;
   if (signedInUser) {
     if (!window.confirm("Delete this cloud conversation permanently?")) return;
     try {
       await cloudRequest("/api/conversations/" + encodeURIComponent(id), { method: "DELETE" });
+      if (sessionSequence !== authSessionSequence || !signedInUser) return;
       cloudConversations = cloudConversations.filter((chat) => chat.id !== id);
       if (currentConversationId === id) startNewChat();
       renderRecentChats();
     } catch {
-      chatNote.textContent = "Could not delete the cloud conversation.";
+      if (sessionSequence === authSessionSequence && signedInUser) {
+        chatNote.textContent = "Could not delete the cloud conversation.";
+      }
     }
     return;
   }
   savedConversations = savedConversations.filter((chat) => chat.id !== id);
   try { localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(savedConversations)); } catch {}
   if (currentConversationId === id) startNewChat();
-  renderRecentChats();
+  if (sessionSequence === authSessionSequence && !signedInUser) renderRecentChats();
 }
 
 function appendInlineMarkdown(parent, source) {
