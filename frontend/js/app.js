@@ -1372,17 +1372,21 @@ compareModelsButton?.addEventListener("click", compareAvailableModels);
 
 async function loadProviderModels() {
   if (!modelSelect) return;
+  const previousProviderId = selectedProviderId;
+  const previousModelId = selectedModelId;
   try {
     const response = await fetch(signedInUser ? "/api/models/account" : "/api/models", { credentials: "same-origin", headers: { Accept: "application/json" } });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Could not load models.");
     const providers = Array.isArray(data.providers) ? data.providers : [];
-    availableProviderModels = providers.filter((provider) => provider.available ?? provider.configured).flatMap((provider) => (provider.models || []).map((model) => ({ providerId: provider.id, providerName: provider.name, model: model.id, modelName: model.name, visionSupported: model.visionSupported === true })));
+    const usePersonalCredential = document.querySelector("#use-account-provider")?.checked === true;
+    // Model comparison uses server credentials; personal-key-only providers cannot be compared by /api/chat/compare.
+    availableProviderModels = providers.filter((provider) => provider.configured === true).flatMap((provider) => (provider.models || []).map((model) => ({ providerId: provider.id, providerName: provider.name, model: model.id, modelName: model.name, visionSupported: model.visionSupported === true })));
     modelSelect.replaceChildren();
     for (const provider of providers) {
       const group = document.createElement("optgroup");
-      const available = provider.available ?? provider.configured;
-      group.label = provider.name + (available ? (provider.accountConfigured ? " · Personal key" : "") : " · Not configured");
+      const available = usePersonalCredential ? provider.accountConfigured === true : provider.configured === true;
+      group.label = provider.name + (available ? (usePersonalCredential ? " · Personal key" : "") : " · Not configured");
       for (const model of provider.models || []) {
         const option = document.createElement("option");
         option.value = provider.id + "::" + model.id;
@@ -1395,28 +1399,39 @@ async function loadProviderModels() {
       }
       modelSelect.append(group);
     }
-    const firstReady = [...modelSelect.options].find((option) => !option.disabled);
-    if (firstReady) {
-      firstReady.selected = true;
-      selectedProviderId = firstReady.dataset.providerId;
-      selectedModelId = firstReady.dataset.modelId;
-      selectedModelSupportsVision = firstReady.dataset.visionSupported === "true";
+    const readyOptions = [...modelSelect.options].filter((option) => !option.disabled);
+    const selected = readyOptions.find((option) => option.dataset.providerId === previousProviderId && option.dataset.modelId === previousModelId);
+    const nextOption = selected || readyOptions[0];
+    if (nextOption) {
+      nextOption.selected = true;
+      selectedProviderId = nextOption.dataset.providerId;
+      selectedModelId = nextOption.dataset.modelId;
+      selectedModelSupportsVision = nextOption.dataset.visionSupported === "true";
       if (imageAttachButton) { imageAttachButton.disabled = !selectedModelSupportsVision; imageAttachButton.title = selectedModelSupportsVision ? "Attach images to this vision-capable model" : "Current model is text-only. Select a model marked Images."; }
       modelSelect.disabled = false;
     } else {
+      selectedProviderId = "";
+      selectedModelId = "";
+      selectedModelSupportsVision = false;
+      if (imageAttachButton) imageAttachButton.disabled = true;
       const option = document.createElement("option");
-      option.textContent = "No provider configured";
+      option.textContent = usePersonalCredential ? "No personal provider credential saved" : "No provider configured";
       option.value = "";
       modelSelect.append(option);
       modelSelect.disabled = true;
     }
   } catch {
+    selectedProviderId = "";
+    selectedModelId = "";
+    selectedModelSupportsVision = false;
+    if (imageAttachButton) imageAttachButton.disabled = true;
     modelSelect.innerHTML = '<option value="">Models unavailable</option>';
     modelSelect.disabled = true;
   }
 }
 
 document.addEventListener("hira-auth-changed", () => loadProviderModels());
+document.querySelector("#use-account-provider")?.addEventListener("change", () => loadProviderModels());
 
 modelSelect?.addEventListener("change", () => {
   const option = modelSelect.selectedOptions[0];
