@@ -1,14 +1,28 @@
+# HIRA AI — Master Development Roadmap
+
+![Implemented](https://img.shields.io/badge/Implemented-107-brightgreen?style=for-the-badge&logo=github)
+![Pending](https://img.shields.io/badge/Pending-35-red?style=for-the-badge)
+![Roadmap](https://img.shields.io/badge/Roadmap-Phase%200%20%E2%86%92%208-blue?style=for-the-badge)
+
+> **Tracking rule:** `[x]` means the implementation exists in this repository. It does not automatically mean production deployment, live-provider testing, automated tests passing, or physical-device verification. Those remain unchecked until actually verified.
+
+> **Colour key:** 🟢 fully complete section · 🔴 work remains. Individual checked tasks are green; unchecked tasks are red.
+
+
+## Phase 0 — Repository foundation
+![ COMPLETE ](https://img.shields.io/badge/Phase-0-Repository-foundation-COMPLETE-brightgreen?style=flat-square)
 # HIRA AI Development Roadmap
 
 This roadmap tracks the planned open-source HIRA AI project. A checkbox means the work is implemented in the repository; deployment, credentials, device verification, or end-to-end checks are tracked separately and are not implied by code completion.
 
-## Phase 0 — Repository foundation
 - [x] Create the public GitHub repository and project structure
 - [x] Add MIT license, README, contribution and security guidance
 - [x] Add Express backend, static frontend, and health endpoint
 - [x] Add Android native Java/XML project and GitHub Actions debug-APK workflow
 
+
 ## Phase 1 — AI Core and real chat
+![ IN PROGRESS ](https://img.shields.io/badge/Phase-1-AI-Core-and-real-chat-IN-PROGRESS-red?style=flat-square)
 - [x] Add OpenAI-compatible server-side provider adapter
 - [x] Validate chat roles, message size, history length, and request rate
 - [x] Bound incoming history size and rate-limit tracking memory; return Retry-After on throttling
@@ -22,7 +36,9 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [ ] Run end-to-end tests with a configured provider
 - [ ] Add persistent conversation storage integration to the chat API
 
+
 ## Phase 2 — ChatGPT-style web experience
+![ IN PROGRESS ](https://img.shields.io/badge/Phase-2-ChatGPT-style-web-experience-IN-PROGRESS-red?style=flat-square)
 - [x] Build responsive chat layout, sidebar, welcome prompts, and composer
 - [x] Render safe basic Markdown and fenced code blocks
 - [x] Add syntax highlighting and copy-code action
@@ -37,7 +53,9 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [ ] Add attachment UI and upload flow (file-system phase)
 - [ ] Add functional model picker (multi-model phase)
 
+
 ## Phase 3 — Database and authentication
+![ IN PROGRESS ](https://img.shields.io/badge/Phase-3-Database-and-authentication-IN-PROGRESS-red?style=flat-square)
 - [x] Design PostgreSQL schema for users, sessions, conversations, messages, and one-time tokens
 - [x] Add optional PostgreSQL connection pool and safe health checks
 - [x] Add numbered SQL migration runner with advisory lock and per-migration transaction
@@ -62,7 +80,9 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [x] Serialize Android cloud conversation switching; keep history and active conversation changes on the UI thread and lock the composer/navigation during create, open, and delete operations
 - [ ] Add account-level conversation deletion/export controls and complete cloud sync after database provisioning
 
+
 ## Phase 4 — Multi-model provider hub
+![ IN PROGRESS ](https://img.shields.io/badge/Phase-4-Multi-model-provider-hub-IN-PROGRESS-red?style=flat-square)
 - [x] Design server-side provider and model registry with secret references
 - [x] Add provider/model discovery endpoint and functional model picker
 - [x] Add native Gemini and Claude request and streaming protocol adapters
@@ -84,7 +104,9 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [x] Add key rotation compatibility tests (not yet run)
 - [ ] Complete security review
 
+
 ## Phase 5 — Memory and file system
+![ IN PROGRESS ](https://img.shields.io/badge/Phase-5-Memory-and-file-system-IN-PROGRESS-red?style=flat-square)
 - [x] Add user-authored memory CRUD with authenticated owner-scoped API and view, edit, pause, and delete controls
 - [x] Add explicit opt-in memory setting (disabled by default) and include only active, owner-approved memories in regular and streaming chat context
 - [x] Enforce per-account memory limits (20 items, 500 characters each, 4,000 active characters) and include memory in account export
@@ -108,7 +130,9 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [x] Add owner-scoped bulk file deletion and multi-select UI
 - [x] Add owner-scoped knowledge-base collections, file assignment, and safe collection deletion
 
+
 ## Phase 6 — Voice and AI agents
+![ IN PROGRESS ](https://img.shields.io/badge/Phase-6-Voice-and-AI-agents-IN-PROGRESS-red?style=flat-square)
 - [ ] Add speech-to-text input
 - [ ] Add text-to-speech output and voice selection
 - [ ] Add read-aloud and conversation voice controls
@@ -116,7 +140,9 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [ ] Add research and coding workflows with user confirmation for external actions
 - [ ] Add task progress, cancellation, and action history
 
+
 ## Phase 7 — Native Android application
+![ IN PROGRESS ](https://img.shields.io/badge/Phase-7-Native-Android-application-IN-PROGRESS-red?style=flat-square)
 - [x] Create native Java/XML Android project
 - [x] Add chat screen foundation and backend API client
 - [x] Add automated debug-APK build workflow
@@ -129,7 +155,9 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [ ] Verify on supported Android devices
 - [ ] Configure signing and produce a release APK
 
+
 ## Phase 8 — Security, administration, and launch
+![ IN PROGRESS ](https://img.shields.io/badge/Phase-8-Security-administration-and-launch-IN-PROGRESS-red?style=flat-square)
 - [x] Add configurable CORS allowlist, same-origin handling, and baseline HTTP security headers
 - [x] Add HttpOnly session verification and exact-Origin checks for authenticated conversation mutations
 - [ ] Add session management/revocation UI and security review
@@ -145,6 +173,7 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 
 
 ### Knowledge-base file discovery
+![ COMPLETE ](https://img.shields.io/badge/Knowledge-base-file-discovery-COMPLETE-brightgreen?style=flat-square)
 - [x] Search private files by filename in the file manager.
 - [x] Filter files by collection or Unsorted.
 - [x] Keep file selection and bulk actions scoped to the currently visible filtered results.
