@@ -222,6 +222,7 @@ function readSavedConversations() {
 let savedConversations = readSavedConversations();
 
 let signedInUser = null;
+let authSessionSequence = 0;
 let cloudConversations = [];
 let cloudHistoryEnabled = false;
 
@@ -271,7 +272,7 @@ async function refreshCloudConversations(search = "", append = false) {
   }
 }
 
-async function ensureCloudConversation(conversationId, firstPrompt) {
+async function ensureCloudConversation(conversationId, firstPrompt, sessionSequence = authSessionSequence) {
   if (!signedInUser) return null;
   if (conversationId && cloudHistoryEnabled) return conversationId;
   const titlePrompt = firstPrompt || "New conversation";
@@ -280,6 +281,7 @@ async function ensureCloudConversation(conversationId, firstPrompt) {
     body: JSON.stringify({ title: titlePrompt.replace(/\\s+/g, " ").trim().slice(0, 42) || "New conversation" })
   });
   const createdId = data.conversation.id;
+  if (sessionSequence !== authSessionSequence || !signedInUser) return createdId;
   cloudConversations.unshift(data.conversation);
   cloudConversations = cloudConversations.slice(0, 50);
   cloudHistoryEnabled = true;
@@ -290,11 +292,12 @@ async function ensureCloudConversation(conversationId, firstPrompt) {
 async function saveCloudMessage(role, content, {
   conversationId = currentConversationId,
   firstPrompt = history.find((item) => item.role === "user")?.content,
-  requestId = generationId
+  requestId = generationId,
+  sessionSequence = authSessionSequence
 } = {}) {
   if (!signedInUser || !content?.trim()) return;
-  const id = await ensureCloudConversation(conversationId, firstPrompt);
-  if (!id) return;
+  const id = await ensureCloudConversation(conversationId, firstPrompt, sessionSequence);
+  if (!id || sessionSequence !== authSessionSequence || !signedInUser) return;
   if (requestId === generationId && (!currentConversationId || currentConversationId === conversationId)) {
     currentConversationId = id;
   }
@@ -302,6 +305,7 @@ async function saveCloudMessage(role, content, {
     method: "POST",
     body: JSON.stringify({ role, content: content.trim() })
   });
+  if (sessionSequence !== authSessionSequence || !signedInUser) return data.message;
   const item = cloudConversations.find((chat) => chat.id === id);
   if (item) item.updated_at = new Date().toISOString();
   cloudConversations.sort((a, b) => new Date(b.updated_at || b.updatedAt || 0) - new Date(a.updated_at || a.updatedAt || 0));
@@ -322,6 +326,7 @@ async function reviseCloudMessage(historyIndex, content) {
 }
 
 document.addEventListener("hira-auth-changed", (event) => {
+  authSessionSequence++;
   conversationLoadSequence++;
   generationId++;
   activeReader?.cancel().catch(() => {});
