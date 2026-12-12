@@ -48,15 +48,16 @@ function rateLimitResponse(res) {
 
 function validateMessages(incoming) {
   if (!Array.isArray(incoming) || incoming.length === 0 || incoming.length > MAX_INCOMING_MESSAGES) return null;
-  const messages = incoming.slice(-MAX_HISTORY);
-  const valid = messages.every((message) =>
+  // Validate the complete submitted history before trimming it for the provider.
+  // Otherwise malformed or oversized older turns could bypass request validation.
+  const valid = incoming.every((message) =>
     message && typeof message === "object" && !Array.isArray(message) &&
     ["user", "assistant"].includes(message.role) &&
     typeof message.content === "string" && message.content.trim().length > 0 &&
     message.content.length <= MAX_MESSAGE_CHARS
   );
-  if (!valid || messages.at(-1)?.role !== "user") return null;
-  return messages.map(({ role, content }) => ({ role, content: content.trim() }));
+  if (!valid || incoming.at(-1)?.role !== "user") return null;
+  return incoming.slice(-MAX_HISTORY).map(({ role, content }) => ({ role, content: content.trim() }));
 }
 
 function validateImageAttachments(value) {
