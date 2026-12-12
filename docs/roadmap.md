@@ -152,3 +152,5 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [x] Add expiring, revocable, read-only document text share links with hashed tokens, owner controls, and a noindex public viewer (migration 016; tests pending).
 - [x] Add optional scrypt-protected document text shares, public password unlock, timing-safe verification, and throttled password attempts (migration 017; tests pending).
 - [x] Add per-link text-view or metadata-only access and independent filename visibility controls (migration 018; tests pending).
+
+- [x] Track successful public document-share opens and last access without collecting visitor identity (migration 019; owner UI analytics).
