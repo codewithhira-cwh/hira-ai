@@ -186,8 +186,8 @@ test("Claude streaming adapter reads native content_block_delta events", async (
   process.env.ANTHROPIC_API_KEY = "test-claude-key";
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => new Response([
-    'event: content_block_delta\\ndata: {"type":"content_block_delta","delta":{"type":"text_delta","text":"Hello"}}\\n\\n',
-    'event: message_stop\\ndata: {"type":"message_stop"}\\n\\n'
+    'event: content_block_delta\ndata: {"type":"content_block_delta","delta":{"type":"text_delta","text":"Hello"}}\n\n',
+    'event: message_stop\ndata: {"type":"message_stop"}\n\n'
   ].join(""), { status: 200, headers: { "content-type": "text/event-stream" } });
   try {
     const chunks = [];
@@ -248,7 +248,7 @@ test("streamReply falls back only before any text has been emitted", async () =>
   globalThis.fetch = async (url) => {
     calls.push(String(url));
     if (String(url).startsWith("https://primary.example")) return new Response("upstream unavailable", { status: 503 });
-    return new Response('data: {"choices":[{"delta":{"content":"Backup stream"}}]}\\n\\ndata: [DONE]\\n\\n', {
+    return new Response('data: {"choices":[{"delta":{"content":"Backup stream"}}]}\n\ndata: [DONE]\n\n', {
       status: 200, headers: { "content-type": "text/event-stream" }
     });
   };
@@ -284,7 +284,7 @@ test("streamReply does not switch providers after partial output", async () => {
     calls += 1;
     return new Response(new ReadableStream({
       start(controller) {
-        controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"Partial"}}]}\\n\\n'));
+        controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"Partial"}}]}\n\n'));
       },
       pull(controller) {
         controller.error(new Error("stream interrupted"));
