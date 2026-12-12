@@ -78,6 +78,7 @@ public class MainActivity extends Activity {
     private boolean olderMessagesAvailable = false;
     private Button olderMessagesButton;
     private Button scrollLatestButton;
+    private boolean emptyStateVisible = false;
     private CookieManager cookieManager;
     private static final String SESSION_KEY_ALIAS = "com.codewithhira.hiraai.session.v1";
     private static final String SESSION_PREFS = "hira_secure_session";
@@ -142,7 +143,7 @@ public class MainActivity extends Activity {
         imageStatus = findViewById(R.id.image_status);
         modelSpinner = findViewById(R.id.model_spinner);
 
-        addBubble("HIRA AI", "Welcome! Sign in to use cloud history. Select an available model to start chatting.", false);
+        showEmptyChatState("What can I help you with?", "Choose a prompt or write your own message.");
         newChatButton.setEnabled(false);
         historyButton.setEnabled(false);
         sendButton.setOnClickListener(v -> { if (generating) stopGeneration(); else sendMessage(); });
@@ -434,6 +435,54 @@ public class MainActivity extends Activity {
     }
 
 
+    private void showEmptyChatState(String title, String subtitle) {
+        if (messageList == null) return;
+        messageList.removeAllViews();
+        emptyStateVisible = true;
+
+        TextView heading = new TextView(this);
+        heading.setText(title);
+        heading.setTextColor(getColor(R.color.primary_text));
+        heading.setTextSize(22);
+        heading.setGravity(android.view.Gravity.CENTER);
+        heading.setTypeface(null, android.graphics.Typeface.BOLD);
+        LinearLayout.LayoutParams headingParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        headingParams.setMargins(dp(12), dp(44), dp(12), dp(8));
+        messageList.addView(heading, headingParams);
+
+        TextView description = new TextView(this);
+        description.setText(subtitle);
+        description.setTextColor(getColor(R.color.muted_text));
+        description.setTextSize(13);
+        description.setGravity(android.view.Gravity.CENTER);
+        LinearLayout.LayoutParams descriptionParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        descriptionParams.setMargins(dp(16), 0, dp(16), dp(20));
+        messageList.addView(description, descriptionParams);
+
+        String[] suggestions = new String[]{
+                "Explain a topic step by step",
+                "Help me debug my code",
+                "Create a study plan"
+        };
+        for (String suggestion : suggestions) {
+            Button promptButton = new Button(this);
+            promptButton.setText(suggestion);
+            promptButton.setTextAllCaps(false);
+            promptButton.setOnClickListener(view -> {
+                messageInput.setText(suggestion);
+                messageInput.setSelection(messageInput.getText().length());
+                messageInput.requestFocus();
+            });
+            LinearLayout.LayoutParams promptParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            promptParams.setMargins(dp(20), dp(4), dp(20), dp(4));
+            messageList.addView(promptButton, promptParams);
+        }
+        messageList.post(this::updateScrollLatestButton);
+    }
+
     private void startNewCloudConversation() {
         if (!signedIn) {
             Toast.makeText(this, "Sign in to create cloud conversations.", Toast.LENGTH_SHORT).show();
@@ -451,7 +500,7 @@ public class MainActivity extends Activity {
             messageList.removeAllViews();
             selectedImageAttachments.clear();
             renderImageStatus();
-            addBubble("HIRA AI", "New chat ready. Your conversation will be saved when you send the first message.", false);
+            showEmptyChatState("Start a new conversation", "Your chat will be saved when you send the first message.");
             setConversationBusy(false);
         });
     }
@@ -620,7 +669,7 @@ public class MainActivity extends Activity {
                         if ("1".equals(bubble[2])) lastUserPromptBubble = rendered;
                     }
                     if (bubbles.isEmpty()) {
-                        addBubble("HIRA AI", "This conversation is empty. Send a message to begin.", false);
+                        showEmptyChatState("This conversation is empty", "Send a message or choose a prompt below.");
                     } else if (lastUserPromptBubble != null &&
                             "assistant".equals(restored.optJSONObject(restored.length() - 1).optString("role", ""))) {
                         showEditPromptButton();
@@ -677,6 +726,10 @@ public class MainActivity extends Activity {
 
         clearRetryButton();
         clearEditPromptButton();
+        if (emptyStateVisible) {
+            messageList.removeAllViews();
+            emptyStateVisible = false;
+        }
         pendingUserMessageSavedToCloud = false;
         lastUserMessageId = null;
         lastUserPromptBubble = addBubble("YOU", text.isEmpty() ? "[Image attachment]" : text, true);
