@@ -1410,6 +1410,8 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     if (!conversationId.equals(cloudConversationId)) return;
                     int insertAt = olderMessagesButton == null ? 0 : 1;
+                    final int previousScrollY = messageScroll.getScrollY();
+                    final int previousContentHeight = messageList.getHeight();
                     String previousDateKey = null;
                     for (String[] item : older) {
                         String dateKey = formatMessageDateKey(item[3]);
@@ -1446,6 +1448,11 @@ public class MainActivity extends Activity {
                         olderMessagesButton.setEnabled(true);
                         olderMessagesButton.setVisibility(olderMessagesAvailable ? View.VISIBLE : View.GONE);
                     }
+                    messageList.post(() -> {
+                        int addedHeight = messageList.getHeight() - previousContentHeight;
+                        messageScroll.scrollTo(0, Math.max(0, previousScrollY + addedHeight));
+                        updateScrollLatestButton();
+                    });
                 });
             } catch (Exception error) {
                 runOnUiThread(() -> {
