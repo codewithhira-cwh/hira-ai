@@ -718,15 +718,24 @@ public class MainActivity extends Activity {
             captureSessionCookie(connection, url);
             if (status == 401 && path.equals("/api/auth/me")) clearStoredSessionCookie();
             InputStream stream = status >= 200 && status < 300 ? connection.getInputStream() : connection.getErrorStream();
-            if (stream == null) throw new java.io.IOException("Server returned HTTP " + status + ".");
+            if (stream == null) {
+                if (status < 200 || status >= 300) throw new ApiException(status, "Server returned HTTP " + status + ".");
+                throw new java.io.IOException("Server returned an empty response.");
+            }
             StringBuilder responseText = new StringBuilder();
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
                 String line;
                 while ((line = reader.readLine()) != null) responseText.append(line);
             }
-            JSONObject response = new JSONObject(responseText.toString());
-            if (status < 200 || status >= 300) throw new ApiException(status, response.optString("error", "Server returned HTTP " + status + "."));
-            return response;
+            if (status < 200 || status >= 300) {
+                String message = "Server returned HTTP " + status + ".";
+                try {
+                    JSONObject errorResponse = new JSONObject(responseText.toString());
+                    message = errorResponse.optString("error", message);
+                } catch (org.json.JSONException ignored) { }
+                throw new ApiException(status, message);
+            }
+            return new JSONObject(responseText.toString());
         } finally {
             if (connection != null) connection.disconnect();
         }
