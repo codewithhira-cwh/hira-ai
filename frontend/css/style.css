@@ -347,3 +347,10 @@ body[data-theme="light"] .source-card{background:#fff;border-color:#00000020}
 .file-edit-tags:disabled{opacity:.5;cursor:wait}
 .file-filter-row #file-tag-filter{min-width:120px;max-width:180px}
 @media(max-width:560px){.file-filter-row #file-tag-filter{max-width:none;width:100%}}
+
+/* Expiring, revocable read-only document share links */
+.file-share,.file-manage-shares,.file-share-revoke{border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--text);padding:5px 9px;font-size:11px}
+.file-share-list{display:grid;gap:8px;grid-column:1/-1;margin-top:8px;padding:10px;border:1px solid var(--border);border-radius:10px}
+.file-share-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.file-share-row small{color:var(--muted)}
+.file-share:disabled,.file-manage-shares:disabled,.file-share-revoke:disabled{opacity:.5;cursor:wait}
