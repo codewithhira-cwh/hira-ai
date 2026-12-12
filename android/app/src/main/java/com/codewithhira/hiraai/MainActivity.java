@@ -328,13 +328,33 @@ public class MainActivity extends Activity {
                     updateComposerState();
                 });
             } catch (Exception error) {
+                boolean sessionExpired = error instanceof ApiException
+                        && ((ApiException) error).statusCode == 401;
+                if (sessionExpired) {
+                    clearStoredSessionCookie();
+                    signedIn = false;
+                }
                 runOnUiThread(() -> {
-                    modelOptions.clear();
-                    selectedProviderId = "";
-                    selectedModelId = "";
-                    selectedModelSupportsVision = false;
+                    if (sessionExpired) {
+                        modelOptions.clear();
+                        selectedProviderId = "";
+                        selectedModelId = "";
+                        selectedModelSupportsVision = false;
+                        ArrayAdapter<ModelOption> adapter = new ArrayAdapter<>(
+                                this, android.R.layout.simple_spinner_item, modelOptions);
+                        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+                        modelSpinner.setAdapter(adapter);
+                        accountButton.setText("Sign in");
+                        newChatButton.setEnabled(false);
+                        historyButton.setEnabled(false);
+                        Toast.makeText(this, "Session expired. Sign in again.", Toast.LENGTH_LONG).show();
+                    } else {
+                        Toast.makeText(this,
+                                "Couldn't refresh models. Your existing model selection was kept. "
+                                        + safeMessage(error),
+                                Toast.LENGTH_LONG).show();
+                    }
                     updateComposerState();
-                    Toast.makeText(this, safeMessage(error), Toast.LENGTH_LONG).show();
                 });
             }
         });
