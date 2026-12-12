@@ -4,6 +4,20 @@
 
 HIRA AI is a modular AI workspace. The first milestone is a mobile-friendly chat app backed by a server-side, OpenAI-compatible provider adapter.
 
+<p align="center">
+  <img src="docs/assets/hira-ai-roadmap-3d.svg" alt="HIRA AI 3D isometric development roadmap" width="100%" />
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Implemented-107-brightgreen?style=for-the-badge" alt="107 implemented tasks" />
+  <img src="https://img.shields.io/badge/Pending-35-red?style=for-the-badge" alt="35 pending tasks" />
+  <a href="docs/roadmap.md"><img src="https://img.shields.io/badge/OPEN-FULL%20ROADMAP-blue?style=for-the-badge" alt="Open full roadmap" /></a>
+</p>
+
+> **Roadmap status:** 107 of 142 checklist items are marked implemented in the repository. This is implementation tracking, not a claim that production deployment, live provider tests, automated test suites, or physical-device verification are complete. See the [full colour-coded roadmap](docs/roadmap.md).
+
+
+
 ## Project structure
 
 - `frontend/` — responsive browser chat UI and account sign-in/registration screens
@@ -108,9 +122,11 @@ Before opening a pull request:
 
 Please review the license before reusing or distributing the project. Third-party libraries and services remain subject to their own licenses and terms.
 
-## Roadmap
+## 3D roadmap and project progress
 
-See [docs/roadmap.md](docs/roadmap.md).
+The isometric roadmap graphic above is a visual overview of the build phases. GitHub README files are static, so this graphic is a 3D-style visual rather than a live interactive 3D scene. The detailed checklist is maintained separately and updated as work is verified.
+
+**[Open the complete colour-coded roadmap →](docs/roadmap.md)**
 
 
 ### Conversation management
