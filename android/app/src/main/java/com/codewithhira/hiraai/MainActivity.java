@@ -290,6 +290,8 @@ public class MainActivity extends Activity {
     }
 
     private void loadModels() {
+        final String previousProviderId = selectedProviderId;
+        final String previousModelId = selectedModelId;
         networkExecutor.execute(() -> {
             try {
                 JSONObject response = requestJson(signedIn ? "/api/models/account" : "/api/models", "GET", null);
@@ -324,6 +326,18 @@ public class MainActivity extends Activity {
                         selectedModelId = "";
                         selectedModelSupportsVision = false;
                         addBubble("HIRA AI", "No available model found. Configure a provider on the backend, then refresh by signing in again.", false);
+                    } else {
+                        int restorePosition = -1;
+                        for (int index = 0; index < modelOptions.size(); index++) {
+                            ModelOption option = modelOptions.get(index);
+                            if (option.providerId.equals(previousProviderId)
+                                    && option.modelId.equals(previousModelId)) {
+                                restorePosition = index;
+                                break;
+                            }
+                        }
+                        // Keep the user's choice when it still exists; otherwise use the first available model.
+                        modelSpinner.setSelection(restorePosition >= 0 ? restorePosition : 0);
                     }
                     updateComposerState();
                 });
