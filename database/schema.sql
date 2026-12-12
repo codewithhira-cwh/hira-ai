@@ -59,6 +59,8 @@ CREATE TABLE IF NOT EXISTS password_reset_tokens (
   password_hash TEXT,
   access_level TEXT NOT NULL DEFAULT 'text_view' CHECK (access_level IN ('text_view', 'metadata_only')),
   show_filename BOOLEAN NOT NULL DEFAULT TRUE,
+  view_count BIGINT NOT NULL DEFAULT 0 CHECK (view_count >= 0),
+  last_accessed_at TIMESTAMPTZ,
   expires_at TIMESTAMPTZ NOT NULL,
   used_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -192,6 +194,7 @@ CREATE TABLE IF NOT EXISTS user_file_shares (
 );
 CREATE INDEX IF NOT EXISTS user_file_shares_owner_file_idx ON user_file_shares(user_id,file_id,created_at DESC);
 CREATE INDEX IF NOT EXISTS user_file_shares_expiry_idx ON user_file_shares(expires_at) WHERE revoked_at IS NULL;
+CREATE INDEX IF NOT EXISTS user_file_shares_last_accessed_idx ON user_file_shares(user_id,file_id,last_accessed_at DESC);
 ALTER TABLE user_files ADD CONSTRAINT user_files_collection_owner_fk
   FOREIGN KEY (collection_id, user_id) REFERENCES user_file_collections(id, user_id);
 CREATE INDEX IF NOT EXISTS user_files_owner_collection_idx ON user_files(user_id, collection_id, created_at DESC);
