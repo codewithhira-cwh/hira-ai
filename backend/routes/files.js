@@ -312,7 +312,7 @@ router.get("/:fileId/preview", async (req, res) => {
 router.get("/:fileId/shares",async(req,res)=>{
   if(!UUID.test(req.params.fileId))return res.status(400).json({error:"A valid file ID is required."});
   try{return res.set("Cache-Control","no-store").json({ok:true,shares:await listUserFileShares({userId:req.user.id,fileId:req.params.fileId})});}
-  catch(error){console.error("[HIRA AI share list]",error.message);return res.status(503).json({error:"Share links are unavailable. Apply database migration 016."});}
+  catch(error){console.error("[HIRA AI share list]",error.message);return res.status(503).json({error:"Share links are unavailable. Apply database migrations 016–017."});}
 });
 router.post("/:fileId/shares",async(req,res)=>{
   if(!UUID.test(req.params.fileId))return res.status(400).json({error:"A valid file ID is required."});
