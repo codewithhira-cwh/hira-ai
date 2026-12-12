@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
-import { createUserFile, addUserFileVersion, listUserFileVersions, restoreUserFileVersion, listUserFiles, browseUserFiles, getUserFile, renameUserFile, deleteUserFiles, listUserFileCollections, createUserFileCollection, renameUserFileCollection, deleteUserFileCollection, assignUserFileCollection, getUserFileTextPreview, getUserFileVersionComparison, deleteUserFile, saveUserFileExtraction, markUserFileExtractionFailed, getExtractedUserFileForChunking, replaceUserFileChunks, getUserFileChunkSummary } from "../db/repositories.js";
+import { createUserFile, addUserFileVersion, listUserFileVersions, restoreUserFileVersion, listUserFiles, browseUserFiles, getUserFile, renameUserFile, deleteUserFiles, listUserFileCollections, createUserFileCollection, renameUserFileCollection, deleteUserFileCollection, assignUserFileCollection, getUserFileTextPreview, getUserFileVersionTextPreview, getUserFileVersionComparison, deleteUserFile, saveUserFileExtraction, markUserFileExtractionFailed, getExtractedUserFileForChunking, replaceUserFileChunks, getUserFileChunkSummary } from "../db/repositories.js";
 import { extractDocumentText } from "../services/document-extractor.js";
 import { compareDocumentText } from "../services/document-diff.js";
 import { chunkDocumentText } from "../services/document-chunker.js";
@@ -111,6 +111,25 @@ router.get("/:fileId/versions/compare",async(req,res)=>{
     return res.status(503).json({error:"Document versions could not be compared."});
   }
 });
+router.get("/:fileId/versions/:versionId/preview",async(req,res)=>{
+  if(!UUID.test(req.params.fileId)||!UUID.test(req.params.versionId))
+    return res.status(400).json({error:"A valid file and version ID are required."});
+  const rawOffset=req.query.offset??"0",rawLimit=req.query.limit??"12000";
+  if(!/^\\d{1,6}$/.test(rawOffset)||!/^\\d{1,5}$/.test(rawLimit))
+    return res.status(400).json({error:"Invalid version preview range."});
+  const offset=Number(rawOffset),limit=Number(rawLimit);
+  if(offset>200000||limit<1||limit>12000)
+    return res.status(400).json({error:"Version preview range is outside the allowed limit."});
+  try{
+    const preview=await getUserFileVersionTextPreview({userId:req.user.id,fileId:req.params.fileId,versionId:req.params.versionId,offset,limit});
+    if(!preview)return res.status(404).json({error:"Extracted document version not found."});
+    return res.set("Cache-Control","no-store").json({ok:true,preview});
+  }catch(error){
+    console.error("[HIRA AI version preview]",error.message);
+    return res.status(503).json({error:"Document version preview is unavailable."});
+  }
+});
+
 router.post("/:fileId/versions/:versionId/restore",async(req,res)=>{
   if(!UUID.test(req.params.fileId)||!UUID.test(req.params.versionId))
     return res.status(400).json({error:"A valid file and version ID are required."});
