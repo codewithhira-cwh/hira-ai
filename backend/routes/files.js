@@ -312,7 +312,7 @@ router.get("/:fileId/preview", async (req, res) => {
 router.get("/:fileId/shares",async(req,res)=>{
   if(!UUID.test(req.params.fileId))return res.status(400).json({error:"A valid file ID is required."});
   try{return res.set("Cache-Control","no-store").json({ok:true,shares:await listUserFileShares({userId:req.user.id,fileId:req.params.fileId})});}
-  catch(error){console.error("[HIRA AI share list]",error.message);return res.status(503).json({error:"Share links are unavailable. Apply database migrations 016–018."});}
+  catch(error){console.error("[HIRA AI share list]",error.message);return res.status(503).json({error:"Share links are unavailable. Apply database migrations 016–019."});}
 });
 router.post("/:fileId/shares",async(req,res)=>{
   if(!UUID.test(req.params.fileId))return res.status(400).json({error:"A valid file ID is required."});
@@ -342,7 +342,7 @@ router.post("/:fileId/shares",async(req,res)=>{
   }catch(error){
     if(error instanceof TypeError)return res.status(400).json({error:error.message});
     console.error("[HIRA AI share create]",error.message);
-    return res.status(503).json({error:"Share link could not be created. Apply database migrations 016–018."});
+    return res.status(503).json({error:"Share link could not be created. Apply database migrations 016–019."});
   }
 });
 router.delete("/:fileId/shares/:shareId",async(req,res)=>{
