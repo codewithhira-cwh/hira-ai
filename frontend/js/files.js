@@ -164,6 +164,22 @@ function renderFiles(){
        finally{annotate.disabled=false;annotate.textContent="Edit label / notes";}
       });
       row.append(annotate);
+      const pinButton=document.createElement("button");pinButton.type="button";pinButton.className="file-version-pin";pinButton.textContent=version.is_pinned?"★ Pinned":"☆ Pin";
+      pinButton.setAttribute("aria-pressed",String(Boolean(version.is_pinned)));
+      pinButton.addEventListener("click",async()=>{
+       const nextPinned=!version.is_pinned;pinButton.disabled=true;pinButton.textContent=nextPinned?"Pinning…":"Unpinning…";
+       try{
+        const saved=await fileRequest("/api/files/"+encodeURIComponent(file.id)+"/versions/"+encodeURIComponent(version.id)+"/pin",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({isPinned:nextPinned})});
+        version.is_pinned=saved.version.is_pinned;
+        pinButton.textContent=version.is_pinned?"★ Pinned":"☆ Pin";
+        pinButton.setAttribute("aria-pressed",String(Boolean(version.is_pinned)));
+        row.classList.toggle("is-pinned",Boolean(version.is_pinned));
+        message.textContent=version.is_pinned?"Version pinned to the top of your history.":"Version removed from pinned items.";
+       }catch(error){message.textContent=error.message||"Pin state could not be saved.";pinButton.textContent=version.is_pinned?"★ Pinned":"☆ Pin";}
+       finally{pinButton.disabled=false;}
+      });
+      row.classList.toggle("is-pinned",Boolean(version.is_pinned));
+      row.append(pinButton);
       const previewButton=document.createElement("button");previewButton.type="button";previewButton.className="file-version-preview";previewButton.textContent="Preview text";
       previewButton.disabled=version.extraction_status!=="completed";
       previewButton.title=previewButton.disabled?"Extract this version before previewing.":"Read the extracted text for this version";
