@@ -1277,6 +1277,8 @@ public class MainActivity extends Activity {
         bubble.setText(label + "\n" + text);
         bubble.setTextColor(getColor(isUser ? R.color.user_text : R.color.message_text));
         bubble.setTextSize(15);
+        // Allow native Android text selection and the contextual Copy action.
+        bubble.setTextIsSelectable(true);
         int pad = dp(14);
         bubble.setPadding(pad, dp(11), pad, dp(11));
         bubble.setBackgroundResource(isUser ? R.drawable.bg_user : R.drawable.bg_assistant);
