@@ -430,7 +430,7 @@ public class MainActivity extends Activity {
     }
 
     private void loadCloudConversations(boolean showPicker, int offset, JSONArray existing) {
-        if (!signedIn || conversationBusy || generating) return;
+        if (!signedIn) return;
         networkExecutor.execute(() -> {
             try {
                 JSONObject response = requestJson("/api/conversations?limit=50&offset=" + offset, "GET", null);
