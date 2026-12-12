@@ -78,6 +78,15 @@ public class MainActivity extends Activity {
     private volatile boolean conversationBusy = false;
     private volatile boolean generating = false;
     private volatile String cloudSaveWarning = "";
+    private volatile boolean sessionCheckFailed = false;
+
+    private static final class ApiException extends java.io.IOException {
+        final int statusCode;
+        ApiException(int statusCode, String message) {
+            super(message);
+            this.statusCode = statusCode;
+        }
+    }
 
     private static final class ModelOption {
         final String providerId;
@@ -118,7 +127,9 @@ public class MainActivity extends Activity {
         sendButton.setOnClickListener(v -> sendMessage());
         attachImageButton.setOnClickListener(v -> openImagePicker());
         accountButton.setOnClickListener(v -> {
-            if (signedIn) logout(); else showLoginDialog();
+            if (signedIn) logout();
+            else if (sessionCheckFailed) checkSession();
+            else showLoginDialog();
         });
         newChatButton.setOnClickListener(v -> startNewCloudConversation());
         historyButton.setOnClickListener(v -> showCloudConversationHistory());
@@ -154,6 +165,7 @@ public class MainActivity extends Activity {
                 JSONObject response = requestJson("/api/auth/me", "GET", null);
                 JSONObject user = response.optJSONObject("user");
                 signedIn = user != null;
+                sessionCheckFailed = false;
                 String display = user == null ? "" : user.optString("displayName", user.optString("email", "Account"));
                 runOnUiThread(() -> {
                     accountButton.setText(signedIn ? "Sign out" : "Sign in");
@@ -163,12 +175,33 @@ public class MainActivity extends Activity {
                 });
                 loadModels();
                 if (signedIn) loadCloudConversations(false);
+            } catch (ApiException error) {
+                if (error.statusCode == 401) {
+                    signedIn = false;
+                    sessionCheckFailed = false;
+                    clearStoredSessionCookie();
+                    runOnUiThread(() -> {
+                        accountButton.setText("Sign in");
+                        newChatButton.setEnabled(false);
+                        historyButton.setEnabled(false);
+                    });
+                } else {
+                    sessionCheckFailed = true;
+                    runOnUiThread(() -> {
+                        accountButton.setText("Retry connection");
+                        newChatButton.setEnabled(false);
+                        historyButton.setEnabled(false);
+                        Toast.makeText(this, "Could not verify your session. Your saved sign-in has been kept. " + safeMessage(error), Toast.LENGTH_LONG).show();
+                    });
+                }
+                loadModels();
             } catch (Exception error) {
-                signedIn = false;
+                sessionCheckFailed = true;
                 runOnUiThread(() -> {
-                    accountButton.setText("Sign in");
+                    accountButton.setText("Retry connection");
                     newChatButton.setEnabled(false);
                     historyButton.setEnabled(false);
+                    Toast.makeText(this, "Network error while checking session. Your saved sign-in has been kept. " + safeMessage(error), Toast.LENGTH_LONG).show();
                 });
                 loadModels();
             }
@@ -692,7 +725,7 @@ public class MainActivity extends Activity {
                 while ((line = reader.readLine()) != null) responseText.append(line);
             }
             JSONObject response = new JSONObject(responseText.toString());
-            if (status < 200 || status >= 300) throw new java.io.IOException(response.optString("error", "Server returned HTTP " + status + "."));
+            if (status < 200 || status >= 300) throw new ApiException(status, response.optString("error", "Server returned HTTP " + status + "."));
             return response;
         } finally {
             if (connection != null) connection.disconnect();
