@@ -337,6 +337,8 @@ async function reviseCloudMessage(historyIndex, content) {
 document.addEventListener("hira-auth-changed", (event) => {
   authSessionSequence++;
   conversationLoadSequence++;
+  olderMessagesLoading = false;
+  hasOlderMessages = false;
   generationId++;
   activeReader?.cancel().catch(() => {});
   activeController?.abort();
@@ -407,6 +409,7 @@ function renderRecentChats() {
 async function loadConversation(id) {
   if (isSending) return;
   const sequence = ++conversationLoadSequence;
+  olderMessagesLoading = false;
   if (signedInUser) {
     try {
       const data = await cloudRequest("/api/conversations/" + encodeURIComponent(id) + "/messages?limit=50");
