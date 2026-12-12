@@ -921,6 +921,20 @@ export async function revokeUserFileShare({userId,fileId,shareId}) {
   );
   return result.rows[0]||null;
 }
+export async function revokeAllUserFileShares({userId,fileId}) {
+  const db=requireDatabase();
+  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if(!userId||!uuid.test(fileId||""))throw new TypeError("A valid owner and file ID are required.");
+  const result=await db.query(
+    `UPDATE user_file_shares
+     SET revoked_at=NOW()
+     WHERE user_id=$1 AND file_id=$2 AND revoked_at IS NULL AND expires_at>NOW()
+     RETURNING id`,
+    [userId,fileId]
+  );
+  return {revokedCount:result.rowCount};
+}
+
 export async function recordPublicUserFileShareAccess({tokenHash}) {
   const db=requireDatabase();
   if(typeof tokenHash!=="string"||!/^[a-f0-9]{64}$/.test(tokenHash))return null;
