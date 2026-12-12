@@ -172,7 +172,7 @@ function renderFiles(){
      const data=await fileRequest("/api/files/"+encodeURIComponent(file.id)+"/shares",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({expiresInHours:hours,password,accessLevel,showFilename})});
      const url=data.share.url;
      try{await navigator.clipboard.writeText(url);message.textContent="Read-only "+(data.share.password_protected?"password-protected ":"")+"share link created and copied. Expires "+new Date(data.share.expires_at).toLocaleString()+".";}
-     catch{window.prompt("Copy this read-only share link:",url);message.textContent="Share link created. Keep it private; anyone with it can view the document text.";}
+     catch{window.prompt("Copy this read-only share link:",url);message.textContent="Share link created. Keep it private; recipient access follows the permissions you selected.";}
     }catch(error){message.textContent=error.message||"Share link could not be created.";}
     finally{shareButton.disabled=false;shareButton.textContent="Create share link";}
    });
