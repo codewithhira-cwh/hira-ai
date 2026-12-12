@@ -192,3 +192,7 @@ Migration 013 adds optional per-version labels and notes to the account-owned ve
 ## Pinned document versions
 
 Migration 014 adds an account-owned `is_pinned` flag to each document version. The authenticated `PATCH /api/files/:fileId/versions/:versionId/pin` endpoint changes that flag only for the matching file, version, and signed-in owner. Version history returns the pin state and sorts pinned versions before unpinned versions, then by descending version number. Pinning changes only timeline metadata; it does not alter document bytes, extracted text, checksums, or retrieval chunks. The file manager exposes explicit Pin and Unpin controls. Apply migration 014 before using this feature.
+
+## Knowledge-base document tags
+
+Migration 015 adds a private `TEXT[]` tag list to each uploaded document, with a GIN index for tag filtering. The authenticated `PATCH /api/files/:fileId/tags` endpoint replaces tags only for the matching signed-in owner; tags are normalized to lowercase, deduplicated, limited to 30 per document and 32 characters each, and restricted to letters, numbers, spaces, hyphens, and underscores. `GET /api/files/tags` lists only tags used by the current account. The paginated `GET /api/files/browse` endpoint can combine full-text search, collection selection, and an exact tag filter. The file manager shows tag chips and offers tag editing and filtering. Apply migration 015 before using tag controls.
