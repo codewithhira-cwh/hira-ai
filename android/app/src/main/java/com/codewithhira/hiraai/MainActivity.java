@@ -75,6 +75,8 @@ public class MainActivity extends Activity {
     private volatile String selectedProviderId = "";
     private volatile String selectedModelId = "";
     private volatile boolean selectedModelSupportsVision = false;
+    private volatile boolean conversationBusy = false;
+    private volatile boolean generating = false;
 
     private static final class ModelOption {
         final String providerId;
@@ -304,10 +306,31 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void refreshInteractionState() {
+        boolean busy = conversationBusy || generating;
+        if (sendButton != null) sendButton.setEnabled(!busy);
+        if (messageInput != null) messageInput.setEnabled(!busy);
+        if (modelSpinner != null) modelSpinner.setEnabled(!busy);
+        if (accountButton != null) accountButton.setEnabled(!conversationBusy);
+        if (newChatButton != null) newChatButton.setEnabled(signedIn && !busy);
+        if (historyButton != null) historyButton.setEnabled(signedIn && !busy);
+        updateComposerState();
+    }
+
+    private void setConversationBusy(boolean busy) {
+        conversationBusy = busy;
+        runOnUiThread(this::refreshInteractionState);
+    }
+
+    private void setGenerating(boolean active) {
+        generating = active;
+        runOnUiThread(this::refreshInteractionState);
+    }
+
     private void updateComposerState() {
         if (attachImageButton == null) return;
         boolean canAttach = signedIn && selectedModelSupportsVision;
-        attachImageButton.setEnabled(canAttach && sendButton.isEnabled());
+        attachImageButton.setEnabled(canAttach && !conversationBusy && !generating);
         attachImageButton.setAlpha(canAttach ? 1f : 0.45f);
         if (!canAttach && !selectedImageAttachments.isEmpty()) {
             selectedImageAttachments.clear();
@@ -321,6 +344,8 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "Sign in to create cloud conversations.", Toast.LENGTH_SHORT).show();
             return;
         }
+        if (conversationBusy || generating) return;
+        setConversationBusy(true);
         networkExecutor.execute(() -> {
             try {
                 JSONObject response = requestJson("/api/conversations", "POST", new JSONObject().put("title", "New conversation"));
@@ -336,6 +361,8 @@ public class MainActivity extends Activity {
                 loadCloudConversations(false);
             } catch (Exception error) {
                 runOnUiThread(() -> Toast.makeText(this, safeMessage(error), Toast.LENGTH_LONG).show());
+            } finally {
+                setConversationBusy(false);
             }
         });
     }
@@ -396,28 +423,32 @@ public class MainActivity extends Activity {
 
 
     private void deleteCloudConversation(String conversationId) {
-        if (conversationId == null || conversationId.isEmpty()) return;
+        if (conversationId == null || conversationId.isEmpty() || conversationBusy || generating) return;
+        setConversationBusy(true);
         networkExecutor.execute(() -> {
             try {
                 requestJson("/api/conversations/" + conversationId, "DELETE", null);
-                if (conversationId.equals(cloudConversationId)) {
-                    cloudConversationId = null;
-                    synchronized (history) { while (history.length() > 0) history.remove(0); }
-                    runOnUiThread(() -> {
+                runOnUiThread(() -> {
+                    if (conversationId.equals(cloudConversationId)) {
+                        cloudConversationId = null;
+                        synchronized (history) { while (history.length() > 0) history.remove(0); }
                         messageList.removeAllViews();
                         addBubble("HIRA AI", "Conversation deleted. Start a new chat whenever you are ready.", false);
-                    });
-                }
-                runOnUiThread(() -> Toast.makeText(this, "Conversation deleted.", Toast.LENGTH_SHORT).show());
+                    }
+                    Toast.makeText(this, "Conversation deleted.", Toast.LENGTH_SHORT).show();
+                });
                 loadCloudConversations(false);
             } catch (Exception error) {
                 runOnUiThread(() -> Toast.makeText(this, safeMessage(error), Toast.LENGTH_LONG).show());
+            } finally {
+                setConversationBusy(false);
             }
         });
     }
 
     private void openCloudConversation(String conversationId) {
-        if (conversationId == null || conversationId.isEmpty()) return;
+        if (conversationId == null || conversationId.isEmpty() || conversationBusy || generating) return;
+        setConversationBusy(true);
         networkExecutor.execute(() -> {
             try {
                 JSONObject response = requestJson("/api/conversations/" + conversationId + "/messages?limit=100", "GET", null);
@@ -434,12 +465,15 @@ public class MainActivity extends Activity {
                     restored.put(new JSONObject().put("role", role).put("content", content));
                     bubbles.add(new String[]{"user".equals(role) ? "YOU" : "HIRA AI", content, "user".equals(role) ? "1" : "0"});
                 }
-                cloudConversationId = conversationId;
-                synchronized (history) {
-                    while (history.length() > 0) history.remove(0);
-                    for (int i = 0; i < restored.length(); i++) history.put(restored.getJSONObject(i));
-                }
                 runOnUiThread(() -> {
+                    cloudConversationId = conversationId;
+                    synchronized (history) {
+                        while (history.length() > 0) history.remove(0);
+                        for (int i = 0; i < restored.length(); i++) {
+                            try { history.put(restored.getJSONObject(i)); }
+                            catch (org.json.JSONException ignored) { }
+                        }
+                    }
                     messageList.removeAllViews();
                     for (String[] bubble : bubbles) addBubble(bubble[0], bubble[1], "1".equals(bubble[2]));
                     if (bubbles.isEmpty()) addBubble("HIRA AI", "This conversation is empty. Send a message to begin.", false);
@@ -447,6 +481,8 @@ public class MainActivity extends Activity {
                 });
             } catch (Exception error) {
                 runOnUiThread(() -> Toast.makeText(this, safeMessage(error), Toast.LENGTH_LONG).show());
+            } finally {
+                setConversationBusy(false);
             }
         });
     }
@@ -481,7 +517,7 @@ public class MainActivity extends Activity {
 
     private void sendMessage() {
         String text = messageInput.getText().toString().trim();
-        if ((text.isEmpty() && selectedImageAttachments.isEmpty()) || !sendButton.isEnabled()) return;
+        if (conversationBusy || generating || (text.isEmpty() && selectedImageAttachments.isEmpty()) || !sendButton.isEnabled()) return;
         if (BuildConfig.API_BASE_URL.trim().isEmpty()) {
             Toast.makeText(this, "Backend URL is not configured yet.", Toast.LENGTH_LONG).show();
             return;
@@ -494,6 +530,7 @@ public class MainActivity extends Activity {
         addBubble("YOU", text.isEmpty() ? "[Image attachment]" : text, true);
         messageInput.setText("");
         appendHistory("user", text.isEmpty() ? "Please analyze the attached image(s)." : text);
+        setGenerating(true);
         sendButton.setEnabled(false);
         attachImageButton.setEnabled(false);
         sendButton.setText("...");
@@ -514,9 +551,9 @@ public class MainActivity extends Activity {
                     selectedImageAttachments.clear();
                     renderImageStatus();
                 }
-                sendButton.setEnabled(true);
+                setGenerating(false);
                 sendButton.setText("Send");
-                updateComposerState();
+                refreshInteractionState();
                 messageInput.requestFocus();
                 scrollToBottom();
             });
