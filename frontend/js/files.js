@@ -157,7 +157,7 @@ function renderFiles(){
    const remove=document.createElement("button");remove.type="button";remove.className="file-delete";remove.textContent="Delete";
    const versionsButton=document.createElement("button");versionsButton.type="button";versionsButton.className="file-versions";versionsButton.textContent="Versions";
    const newVersionButton=document.createElement("button");newVersionButton.type="button";newVersionButton.className="file-new-version";newVersionButton.textContent="Upload new version";
-   const shareButton=document.createElement("button");shareButton.type="button";shareButton.className="file-share";shareButton.textContent="Create share link";
+   const shareButton=document.createElement("button");shareButton.type="button";shareButton.className="file-share";shareButton.textContent=file.extraction_status==="completed"?"Create share link":"Extract text to share";shareButton.disabled=file.extraction_status!=="completed";shareButton.title="Creates a read-only link to extracted document text, not the original file.";
    shareButton.addEventListener("click",async()=>{
     const raw=window.prompt("Share link expiry in hours (1–720):","24");if(raw===null)return;
     const hours=Number(raw);if(!Number.isInteger(hours)||hours<1||hours>720){message.textContent="Choose an expiry between 1 and 720 hours.";return;}
