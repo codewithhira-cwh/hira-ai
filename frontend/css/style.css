@@ -339,3 +339,11 @@ body[data-theme="light"] .source-card{background:#fff;border-color:#00000020}
 .file-version-pin[aria-pressed="true"]{border-color:#c49a35;background:#c49a3515;color:var(--text);font-weight:700}
 .file-version-pin:disabled{opacity:.5;cursor:wait}
 .file-version-row.is-pinned{border-left:3px solid #c49a35;padding-left:9px}
+
+/* Knowledge-base document tags and tag filters */
+.file-tag-list{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.file-tag-chip{display:inline-flex;align-items:center;border:1px solid var(--border);border-radius:999px;padding:3px 8px;background:var(--surface);color:var(--muted);font-size:10px;line-height:1.3}
+.file-edit-tags{border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--text);padding:5px 8px;font-size:11px}
+.file-edit-tags:disabled{opacity:.5;cursor:wait}
+.file-filter-row #file-tag-filter{min-width:120px;max-width:180px}
+@media(max-width:560px){.file-filter-row #file-tag-filter{max-width:none;width:100%}}
