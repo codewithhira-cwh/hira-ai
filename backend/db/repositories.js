@@ -671,7 +671,7 @@ export async function listUserFileVersions({userId,fileId}) {
   const db=requireDatabase();
   const result=await db.query(
     `SELECT v.id,v.file_id,v.version_number,v.original_name,v.mime_type,v.file_size,v.sha256,
-       v.extraction_status,v.extracted_chars,v.label,v.notes,v.created_at,(v.storage_key=f.storage_key) AS is_current
+       v.extraction_status,v.extracted_chars,v.label,v.notes,v.is_pinned,v.created_at,(v.storage_key=f.storage_key) AS is_current
      FROM user_file_versions v
      JOIN user_files f ON f.id=v.file_id AND f.user_id=v.user_id
      WHERE v.file_id=$1 AND v.user_id=$2
@@ -695,6 +695,20 @@ export async function updateUserFileVersionAnnotations({userId,fileId,versionId,
      WHERE id=$1 AND file_id=$2 AND user_id=$3
      RETURNING id,file_id,version_number,label,notes,created_at`,
     [versionId,fileId,userId,cleanLabel||null,cleanNotes||null]
+  );
+  return result.rows[0]||null;
+}
+
+export async function setUserFileVersionPinned({userId,fileId,versionId,isPinned}) {
+  const db=requireDatabase();
+  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if(!userId||!uuid.test(fileId||"")||!uuid.test(versionId||"")||typeof isPinned!=="boolean")
+    throw new TypeError("A valid version and pin state are required.");
+  const result=await db.query(
+    `UPDATE user_file_versions SET is_pinned=$4
+     WHERE id=$1 AND file_id=$2 AND user_id=$3
+     RETURNING id,file_id,version_number,label,notes,is_pinned,created_at`,
+    [versionId,fileId,userId,isPinned]
   );
   return result.rows[0]||null;
 }
