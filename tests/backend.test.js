@@ -152,6 +152,27 @@ test("stream endpoint validates requests before opening a stream", async () => {
   assert.match((await response.json()).error, /valid user\/assistant/i);
 });
 
+test("stream endpoint includes Retry-After when its rate limit is reached", async () => {
+  const headers = { "content-type": "application/json", "x-forwarded-for": "198.51.100.45" };
+  for (let i = 0; i < 20; i += 1) {
+    const response = await fetch(`${baseUrl}/api/chat/stream`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ messages: [{ role: "user", content: " " }] })
+    });
+    assert.equal(response.status, 400);
+  }
+
+  const limited = await fetch(`${baseUrl}/api/chat/stream`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ messages: [{ role: "user", content: "Hello" }] })
+  });
+  assert.equal(limited.status, 429);
+  assert.equal(limited.headers.get("retry-after"), "60");
+  assert.match((await limited.json()).error, /too many requests/i);
+});
+
 test("stream endpoint reports missing provider configuration before streaming", async () => {
   const response = await fetch(`${baseUrl}/api/chat/stream`, {
     method: "POST",
