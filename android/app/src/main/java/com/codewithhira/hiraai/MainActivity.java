@@ -15,6 +15,7 @@ import android.widget.Button;
 import android.widget.HorizontalScrollView;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ListView;
 import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
@@ -372,11 +373,47 @@ public class MainActivity extends Activity {
             JSONObject item = conversations.optJSONObject(i);
             labels[i] = item == null ? "Conversation" : item.optString("title", "New conversation");
         }
-        new AlertDialog.Builder(this).setTitle("Cloud conversation history")
-                .setItems(labels, (dialog, which) -> {
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Cloud conversation history")
+                .setItems(labels, (owner, which) -> {
                     JSONObject item = conversations.optJSONObject(which);
                     if (item != null) openCloudConversation(item.optString("id", ""));
-                }).setNegativeButton("Close", null).show();
+                }).setNegativeButton("Close", null).create();
+        dialog.setOnShowListener(ignored -> dialog.getListView().setOnItemLongClickListener((parent, view, position, id) -> {
+            JSONObject item = conversations.optJSONObject(position);
+            if (item == null) return true;
+            String conversationId = item.optString("id", "");
+            String title = item.optString("title", "this conversation");
+            new AlertDialog.Builder(this)
+                    .setTitle("Delete conversation?")
+                    .setMessage("Delete \"" + title + "\" and its saved messages?")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Delete", (confirm, which) -> deleteCloudConversation(conversationId))
+                    .show();
+            return true;
+        }));
+        dialog.show();
+    }
+
+
+    private void deleteCloudConversation(String conversationId) {
+        if (conversationId == null || conversationId.isEmpty()) return;
+        networkExecutor.execute(() -> {
+            try {
+                requestJson("/api/conversations/" + conversationId, "DELETE", null);
+                if (conversationId.equals(cloudConversationId)) {
+                    cloudConversationId = null;
+                    synchronized (history) { while (history.length() > 0) history.remove(0); }
+                    runOnUiThread(() -> {
+                        messageList.removeAllViews();
+                        addBubble("HIRA AI", "Conversation deleted. Start a new chat whenever you are ready.", false);
+                    });
+                }
+                runOnUiThread(() -> Toast.makeText(this, "Conversation deleted.", Toast.LENGTH_SHORT).show());
+                loadCloudConversations(false);
+            } catch (Exception error) {
+                runOnUiThread(() -> Toast.makeText(this, safeMessage(error), Toast.LENGTH_LONG).show());
+            }
+        });
     }
 
     private void openCloudConversation(String conversationId) {
