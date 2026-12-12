@@ -271,25 +271,33 @@ async function refreshCloudConversations(search = "", append = false) {
   }
 }
 
-async function ensureCloudConversation() {
+async function ensureCloudConversation(conversationId, firstPrompt) {
   if (!signedInUser) return null;
-  if (currentConversationId && cloudHistoryEnabled) return currentConversationId;
-  const firstPrompt = history.find((item) => item.role === "user")?.content || "New conversation";
+  if (conversationId && cloudHistoryEnabled) return conversationId;
+  const titlePrompt = firstPrompt || "New conversation";
   const data = await cloudRequest("/api/conversations", {
     method: "POST",
-    body: JSON.stringify({ title: firstPrompt.replace(/\\s+/g, " ").trim().slice(0, 42) || "New conversation" })
+    body: JSON.stringify({ title: titlePrompt.replace(/\\s+/g, " ").trim().slice(0, 42) || "New conversation" })
   });
-  currentConversationId = data.conversation.id;
+  const createdId = data.conversation.id;
   cloudConversations.unshift(data.conversation);
   cloudConversations = cloudConversations.slice(0, 50);
   cloudHistoryEnabled = true;
   renderRecentChats();
-  return currentConversationId;
+  return createdId;
 }
 
-async function saveCloudMessage(role, content) {
+async function saveCloudMessage(role, content, {
+  conversationId = currentConversationId,
+  firstPrompt = history.find((item) => item.role === "user")?.content,
+  requestId = generationId
+} = {}) {
   if (!signedInUser || !content?.trim()) return;
-  const id = await ensureCloudConversation();
+  const id = await ensureCloudConversation(conversationId, firstPrompt);
+  if (!id) return;
+  if (requestId === generationId && (!currentConversationId || currentConversationId === conversationId)) {
+    currentConversationId = id;
+  }
   const data = await cloudRequest("/api/conversations/" + encodeURIComponent(id) + "/messages", {
     method: "POST",
     body: JSON.stringify({ role, content: content.trim() })
@@ -1043,13 +1051,21 @@ async function sendMessage(content, { retry = false } = {}) {
     updateShareButton();
     if (signedInUser) {
       try {
-        const savedMessage = await saveCloudMessage("user", content);
-        if (savedMessage) history[historyIndex].id = savedMessage.id;
+        const savedMessage = await saveCloudMessage("user", content, {
+          conversationId: currentConversationId,
+          firstPrompt: content,
+          requestId
+        });
+        if (requestId === generationId && savedMessage && history[historyIndex]?.content === content) {
+          history[historyIndex].id = savedMessage.id;
+        }
       }
       catch (error) {
-        chatNote.textContent = error.status === 503
-          ? "Cloud history could not save: PostgreSQL is not configured. AI chat can still continue."
-          : "Cloud history save failed. Your current chat can still continue.";
+        if (requestId === generationId) {
+          chatNote.textContent = error.status === 503
+            ? "Cloud history could not save: PostgreSQL is not configured. AI chat can still continue."
+            : "Cloud history save failed. Your current chat can still continue.";
+        }
       }
     } else {
       persistCurrentConversation();
