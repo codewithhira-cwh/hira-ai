@@ -55,3 +55,23 @@ jobs:
         run: npm run db:migrate
       - name: Run automated tests
         run: npm test
+      - name: Smoke-test backend API
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/hira_ai_test
+          PORT: 3187
+          NODE_ENV: test
+        run: |
+          npm start > /tmp/hira-ai-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:3187/api/health > /tmp/hira-health.json; then
+              break
+            fi
+            sleep 1
+          done
+          node --input-type=module -e "import fs from 'node:fs'; const h=JSON.parse(fs.readFileSync('/tmp/hira-health.json','utf8')); if(!h.ok || !h.databaseConfigured) process.exit(1);"
+          curl --silent --show-error --fail http://127.0.0.1:3187/api/health/database | node --input-type=module -e "let s=''; for await (const c of process.stdin) s+=c; const d=JSON.parse(s); if(!d.ok || d.status!=='database-connected') process.exit(1);"
+          curl --silent --show-error --fail http://127.0.0.1:3187/api/models | node --input-type=module -e "let s=''; for await (const c of process.stdin) s+=c; const d=JSON.parse(s); if(!Array.isArray(d.providers)) process.exit(1);"
+          status=$(curl --silent --output /dev/null --write-out '%{http_code}' -H 'Origin: https://untrusted.example' http://127.0.0.1:3187/api/health)
+          test "$status" = "403"
