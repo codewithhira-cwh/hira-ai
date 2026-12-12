@@ -143,6 +143,37 @@ function renderFiles(){
       const label=document.createElement("span");label.textContent="v"+version.version_number+" · "+version.original_name+(version.is_current?" · Current":"");
       const info=document.createElement("small");info.textContent=formatSize(Number(version.file_size))+" · "+new Date(version.created_at).toLocaleString();
       row.append(label,info);
+      const previewButton=document.createElement("button");previewButton.type="button";previewButton.className="file-version-preview";previewButton.textContent="Preview text";
+      previewButton.disabled=version.extraction_status!=="completed";
+      previewButton.title=previewButton.disabled?"Extract this version before previewing.":"Read the extracted text for this version";
+      previewButton.addEventListener("click",async()=>{
+       const existing=panel.querySelector('[data-version-preview="'+version.id+'"]');
+       if(existing){existing.remove();previewButton.textContent="Preview text";return;}
+       previewButton.disabled=true;previewButton.textContent="Loading…";
+       const previewPanel=document.createElement("section");previewPanel.className="file-version-text-preview";previewPanel.dataset.versionPreview=version.id;
+       const heading=document.createElement("b");heading.textContent="Full text · v"+version.version_number+" · "+version.original_name;
+       const content=document.createElement("pre");content.className="file-version-preview-content";content.textContent="Loading extracted text…";
+       const more=document.createElement("button");more.type="button";more.className="file-version-preview-more";more.textContent="Load next section";more.hidden=true;
+       let offset=0,loading=false;
+       const loadSection=async()=>{
+        if(loading)return;loading=true;more.disabled=true;
+        try{
+         const params=new URLSearchParams({offset:String(offset),limit:"12000"});
+         const result=await fileRequest("/api/files/"+encodeURIComponent(file.id)+"/versions/"+encodeURIComponent(version.id)+"/preview?"+params.toString());
+         const part=result.preview;
+         if(offset===0)content.textContent=part.text;else content.textContent+="\n"+part.text;
+         offset+=part.text.length;more.hidden=!part.hasMore;
+         content.setAttribute("aria-label","Extracted document text, version "+version.version_number);
+        }catch(error){content.textContent=error.message||"Version preview could not be loaded.";more.hidden=true;}
+        finally{loading=false;more.disabled=false;}
+       };
+       more.addEventListener("click",loadSection);
+       previewPanel.append(heading,content,more);panel.append(previewPanel);
+       await loadSection();
+       previewButton.textContent="Hide preview";
+       previewButton.disabled=false;
+      });
+      row.append(previewButton);
       if(!version.is_current){
        const compare=document.createElement("button");compare.type="button";compare.className="file-version-compare";compare.textContent="Compare with current";
        compare.disabled=version.extraction_status!=="completed"||currentVersion?.extraction_status!=="completed";
