@@ -170,6 +170,8 @@ ALTER TABLE user_files ADD COLUMN IF NOT EXISTS collection_id UUID;
 ALTER TABLE user_files ADD COLUMN IF NOT EXISTS tags TEXT[] NOT NULL DEFAULT '{}';
 ALTER TABLE user_files DROP CONSTRAINT IF EXISTS user_files_tags_check, ADD CONSTRAINT user_files_tags_check CHECK (cardinality(tags)<=30 AND array_position(tags,NULL) IS NULL);
 CREATE INDEX IF NOT EXISTS user_files_tags_gin_idx ON user_files USING GIN(tags);
+ALTER TABLE user_files
+  ADD CONSTRAINT user_files_id_user_unique UNIQUE (id, user_id);
 CREATE TABLE IF NOT EXISTS user_file_shares (
   id UUID PRIMARY KEY,
   user_id UUID NOT NULL,
@@ -212,8 +214,7 @@ CREATE INDEX IF NOT EXISTS user_files_owner_created_id_idx ON user_files(user_id
 
 
 -- HIRA AI owner-scoped document chunks (migration 008).
-ALTER TABLE user_files
-  ADD CONSTRAINT user_files_id_user_unique UNIQUE (id, user_id);
+
 CREATE TABLE IF NOT EXISTS user_file_versions (
   id UUID PRIMARY KEY,
   file_id UUID NOT NULL,
