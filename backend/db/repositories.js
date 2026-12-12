@@ -675,7 +675,7 @@ export async function listUserFileVersions({userId,fileId}) {
      FROM user_file_versions v
      JOIN user_files f ON f.id=v.file_id AND f.user_id=v.user_id
      WHERE v.file_id=$1 AND v.user_id=$2
-     ORDER BY v.version_number DESC`,
+     ORDER BY v.is_pinned DESC,v.version_number DESC`,
     [fileId,userId]
   );
   return result.rows;
