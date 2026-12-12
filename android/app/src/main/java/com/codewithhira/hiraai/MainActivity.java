@@ -95,6 +95,7 @@ public class MainActivity extends Activity {
         appendHistory("user", text.isEmpty() ? "Please analyze the attached image(s)." : text);
 
         sendButton.setEnabled(false);
+        attachImageButton.setEnabled(false);
         sendButton.setText("...");
         TextView waiting = addBubble("HIRA AI", "Thinking…", false);
 
@@ -118,6 +119,7 @@ public class MainActivity extends Activity {
                     renderImageStatus();
                 }
                 sendButton.setEnabled(true);
+                attachImageButton.setEnabled(true);
                 sendButton.setText("Send");
                 messageInput.requestFocus();
                 scrollToBottom();
