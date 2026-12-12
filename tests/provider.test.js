@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { generateReply, streamReply } from "../backend/services/ai-provider.js";
+import { validProviderId } from "../backend/routes/provider-credentials.js";
 
 async function withProviderConfig(run, overrides = {}) {
   const previous = {
@@ -446,5 +447,15 @@ test("provider model catalog exposes explicit vision capability and defaults to 
     else process.env.AI_PROVIDERS_JSON = previous;
     if (previousKey === undefined) delete process.env.VISION_TEST_KEY;
     else process.env.VISION_TEST_KEY = previousKey;
+  }
+});
+
+
+test("account credential provider IDs use the same rules as the provider registry", () => {
+  for (const id of ["a", "_custom", "custom-provider_2", "OPENAI"]) {
+    assert.equal(validProviderId(id), true);
+  }
+  for (const id of ["", "x".repeat(41), "bad id", "bad/provider", null, 7]) {
+    assert.equal(validProviderId(id), false);
   }
 });
