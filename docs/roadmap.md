@@ -87,7 +87,7 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [x] Add account UI to list and delete uploaded files
 - [ ] Add durable object-storage adapter and production retention/backup policy
 - [x] Extract text from PDF, DOCX, and TXT files with 100-page PDF and 200,000-character output limits; keep full extracted text private per account\n- [x] Attach up to three owner-scoped extracted documents to regular and streaming chat with a 20,000-character context limit and untrusted-document boundaries
-- [ ] Add image understanding through supported providers
+- [ ] Complete image understanding: authenticated chat API now validates bounded JPEG/PNG/WebP attachments and maps image parts to OpenAI-compatible, Gemini, and Claude vision request formats; frontend image picker/preview, provider-model capability checks, and live vision-provider tests remain pending.
 - [x] Add deterministic overlapping document chunking with a 200-chunk bound and authenticated owner-scoped chunk storage (migration 008; tests added, not run)
 - [x] Add local keyword relevance ranking with bounded retrieved context and document/chunk source labels (tests added, not run)
 - [x] Add optional local Ollama embeddings, stored per private chunk, with cosine-similarity retrieval and lexical fallback (migration 009; tests added, not run)
