@@ -248,6 +248,14 @@ ALTER TABLE user_file_chunks
 );
 CREATE INDEX IF NOT EXISTS user_file_versions_owner_hash_idx ON user_file_versions(user_id,sha256);
 CREATE INDEX IF NOT EXISTS user_file_versions_file_version_idx ON user_file_versions(file_id,version_number DESC);
+ALTER TABLE user_file_versions
+  ADD COLUMN IF NOT EXISTS label VARCHAR(80),
+  ADD COLUMN IF NOT EXISTS notes VARCHAR(1000);
+ALTER TABLE user_file_versions
+  DROP CONSTRAINT IF EXISTS user_file_versions_label_check,
+  ADD CONSTRAINT user_file_versions_label_check CHECK (label IS NULL OR char_length(btrim(label)) BETWEEN 1 AND 80),
+  DROP CONSTRAINT IF EXISTS user_file_versions_notes_check,
+  ADD CONSTRAINT user_file_versions_notes_check CHECK (notes IS NULL OR char_length(notes) <= 1000);
 CREATE TABLE IF NOT EXISTS user_file_chunks (
   id UUID PRIMARY KEY,
   file_id UUID NOT NULL,
