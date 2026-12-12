@@ -575,6 +575,16 @@ public class MainActivity extends Activity {
                     restored.put(new JSONObject().put("role", role).put("content", content));
                     bubbles.add(new String[]{"user".equals(role) ? "YOU" : "HIRA AI", content, "user".equals(role) ? "1" : "0"});
                 }
+                JSONObject latestUserMessage = null;
+                for (int i = messages.length() - 1; i >= 0; i--) {
+                    JSONObject candidate = messages.optJSONObject(i);
+                    if (candidate != null && "user".equals(candidate.optString("role"))) {
+                        latestUserMessage = candidate;
+                        break;
+                    }
+                }
+                final String loadedLastUserMessageId = latestUserMessage == null
+                        ? null : latestUserMessage.optString("id", null);
                 runOnUiThread(() -> {
                     cloudConversationId = conversationId;
                     oldestMessageAt = firstMessageAt;
@@ -594,20 +604,17 @@ public class MainActivity extends Activity {
                     lastUserMessageId = null;
                     lastUserPromptBubble = null;
                     if (olderMessagesAvailable) addOlderMessagesButton();
-                    JSONObject latestUserMessage = null;
-                    for (int i = messages.length() - 1; i >= 0; i--) {
-                        JSONObject candidate = messages.optJSONObject(i);
-                        if (candidate != null && "user".equals(candidate.optString("role"))) {
-                            latestUserMessage = candidate;
-                            break;
-                        }
-                    }
-                    lastUserMessageId = latestUserMessage == null ? null : latestUserMessage.optString("id", null);
+                    lastUserMessageId = loadedLastUserMessageId;
                     for (String[] bubble : bubbles) {
                         TextView rendered = addBubble(bubble[0], bubble[1], "1".equals(bubble[2]));
                         if ("1".equals(bubble[2])) lastUserPromptBubble = rendered;
                     }
-                    if (bubbles.isEmpty()) addBubble("HIRA AI", "This conversation is empty. Send a message to begin.", false);
+                    if (bubbles.isEmpty()) {
+                        addBubble("HIRA AI", "This conversation is empty. Send a message to begin.", false);
+                    } else if (lastUserPromptBubble != null &&
+                            "assistant".equals(restored.optJSONObject(restored.length() - 1).optString("role", ""))) {
+                        showEditPromptButton();
+                    }
                     scrollToBottom();
                 });
             } catch (Exception error) {
