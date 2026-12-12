@@ -81,22 +81,39 @@
             android:textSize="12sp" />
     </LinearLayout>
 
-    <ScrollView
-        android:id="@+id/message_scroll"
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:layout_marginTop="16dp"
-        android:fillViewport="true"
-        android:clipToPadding="false">
+        android:layout_marginTop="16dp">
 
-        <LinearLayout
-            android:id="@+id/message_list"
+        <ScrollView
+            android:id="@+id/message_scroll"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingBottom="16dp" />
-    </ScrollView>
+            android:layout_height="match_parent"
+            android:fillViewport="true"
+            android:clipToPadding="false">
+
+            <LinearLayout
+                android:id="@+id/message_list"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingBottom="16dp" />
+        </ScrollView>
+
+        <Button
+            android:id="@+id/scroll_latest_button"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginBottom="12dp"
+            android:text="↓ Latest"
+            android:textAllCaps="false"
+            android:textSize="12sp"
+            android:elevation="8dp"
+            android:visibility="gone" />
+    </FrameLayout>
 
     <TextView
         android:id="@+id/image_status"
