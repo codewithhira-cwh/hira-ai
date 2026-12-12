@@ -218,3 +218,11 @@ Migration 016 adds `user_file_shares`, with a SHA-256 token hash, owner/file com
 - Password protection, expiry, and revocation apply regardless of access level. Public unlock returns only the fields allowed by the stored permission settings.
 - The original uploaded file, storage key, account identifiers, and private metadata are never exposed by public share endpoints. These permissions constrain the API response; they are not DRM and cannot prevent a recipient from copying text they are authorized to view.
 - Migration 018 adds access_level and show_filename with conservative defaults for existing shares.
+
+
+## Document share access analytics
+
+- Migration 019 adds an owner-visible successful-open counter and last-access timestamp to each share link.
+- A public link open is counted only when an unprotected share returns its permission-filtered document payload. Password-protected links are counted only after a successful password unlock; password prompts and failed attempts are not counted.
+- The access update is atomic and rechecks that the link is not revoked or expired and that the source document remains extracted. Metadata-only shares are counted too.
+- The owner share manager displays total opens and the most recent successful access, or Never opened. No visitor IP address, user-agent, or identity is collected for this feature.
