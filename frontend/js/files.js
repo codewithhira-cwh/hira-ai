@@ -157,6 +157,43 @@ function renderFiles(){
    const remove=document.createElement("button");remove.type="button";remove.className="file-delete";remove.textContent="Delete";
    const versionsButton=document.createElement("button");versionsButton.type="button";versionsButton.className="file-versions";versionsButton.textContent="Versions";
    const newVersionButton=document.createElement("button");newVersionButton.type="button";newVersionButton.className="file-new-version";newVersionButton.textContent="Upload new version";
+   const shareButton=document.createElement("button");shareButton.type="button";shareButton.className="file-share";shareButton.textContent="Create share link";
+   shareButton.addEventListener("click",async()=>{
+    const raw=window.prompt("Share link expiry in hours (1–720):","24");if(raw===null)return;
+    const hours=Number(raw);if(!Number.isInteger(hours)||hours<1||hours>720){message.textContent="Choose an expiry between 1 and 720 hours.";return;}
+    shareButton.disabled=true;shareButton.textContent="Creating…";
+    try{
+     const data=await fileRequest("/api/files/"+encodeURIComponent(file.id)+"/shares",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({expiresInHours:hours})});
+     const url=data.share.url;
+     try{await navigator.clipboard.writeText(url);message.textContent="Read-only share link created and copied. Expires "+new Date(data.share.expires_at).toLocaleString()+".";}
+     catch{window.prompt("Copy this read-only share link:",url);message.textContent="Share link created. Keep it private; anyone with it can view the document text.";}
+    }catch(error){message.textContent=error.message||"Share link could not be created.";}
+    finally{shareButton.disabled=false;shareButton.textContent="Create share link";}
+   });
+   const manageSharesButton=document.createElement("button");manageSharesButton.type="button";manageSharesButton.className="file-manage-shares";manageSharesButton.textContent="Manage links";
+   manageSharesButton.addEventListener("click",async()=>{
+    manageSharesButton.disabled=true;manageSharesButton.textContent="Loading…";
+    try{
+     const data=await fileRequest("/api/files/"+encodeURIComponent(file.id)+"/shares");
+     const old=item.querySelector(".file-share-list");if(old)old.remove();
+     const panel=document.createElement("div");panel.className="file-share-list";
+     for(const share of (data.shares||[])){
+      const row=document.createElement("div");row.className="file-share-row";
+      const info=document.createElement("small");info.textContent=(share.active?"Active":"Expired / revoked")+" · Expires "+new Date(share.expires_at).toLocaleString();
+      row.append(info);
+      if(share.active){
+       const revoke=document.createElement("button");revoke.type="button";revoke.textContent="Revoke";revoke.className="file-share-revoke";
+       revoke.addEventListener("click",async()=>{revoke.disabled=true;try{await fileRequest("/api/files/"+encodeURIComponent(file.id)+"/shares/"+encodeURIComponent(share.id),{method:"DELETE"});info.textContent="Revoked";revoke.remove();message.textContent="Share link revoked.";}catch(error){message.textContent=error.message||"Could not revoke link.";revoke.disabled=false;}});
+       row.append(revoke);
+      }
+      panel.append(row);
+     }
+     if(!(data.shares||[]).length){const empty=document.createElement("small");empty.textContent="No share links created.";panel.append(empty);}
+     item.append(panel);
+    }catch(error){message.textContent=error.message||"Share links could not be loaded.";}
+    finally{manageSharesButton.disabled=false;manageSharesButton.textContent="Manage links";}
+   });
+
    versionsButton.addEventListener("click",async()=>{
     versionsButton.disabled=true;versionsButton.textContent="Loading…";
     try{
@@ -324,7 +361,7 @@ function renderFiles(){
     }catch(error){message.textContent=error.message||"Text extraction failed.";extract.textContent="Retry extraction";}
     finally{extract.disabled=false;}
    });
-   actions.append(collectionSelect,editTagsButton,extract);if(chunkButton)actions.append(chunkButton);actions.append(versionsButton,newVersionButton,renameFileButton,remove);item.append(selectBox,details,actions);list.append(item);updateSelection();
+   actions.append(collectionSelect,editTagsButton,extract);if(chunkButton)actions.append(chunkButton);actions.append(versionsButton,newVersionButton,shareButton,manageSharesButton,renameFileButton,remove);item.append(selectBox,details,actions);list.append(item);updateSelection();
   }
  if(nextFileCursor){
   const more=document.createElement("button");more.type="button";more.className="file-load-more";more.textContent="Load more files";
