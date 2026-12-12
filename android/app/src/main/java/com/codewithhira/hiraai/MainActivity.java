@@ -86,6 +86,8 @@ public class MainActivity extends Activity {
     private final AtomicReference<HttpURLConnection> activeStreamConnection = new AtomicReference<>();
     private volatile String cloudSaveWarning = "";
     private volatile boolean sessionCheckFailed = false;
+    private Button retryButton;
+    private volatile boolean pendingUserMessageSavedToCloud = false;
 
     private static final class ApiException extends java.io.IOException {
         final int statusCode;
@@ -631,6 +633,8 @@ public class MainActivity extends Activity {
             return;
         }
 
+        clearRetryButton();
+        pendingUserMessageSavedToCloud = false;
         addBubble("YOU", text.isEmpty() ? "[Image attachment]" : text, true);
         messageInput.setText("");
         appendHistory("user", text.isEmpty() ? "Please analyze the attached image(s)." : text);
@@ -639,7 +643,7 @@ public class MainActivity extends Activity {
         sendButton.setEnabled(true);
         attachImageButton.setEnabled(false);
         sendButton.setText("Stop");
-        TextView waiting = addBubble("HIRA AI", "Thinking…", false);
+        TextView waiting = addBubble("HIRA AI", "Thinking...", false);
 
         networkExecutor.execute(() -> {
             String answer;
@@ -663,6 +667,77 @@ public class MainActivity extends Activity {
                     appendHistory("assistant", result);
                     selectedImageAttachments.clear();
                     renderImageStatus();
+                    pendingUserMessageSavedToCloud = false;
+                } else {
+                    showRetryButton(waiting);
+                }
+                setGenerating(false);
+                sendButton.setText("Send");
+                generationCancelled = false;
+                refreshInteractionState();
+                if (!cloudSaveWarning.isEmpty() && !result.startsWith("Error:")) {
+                    Toast.makeText(this, cloudSaveWarning, Toast.LENGTH_LONG).show();
+                }
+                messageInput.requestFocus();
+                scrollToBottom();
+            });
+        });
+    }
+
+    private void showRetryButton(TextView waiting) {
+        clearRetryButton();
+        retryButton = new Button(this);
+        retryButton.setText("Retry response");
+        retryButton.setOnClickListener(view -> retryLastMessage(waiting));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        params.gravity = android.view.Gravity.START;
+        params.bottomMargin = dp(12);
+        messageList.addView(retryButton, params);
+        scrollToBottom();
+    }
+
+    private void clearRetryButton() {
+        if (retryButton != null) {
+            messageList.removeView(retryButton);
+            retryButton = null;
+        }
+    }
+
+    private void retryLastMessage(TextView waiting) {
+        if (conversationBusy || generating || retryButton == null) return;
+        clearRetryButton();
+        generationCancelled = false;
+        setGenerating(true);
+        sendButton.setEnabled(true);
+        sendButton.setText("Stop");
+        attachImageButton.setEnabled(false);
+        waiting.setText("HIRA AI\nRetrying...");
+        networkExecutor.execute(() -> {
+            String answer;
+            try {
+                final boolean[] firstChunk = {true};
+                answer = requestReply(delta -> runOnUiThread(() -> {
+                    if (firstChunk[0]) {
+                        waiting.setText("HIRA AI\n");
+                        firstChunk[0] = false;
+                    }
+                    waiting.append(delta);
+                    scrollToBottom();
+                }));
+            } catch (Exception error) {
+                answer = generationCancelled ? "Generation stopped." : "Error: " + safeMessage(error);
+            }
+            final String result = answer;
+            runOnUiThread(() -> {
+                waiting.setText("HIRA AI\n" + result);
+                if (!generationCancelled && !result.startsWith("Error:")) {
+                    appendHistory("assistant", result);
+                    selectedImageAttachments.clear();
+                    renderImageStatus();
+                    pendingUserMessageSavedToCloud = false;
+                } else {
+                    showRetryButton(waiting);
                 }
                 setGenerating(false);
                 sendButton.setText("Send");
@@ -756,12 +831,13 @@ public class MainActivity extends Activity {
             for (JSONObject image : selectedImageAttachments) images.put(new JSONObject(image.toString()));
             payload.put("imageAttachments", images);
         }
-        boolean userMessageSaved = false;
-        if (signedIn && history.length() > 0) {
+        boolean userMessageSaved = pendingUserMessageSavedToCloud;
+        if (signedIn && history.length() > 0 && !pendingUserMessageSavedToCloud) {
             JSONObject latestUser = history.optJSONObject(history.length() - 1);
             if (latestUser != null && "user".equals(latestUser.optString("role"))) {
                 try {
                     saveCloudMessage("user", latestUser.optString("content"), selectedModelId);
+                    pendingUserMessageSavedToCloud = true;
                     userMessageSaved = true;
                 } catch (Exception error) {
                     cloudSaveWarning = "AI reply can still be generated, but cloud history could not save the user message: " + safeMessage(error);
