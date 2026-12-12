@@ -1405,7 +1405,11 @@ public class MainActivity extends Activity {
                     for (String[] item : older) {
                         String dateKey = formatMessageDateKey(item[3]);
                         if (dateKey != null && !dateKey.equals(previousDateKey)) {
-                            messageList.addView(createDateSeparator(item[3]), insertAt++);
+                            Object nextTag = insertAt < messageList.getChildCount()
+                                    ? messageList.getChildAt(insertAt).getTag() : null;
+                            if (!("date:" + dateKey).equals(nextTag)) {
+                                messageList.addView(createDateSeparator(item[3]), insertAt++);
+                            }
                             previousDateKey = dateKey;
                         }
                         TextView historicalBubble = createBubble(item[0], item[1], "1".equals(item[2]), item[3]);
@@ -1413,7 +1417,6 @@ public class MainActivity extends Activity {
                         messageList.addView(historicalBubble, insertAt++);
                     }
                     if (!older.isEmpty()) {
-                        lastRenderedDateKey = formatMessageDateKey(older.get(older.size() - 1)[3]);
                         JSONArray merged = new JSONArray();
                         for (String[] item : older) {
                             try { merged.put(new JSONObject().put("role", "1".equals(item[2]) ? "user" : "assistant").put("content", item[1])); }
