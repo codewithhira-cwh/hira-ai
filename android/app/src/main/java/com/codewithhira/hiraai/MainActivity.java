@@ -77,6 +77,7 @@ public class MainActivity extends Activity {
     private String oldestMessageId = null;
     private boolean olderMessagesAvailable = false;
     private Button olderMessagesButton;
+    private Button scrollLatestButton;
     private CookieManager cookieManager;
     private static final String SESSION_KEY_ALIAS = "com.codewithhira.hiraai.session.v1";
     private static final String SESSION_PREFS = "hira_secure_session";
@@ -129,6 +130,9 @@ public class MainActivity extends Activity {
 
         messageList = findViewById(R.id.message_list);
         messageScroll = findViewById(R.id.message_scroll);
+        scrollLatestButton = findViewById(R.id.scroll_latest_button);
+        scrollLatestButton.setOnClickListener(v -> scrollToBottom());
+        messageScroll.setOnScrollChangeListener((View v, int scrollX, int scrollY, int oldScrollX, int oldScrollY) -> updateScrollLatestButton());
         messageInput = findViewById(R.id.message_input);
         sendButton = findViewById(R.id.send_button);
         attachImageButton = findViewById(R.id.attach_image_button);
@@ -1452,8 +1456,17 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void updateScrollLatestButton() {
+        if (scrollLatestButton == null || messageScroll == null || messageList == null) return;
+        int remaining = messageList.getBottom() - (messageScroll.getScrollY() + messageScroll.getHeight());
+        scrollLatestButton.setVisibility(remaining > dp(120) ? View.VISIBLE : View.GONE);
+    }
+
     private void scrollToBottom() {
-        messageScroll.post(() -> messageScroll.fullScroll(View.FOCUS_DOWN));
+        messageScroll.post(() -> {
+            messageScroll.fullScroll(View.FOCUS_DOWN);
+            if (scrollLatestButton != null) scrollLatestButton.setVisibility(View.GONE);
+        });
     }
 
     private int dp(int value) {
