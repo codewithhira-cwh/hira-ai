@@ -244,6 +244,7 @@ async function cloudRequest(path, options = {}) {
 async function refreshCloudConversations(search = "", append = false) {
   if (!signedInUser || (append && (cloudLoadingMore || !cloudHasMore))) return;
   const sequence = ++cloudSearchSequence;
+  const sessionSequence = authSessionSequence;
   const offset = append ? cloudConversations.length : 0;
   if (append) cloudLoadingMore = true;
   else cloudLoadingMore = false;
@@ -251,14 +252,14 @@ async function refreshCloudConversations(search = "", append = false) {
     const query = new URLSearchParams({ limit: "50", offset: String(offset) });
     if (search.trim()) query.set("q", search.trim());
     const data = await cloudRequest("/api/conversations?" + query.toString());
-    if (sequence !== cloudSearchSequence || !signedInUser) return;
+    if (sequence !== cloudSearchSequence || sessionSequence !== authSessionSequence || !signedInUser) return;
     const page = Array.isArray(data.conversations) ? data.conversations : [];
     cloudConversations = append ? [...cloudConversations, ...page] : page;
     cloudHasMore = Boolean(data.hasMore);
     cloudHistoryEnabled = true;
     renderRecentChats();
   } catch (error) {
-    if (sequence !== cloudSearchSequence) return;
+    if (sequence !== cloudSearchSequence || sessionSequence !== authSessionSequence) return;
     cloudHistoryEnabled = false;
     cloudHasMore = false;
     chatNote.textContent = error.status === 503
@@ -268,7 +269,7 @@ async function refreshCloudConversations(search = "", append = false) {
         : "Cloud history is temporarily unavailable. This chat can still continue.";
     renderRecentChats();
   } finally {
-    if (sequence === cloudSearchSequence) cloudLoadingMore = false;
+    if (sequence === cloudSearchSequence && sessionSequence === authSessionSequence) cloudLoadingMore = false;
   }
 }
 
