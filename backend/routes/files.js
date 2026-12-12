@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
-import { createUserFile, addUserFileVersion, listUserFileVersions, restoreUserFileVersion, listUserFiles, browseUserFiles, getUserFile, renameUserFile, deleteUserFiles, listUserFileCollections, createUserFileCollection, renameUserFileCollection, deleteUserFileCollection, assignUserFileCollection, getUserFileTextPreview, getUserFileVersionTextPreview, updateUserFileVersionAnnotations, setUserFileVersionPinned, getUserFileVersionComparison, deleteUserFile, saveUserFileExtraction, markUserFileExtractionFailed, getExtractedUserFileForChunking, replaceUserFileChunks, getUserFileChunkSummary } from "../db/repositories.js";
+import { createUserFile, addUserFileVersion, listUserFileVersions, restoreUserFileVersion, listUserFiles, browseUserFiles, getUserFile, renameUserFile, deleteUserFiles, listUserFileCollections, listUserFileTags, updateUserFileTags, createUserFileCollection, renameUserFileCollection, deleteUserFileCollection, assignUserFileCollection, getUserFileTextPreview, getUserFileVersionTextPreview, updateUserFileVersionAnnotations, setUserFileVersionPinned, getUserFileVersionComparison, deleteUserFile, saveUserFileExtraction, markUserFileExtractionFailed, getExtractedUserFileForChunking, replaceUserFileChunks, getUserFileChunkSummary } from "../db/repositories.js";
 import { extractDocumentText } from "../services/document-extractor.js";
 import { compareDocumentText } from "../services/document-diff.js";
 import { chunkDocumentText } from "../services/document-chunker.js";
@@ -17,17 +17,35 @@ router.get("/", async (req,res) => {
 router.get("/browse",async(req,res)=>{
   const query=typeof req.query.q==="string"?req.query.q:"";
   const collection=typeof req.query.collection==="string"&&req.query.collection?req.query.collection:"all";
+  const tag=typeof req.query.tag==="string"&&req.query.tag?req.query.tag:null;
   const cursor=typeof req.query.cursor==="string"&&req.query.cursor?req.query.cursor:null;
   const rawLimit=req.query.limit===undefined?"50":String(req.query.limit);
   if(query.length>200||!/^[0-9]{1,3}$/.test(rawLimit)||Number(rawLimit)<1||Number(rawLimit)>100)
     return res.status(400).json({error:"Search text or page size is invalid."});
   try{
-    const page=await browseUserFiles({userId:req.user.id,query,collection,cursor,limit:Number(rawLimit)});
+    const page=await browseUserFiles({userId:req.user.id,query,collection,tag,cursor,limit:Number(rawLimit)});
     return res.set("Cache-Control","no-store").json({ok:true,...page});
   }catch(error){
     if(error instanceof TypeError)return res.status(400).json({error:error.message});
     console.error("[HIRA AI file browse]",error.message);
     return res.status(503).json({error:"File search is unavailable. Apply database migration 011."});
+  }
+});
+router.get("/tags",async(req,res)=>{
+  try{return res.set("Cache-Control","no-store").json({ok:true,tags:await listUserFileTags({userId:req.user.id})});}
+  catch(error){console.error("[HIRA AI file tags]",error.message);return res.status(503).json({error:"Document tags are unavailable. Apply database migration 015."});}
+});
+router.patch("/:fileId/tags",async(req,res)=>{
+  if(!UUID.test(req.params.fileId))return res.status(400).json({error:"A valid file ID is required."});
+  if(!Array.isArray(req.body?.tags))return res.status(400).json({error:"Tags must be an array."});
+  try{
+    const file=await updateUserFileTags({userId:req.user.id,fileId:req.params.fileId,tags:req.body.tags});
+    if(!file)return res.status(404).json({error:"File not found."});
+    return res.set("Cache-Control","no-store").json({ok:true,file});
+  }catch(error){
+    if(error instanceof TypeError)return res.status(400).json({error:error.message});
+    console.error("[HIRA AI file tag update]",error.message);
+    return res.status(503).json({error:"Tags could not be saved. Apply database migration 015."});
   }
 });
 router.post("/", (req,res,next) => uploadUserFile(req,res,error => {
