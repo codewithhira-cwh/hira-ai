@@ -351,9 +351,10 @@ public class MainActivity extends Activity {
                 JSONObject response = requestJson("/api/conversations", "POST", new JSONObject().put("title", "New conversation"));
                 JSONObject conversation = response.optJSONObject("conversation");
                 if (conversation == null || conversation.optString("id", "").isEmpty()) throw new java.io.IOException("Server did not return the new conversation.");
-                cloudConversationId = conversation.optString("id");
-                synchronized (history) { while (history.length() > 0) history.remove(0); }
+                final String createdConversationId = conversation.optString("id");
                 runOnUiThread(() -> {
+                    cloudConversationId = createdConversationId;
+                    synchronized (history) { while (history.length() > 0) history.remove(0); }
                     messageList.removeAllViews();
                     addBubble("HIRA AI", "New cloud conversation created.", false);
                     Toast.makeText(this, "New chat ready.", Toast.LENGTH_SHORT).show();
@@ -376,7 +377,7 @@ public class MainActivity extends Activity {
                 if (conversations == null) conversations = new JSONArray();
                 final JSONArray items = conversations;
                 runOnUiThread(() -> {
-                    historyButton.setEnabled(signedIn && items.length() > 0);
+                    historyButton.setEnabled(signedIn && !conversationBusy && !generating && items.length() > 0);
                     if (showPicker) showConversationPicker(items);
                 });
             } catch (Exception error) {
