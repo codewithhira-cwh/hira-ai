@@ -312,15 +312,19 @@ router.get("/:fileId/preview", async (req, res) => {
 router.get("/:fileId/shares",async(req,res)=>{
   if(!UUID.test(req.params.fileId))return res.status(400).json({error:"A valid file ID is required."});
   try{return res.set("Cache-Control","no-store").json({ok:true,shares:await listUserFileShares({userId:req.user.id,fileId:req.params.fileId})});}
-  catch(error){console.error("[HIRA AI share list]",error.message);return res.status(503).json({error:"Share links are unavailable. Apply database migrations 016–017."});}
+  catch(error){console.error("[HIRA AI share list]",error.message);return res.status(503).json({error:"Share links are unavailable. Apply database migrations 016–018."});}
 });
 router.post("/:fileId/shares",async(req,res)=>{
   if(!UUID.test(req.params.fileId))return res.status(400).json({error:"A valid file ID is required."});
   const hours=req.body?.expiresInHours===undefined?24:req.body.expiresInHours;
   const password=req.body?.password===undefined?"":req.body.password;
+  const accessLevel=req.body?.accessLevel===undefined?"text_view":req.body.accessLevel;
+  const showFilename=req.body?.showFilename===undefined?true:req.body.showFilename;
   if(!Number.isInteger(hours)||hours<1||hours>720)return res.status(400).json({error:"Share expiry must be between 1 and 720 hours."});
   if(typeof password!=="string"||password.length>128||(password&&password.length<8))
     return res.status(400).json({error:"Share password must be 8–128 characters, or leave it blank."});
+  if(!["text_view","metadata_only"].includes(accessLevel)||typeof showFilename!=="boolean")
+    return res.status(400).json({error:"Choose a valid share access level and filename permission."});
   try{
     const token=randomBytes(32).toString("base64url");
     const tokenHash=createHash("sha256").update(token).digest("hex");
@@ -330,7 +334,7 @@ router.post("/:fileId/shares",async(req,res)=>{
       const derived=await scrypt(password,salt,64);
       passwordHash="scrypt$"+salt+"$"+Buffer.from(derived).toString("base64url");
     }
-    const share=await createUserFileShare({userId:req.user.id,fileId:req.params.fileId,tokenHash,passwordHash,expiresAt:new Date(Date.now()+hours*60*60*1000)});
+    const share=await createUserFileShare({userId:req.user.id,fileId:req.params.fileId,tokenHash,passwordHash,accessLevel,showFilename,expiresAt:new Date(Date.now()+hours*60*60*1000)});
     if(!share)return res.status(409).json({error:"Extract the document text before creating a read-only share link."});
     const configuredBase=(process.env.APP_BASE_URL||"").trim().replace(/\/$/,"");
     const base=configuredBase||`${req.protocol}://${req.get("host")}`;
