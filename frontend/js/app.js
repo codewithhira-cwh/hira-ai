@@ -315,13 +315,21 @@ async function saveCloudMessage(role, content, {
 
 async function reviseCloudMessage(historyIndex, content) {
   if (!signedInUser || !currentConversationId) return null;
-  const messageId = history[historyIndex]?.id;
+  const conversationId = currentConversationId;
+  const sessionSequence = authSessionSequence;
+  const loadSequence = conversationLoadSequence;
+  const historyItem = history[historyIndex];
+  const messageId = historyItem?.id;
   if (!messageId) return null;
   const data = await cloudRequest(
-    "/api/conversations/" + encodeURIComponent(currentConversationId) + "/messages/" + encodeURIComponent(messageId),
+    "/api/conversations/" + encodeURIComponent(conversationId) + "/messages/" + encodeURIComponent(messageId),
     { method: "PATCH", body: JSON.stringify({ content }) }
   );
-  history[historyIndex].id = data.message.id;
+  if (sessionSequence !== authSessionSequence ||
+      loadSequence !== conversationLoadSequence ||
+      currentConversationId !== conversationId ||
+      history[historyIndex] !== historyItem) return null;
+  historyItem.id = data.message.id;
   return data.message;
 }
 
@@ -815,7 +823,10 @@ function addUserActions(article, historyIndex) {
       }
       saveButton.disabled = true;
       try {
-        if (signedInUser && history[historyIndex]?.id) await reviseCloudMessage(historyIndex, updatedPrompt);
+        if (signedInUser && history[historyIndex]?.id) {
+          const revisedMessage = await reviseCloudMessage(historyIndex, updatedPrompt);
+          if (!revisedMessage) return;
+        }
       } catch {
         chatNote.textContent = "Cloud edit could not be saved. The edited prompt will still be sent in this session.";
       }
@@ -878,7 +889,10 @@ function addAssistantActions(article, promptForThisAnswer) {
     const historyIndex = userArticle?.dataset.historyIndex;
     if (historyIndex === undefined) return;
     if (signedInUser && history[Number(historyIndex)]?.id) {
-      try { await reviseCloudMessage(Number(historyIndex), history[Number(historyIndex)].content); }
+      try {
+        const revisedMessage = await reviseCloudMessage(Number(historyIndex), history[Number(historyIndex)].content);
+        if (!revisedMessage) return;
+      }
       catch { chatNote.textContent = "Cloud history could not prepare this regeneration."; return; }
     }
     history.splice(Number(historyIndex) + 1);
@@ -921,7 +935,10 @@ function addRetryAction(article, promptForThisAnswer, historyIndex) {
     if (!Number.isInteger(historyIndex) || historyIndex < 0 ||
         history[historyIndex]?.role !== "user" || history[historyIndex]?.content !== promptForThisAnswer) return;
     if (signedInUser && history[historyIndex]?.id) {
-      try { await reviseCloudMessage(historyIndex, history[historyIndex].content); }
+      try {
+        const revisedMessage = await reviseCloudMessage(historyIndex, history[historyIndex].content);
+        if (!revisedMessage) return;
+      }
       catch { chatNote.textContent = "Cloud history could not prepare this retry."; return; }
     }
     history.splice(historyIndex + 1);
