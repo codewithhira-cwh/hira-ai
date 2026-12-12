@@ -12,8 +12,8 @@ const router = Router();
 router.use(requireSameOrigin);
 router.use(requireAuth);
 
-function validProviderId(value) {
-  return typeof value === "string" && /^[a-z0-9][a-z0-9_-]{1,63}$/.test(value);
+export function validProviderId(value) {
+  return typeof value === "string" && /^[a-z0-9_-]{1,40}$/i.test(value);
 }
 
 router.get("/", async (req, res) => {
