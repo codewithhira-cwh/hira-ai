@@ -325,3 +325,11 @@ body[data-theme="light"] .source-card{background:#fff;border-color:#00000020}
 .file-version-preview-content{max-height:420px;overflow:auto;margin:0;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 .file-version-preview-more{justify-self:start;border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--text);padding:7px 10px;font-size:12px}
 .file-version-preview-more[hidden]{display:none}
+
+/* Document version timeline annotations */
+.file-version-row{position:relative;align-items:center;padding:9px 0;border-bottom:1px solid var(--border)}
+.file-version-row:last-child{border-bottom:0}
+.file-version-row>span{font-weight:600}
+.file-version-row .file-version-note{flex-basis:100%;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
+.file-version-annotate{border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--text);padding:5px 8px;font-size:11px}
+.file-version-annotate:disabled{opacity:.5;cursor:wait}
