@@ -22,7 +22,8 @@ function parseProviderRegistry() {
       typeof entry.apiKeyEnv !== "string" || !/^[A-Z][A-Z0-9_]{1,60}$/.test(entry.apiKeyEnv) ||
       !Array.isArray(entry.models) || !entry.models.length || entry.models.length > 50 ||
       !entry.models.every((model) => model && typeof model.id === "string" && /^[a-zA-Z0-9._:/-]{1,120}$/.test(model.id) &&
-        typeof model.name === "string" && model.name.trim().length > 0 && model.name.length <= 80)) {
+        typeof model.name === "string" && model.name.trim().length > 0 && model.name.length <= 80 &&
+        (model.vision === undefined || typeof model.vision === "boolean"))) {
       throw providerError("An AI provider registry entry is invalid.", 500);
     }
     if (providerIds.has(entry.id)) throw providerError("AI provider IDs must be unique.", 500);
@@ -45,12 +46,12 @@ export function getAvailableModels() {
   const providers = parseProviderRegistry();
   if (providers.length) return providers.map(({ id, name, models, apiKeyEnv, protocol }) => ({
     id, name, protocol, configured: Boolean(process.env[apiKeyEnv]),
-    models: models.map(({ id: modelId, name: modelName }) => ({ id: modelId, name: modelName }))
+    models: models.map(({ id: modelId, name: modelName, vision }) => ({ id: modelId, name: modelName, visionSupported: vision === true }))
   }));
   const legacyModel = process.env.AI_MODEL;
   return legacyModel ? [{
     id: "default", name: "Default provider", protocol: "openai-compatible",
-    configured: Boolean(process.env.AI_API_KEY), models: [{ id: legacyModel, name: legacyModel }]
+    configured: Boolean(process.env.AI_API_KEY), models: [{ id: legacyModel, name: legacyModel, visionSupported: false }]
   }] : [];
 }
 
