@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
+<title id="title">HIRA AI 3D Development Roadmap</title>
+<desc id="desc">Isometric futuristic roadmap showing phases zero through eight, with implemented and pending task totals.</desc>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#080d1b"/><stop offset=".55" stop-color="#101a35"/><stop offset="1" stop-color="#17102d"/></linearGradient>
+  <linearGradient id="top" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#243c72"/><stop offset="1" stop-color="#17264d"/></linearGradient>
+  <linearGradient id="green" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#36f2a0"/><stop offset="1" stop-color="#087b59"/></linearGradient>
+  <linearGradient id="red" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff657e"/><stop offset="1" stop-color="#9f244f"/></linearGradient>
+  <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#5bd5ff"/><stop offset="1" stop-color="#3155d8"/></linearGradient>
+  <filter id="shadow" x="-30%" y="-30%" width="160%" height="180%"><feGaussianBlur in="SourceAlpha" stdDeviation="13"/><feOffset dy="16"/><feComponentTransfer><feFuncA type="linear" slope=".55"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <pattern id="grid" width="42" height="42" patternUnits="userSpaceOnUse"><path d="M42 0H0V42" fill="none" stroke="#6d8bc9" stroke-opacity=".12" stroke-width="1"/></pattern>
+</defs>
+<rect width="1200" height="760" rx="30" fill="url(#bg)"/><rect width="1200" height="760" rx="30" fill="url(#grid)"/>
+<circle cx="1020" cy="90" r="170" fill="#653bcb" opacity=".13"/><circle cx="140" cy="640" r="190" fill="#00c99a" opacity=".08"/>
+<text x="70" y="86" fill="#8da9e8" font-family="Arial,sans-serif" font-size="18" font-weight="700" letter-spacing="5">CODEWITHHIRA  /  ENGINEERING MAP</text>
+<text x="70" y="148" fill="#ffffff" font-family="Arial,sans-serif" font-size="54" font-weight="800">HIRA AI</text>
+<text x="72" y="185" fill="#b8c8ee" font-family="Arial,sans-serif" font-size="21">THE MASTER BUILD ROADMAP</text>
+<g filter="url(#shadow)">
+  <rect x="790" y="72" width="165" height="94" rx="17" fill="#102d2a" stroke="#27df9b" stroke-opacity=".7"/>
+  <text x="820" y="111" fill="#48f0ae" font-family="Arial,sans-serif" font-size="32" font-weight="800">107</text><text x="820" y="140" fill="#c6f8e5" font-family="Arial,sans-serif" font-size="14">IMPLEMENTED</text>
+  <rect x="975" y="72" width="155" height="94" rx="17" fill="#351b2a" stroke="#ff607e" stroke-opacity=".8"/>
+  <text x="1005" y="111" fill="#ff7890" font-family="Arial,sans-serif" font-size="32" font-weight="800">35</text><text x="1005" y="140" fill="#ffd4dd" font-family="Arial,sans-serif" font-size="14">PENDING</text>
+</g>
+<text x="72" y="240" fill="#dce7ff" font-family="Arial,sans-serif" font-size="16" font-weight="700" letter-spacing="2">ISOMETRIC PHASE STACK  ·  PHASE 0 → 8</text>
+<g filter="url(#shadow)">
+  <path d="M600 286 1050 410 600 534 150 410Z" fill="#142347" stroke="#4267a8" stroke-opacity=".5"/>
+  <path d="M600 318 1002 429 600 540 198 429Z" fill="#101c38" stroke="#39558e" stroke-opacity=".5"/>
+</g>
+<!-- Phase blocks -->
+<g font-family="Arial,sans-serif">
+  <g transform="translate(235 330)">
+    <path d="M0 38 135 0 270 38 135 78Z" fill="url(#green)"/><path d="M0 38 135 78 135 112 0 72Z" fill="#075b48"/><path d="M135 78 270 38 270 72 135 112Z" fill="#0b7957"/>
+    <text x="135" y="39" text-anchor="middle" fill="#062b24" font-size="20" font-weight="800">PHASE 0</text><text x="135" y="61" text-anchor="middle" fill="#07382d" font-size="13">FOUNDATION ✓</text>
+  </g>
+  <g transform="translate(515 330)">
+    <path d="M0 38 135 0 270 38 135 78Z" fill="url(#blue)"/><path d="M0 38 135 78 135 112 0 72Z" fill="#21418d"/><path d="M135 78 270 38 270 72 135 112Z" fill="#3157b8"/>
+    <text x="135" y="39" text-anchor="middle" fill="#071c3b" font-size="20" font-weight="800">PHASE 1</text><text x="135" y="61" text-anchor="middle" fill="#102b56" font-size="13">AI CORE</text>
+  </g>
+  <g transform="translate(795 330)">
+    <path d="M0 38 135 0 270 38 135 78Z" fill="url(#blue)"/><path d="M0 38 135 78 135 112 0 72Z" fill="#21418d"/><path d="M135 78 270 38 270 72 135 112Z" fill="#3157b8"/>
+    <text x="135" y="39" text-anchor="middle" fill="#071c3b" font-size="20" font-weight="800">PHASE 2</text><text x="135" y="61" text-anchor="middle" fill="#102b56" font-size="13">WEB EXPERIENCE</text>
+  </g>
+  <g transform="translate(235 475)">
+    <path d="M0 38 135 0 270 38 135 78Z" fill="url(#blue)"/><path d="M0 38 135 78 135 112 0 72Z" fill="#21418d"/><path d="M135 78 270 38 270 72 135 112Z" fill="#3157b8"/>
+    <text x="135" y="39" text-anchor="middle" fill="#071c3b" font-size="20" font-weight="800">PHASE 3</text><text x="135" y="61" text-anchor="middle" fill="#102b56" font-size="13">DATABASE + AUTH</text>
+  </g>
+  <g transform="translate(515 475)">
+    <path d="M0 38 135 0 270 38 135 78Z" fill="url(#blue)"/><path d="M0 38 135 78 135 112 0 72Z" fill="#21418d"/><path d="M135 78 270 38 270 72 135 112Z" fill="#3157b8"/>
+    <text x="135" y="39" text-anchor="middle" fill="#071c3b" font-size="20" font-weight="800">PHASE 4</text><text x="135" y="61" text-anchor="middle" fill="#102b56" font-size="13">MODEL HUB</text>
+  </g>
+  <g transform="translate(795 475)">
+    <path d="M0 38 135 0 270 38 135 78Z" fill="url(#blue)"/><path d="M0 38 135 78 135 112 0 72Z" fill="#21418d"/><path d="M135 78 270 38 270 72 135 112Z" fill="#3157b8"/>
+    <text x="135" y="39" text-anchor="middle" fill="#071c3b" font-size="20" font-weight="800">PHASE 5</text><text x="135" y="61" text-anchor="middle" fill="#102b56" font-size="13">MEMORY + FILES</text>
+  </g>
+  <g transform="translate(235 620)">
+    <path d="M0 26 135 0 270 26 135 54Z" fill="url(#red)"/><path d="M0 26 135 54 135 78 0 50Z" fill="#7d2345"/><path d="M135 54 270 26 270 50 135 78Z" fill="#a52e54"/>
+    <text x="135" y="29" text-anchor="middle" fill="#3b1021" font-size="17" font-weight="800">PHASE 6 · VOICE / AGENTS</text>
+  </g>
+  <g transform="translate(515 620)">
+    <path d="M0 26 135 0 270 26 135 54Z" fill="url(#red)"/><path d="M0 26 135 54 135 78 0 50Z" fill="#7d2345"/><path d="M135 54 270 26 270 50 135 78Z" fill="#a52e54"/>
+    <text x="135" y="29" text-anchor="middle" fill="#3b1021" font-size="17" font-weight="800">PHASE 7 · ANDROID</text>
+  </g>
+  <g transform="translate(795 620)">
+    <path d="M0 26 135 0 270 26 135 54Z" fill="url(#red)"/><path d="M0 26 135 54 135 78 0 50Z" fill="#7d2345"/><path d="M135 54 270 26 270 50 135 78Z" fill="#a52e54"/>
+    <text x="135" y="29" text-anchor="middle" fill="#3b1021" font-size="16" font-weight="800">PHASE 8 · LAUNCH</text>
+  </g>
+</g>
+<text x="72" y="725" fill="#a7b8df" font-family="Arial,sans-serif" font-size="14">GREEN = foundation complete  ·  BLUE = in progress  ·  RED = major work remains</text>
+</svg>
