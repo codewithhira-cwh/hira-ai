@@ -883,8 +883,9 @@ export async function updateUserFileTags({userId,fileId,tags}) {
 export async function createUserFileShare({userId,fileId,tokenHash,expiresAt,passwordHash=null}) {
   const db=requireDatabase();
   const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-  if(!userId||!uuid.test(fileId||"")||typeof tokenHash!=="string"||!/^[a-f0-9]{64}$/.test(tokenHash))
-    throw new TypeError("Valid document and share token metadata are required.");
+  if(!userId||!uuid.test(fileId||"")||typeof tokenHash!=="string"||!/^[a-f0-9]{64}$/.test(tokenHash)||
+     (passwordHash!==null&&(typeof passwordHash!=="string"||!/^scrypt\$[A-Za-z0-9_-]{22}\$[A-Za-z0-9_-]{86}$/.test(passwordHash))))
+    throw new TypeError("Valid document, token, and optional password hash metadata are required.");
   const expiry=new Date(expiresAt);
   if(Number.isNaN(expiry.getTime())||expiry<=new Date()||expiry>new Date(Date.now()+30*24*60*60*1000))
     throw new TypeError("Share expiry must be within the next 30 days.");
