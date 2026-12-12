@@ -183,6 +183,20 @@ function renderFiles(){
      const data=await fileRequest("/api/files/"+encodeURIComponent(file.id)+"/shares");
      const old=item.querySelector(".file-share-list");if(old)old.remove();
      const panel=document.createElement("div");panel.className="file-share-list";
+     const activeShares=(data.shares||[]).filter(share=>share.active);
+     if(activeShares.length){
+      const revokeAll=document.createElement("button");revokeAll.type="button";revokeAll.className="file-share-revoke-all";revokeAll.textContent="Revoke all active links ("+activeShares.length+")";
+      revokeAll.addEventListener("click",async()=>{
+       if(!window.confirm("Revoke all "+activeShares.length+" active share link(s) for this document? Recipients will lose access immediately."))return;
+       revokeAll.disabled=true;revokeAll.textContent="Revoking…";
+       try{
+        const result=await fileRequest("/api/files/"+encodeURIComponent(file.id)+"/shares",{method:"DELETE"});
+        message.textContent=(result.revokedCount||0)+" active share link(s) revoked.";
+        manageSharesButton.click();
+       }catch(error){message.textContent=error.message||"Active share links could not be revoked.";revokeAll.disabled=false;revokeAll.textContent="Revoke all active links";}
+      });
+      panel.append(revokeAll);
+     }
      for(const share of (data.shares||[])){
       const row=document.createElement("div");row.className="file-share-row";
       const lastAccess=share.last_accessed_at?new Date(share.last_accessed_at).toLocaleString():"Never opened";
