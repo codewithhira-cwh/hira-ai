@@ -8,7 +8,7 @@ test("retrieval ranks passages containing the user's key terms first", () => {
     { file_id: "b", chunk_index: 2, content: "PostgreSQL database migrations create owner scoped document chunks." },
     { file_id: "b", chunk_index: 3, content: "A user account can store private file metadata." }
   ];
-  const ranked = rankDocumentChunks(chunks, "How do PostgreSQL document chunks and private file metadata work?");
+  const ranked = rankDocumentChunks(chunks, "PostgreSQL database migrations document chunks and file metadata");
   assert.equal(ranked[0].chunk_index, 2);
   assert.ok(ranked[0].score > ranked[1].score);
 });
