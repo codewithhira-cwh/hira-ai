@@ -77,6 +77,7 @@ public class MainActivity extends Activity {
     private volatile boolean selectedModelSupportsVision = false;
     private volatile boolean conversationBusy = false;
     private volatile boolean generating = false;
+    private volatile String cloudSaveWarning = "";
 
     private static final class ModelOption {
         final String providerId;
@@ -555,6 +556,9 @@ public class MainActivity extends Activity {
                 setGenerating(false);
                 sendButton.setText("Send");
                 refreshInteractionState();
+                if (!cloudSaveWarning.isEmpty() && !result.startsWith("Error:")) {
+                    Toast.makeText(this, cloudSaveWarning, Toast.LENGTH_LONG).show();
+                }
                 messageInput.requestFocus();
                 scrollToBottom();
             });
@@ -628,6 +632,7 @@ public class MainActivity extends Activity {
     }
 
     private String requestReply() throws Exception {
+        cloudSaveWarning = "";
         JSONObject payload = new JSONObject().put("messages", history)
                 .put("providerId", selectedProviderId).put("model", selectedModelId);
         if (!selectedImageAttachments.isEmpty()) {
@@ -638,13 +643,24 @@ public class MainActivity extends Activity {
         if (signedIn && history.length() > 0) {
             JSONObject latestUser = history.optJSONObject(history.length() - 1);
             if (latestUser != null && "user".equals(latestUser.optString("role"))) {
-                saveCloudMessage("user", latestUser.optString("content"), selectedModelId);
+                try {
+                    saveCloudMessage("user", latestUser.optString("content"), selectedModelId);
+                } catch (Exception error) {
+                    cloudSaveWarning = "AI reply can still be generated, but cloud history could not save the user message: " + safeMessage(error);
+                }
             }
         }
         JSONObject response = requestJson("/api/chat", "POST", payload);
         String reply = response.optString("reply", "").trim();
         if (reply.isEmpty()) throw new java.io.IOException("The AI returned an empty response.");
-        if (signedIn) saveCloudMessage("assistant", reply, response.optString("model", selectedModelId));
+        if (signedIn) {
+            try {
+                saveCloudMessage("assistant", reply, response.optString("model", selectedModelId));
+            } catch (Exception error) {
+                String warning = "AI reply generated, but cloud history could not save the assistant message: " + safeMessage(error);
+                cloudSaveWarning = cloudSaveWarning.isEmpty() ? warning : cloudSaveWarning + " " + warning;
+            }
+        }
         return reply;
     }
 
