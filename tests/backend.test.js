@@ -90,6 +90,26 @@ test("chat endpoint rejects oversized message histories", async () => {
   assert.match((await response.json()).error, /100 incoming messages/i);
 });
 
+test("chat endpoint validates older turns before trimming provider history", async () => {
+  const invalidRole = Array.from({ length: 21 }, (_, index) => ({
+    role: index === 0 ? "system" : "user",
+    content: "Hello"
+  }));
+  const oversizedOldTurn = Array.from({ length: 21 }, (_, index) => ({
+    role: "user",
+    content: index === 0 ? "x".repeat(8_001) : "Hello"
+  }));
+
+  for (const messages of [invalidRole, oversizedOldTurn]) {
+    const response = await fetch(`${baseUrl}/api/chat`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-forwarded-for": "198.51.100.44" },
+      body: JSON.stringify({ messages })
+    });
+    assert.equal(response.status, 400);
+  }
+});
+
 test("chat endpoint returns a clear configuration error when no provider is configured", async () => {
   const response = await fetch(`${baseUrl}/api/chat`, {
     method: "POST",
