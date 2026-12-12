@@ -1,11 +1,7 @@
 # HIRA AI
 
-**Your Personal AI Ecosystem** — built by CODEWITHHIRA.
-
-HIRA AI is a modular AI workspace. The first milestone is a mobile-friendly chat app backed by a server-side, OpenAI-compatible provider adapter.
-
 <p align="center">
-  <img src="docs/assets/hira-ai-roadmap-3d.svg" alt="HIRA AI 3D isometric development roadmap" width="100%" />
+  <img src="docs/assets/hira-ai-roadmap-3d.svg" alt="HIRA AI project progress" width="100%" />
 </p>
 
 <p align="center">
