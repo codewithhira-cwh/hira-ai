@@ -54,6 +54,7 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [x] Add optional SMTP delivery adapter; deployment configuration and UI remain pending
 - [x] Add authenticated profile display-name editing\n- [x] Add authenticated password change with current-password verification and revocation of other sessions\n- [ ] Add email change workflow\n- [x] Add authenticated JSON account-data export\n- [x] Add password-confirmed permanent account deletion with typed confirmation and cascading cloud-data removal
 - [x] Store, list, rename, paginate, and delete conversations/messages through owner-scoped authenticated API routes
+- [x] Add native Android cloud conversation list, create, load, owner-scoped message persistence, and delete with confirmation (requires configured PostgreSQL)
 - [ ] Add account-level conversation deletion/export controls and complete cloud sync after database provisioning
 
 ## Phase 4 — Multi-model provider hub
