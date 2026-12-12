@@ -1,0 +1,38 @@
+name: HIRA AI Backend Checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "database/**"
+      - "tests/**"
+      - "package.json"
+      - ".github/workflows/backend-checks.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - "database/**"
+      - "tests/**"
+      - "package.json"
+      - ".github/workflows/backend-checks.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Check JavaScript syntax
+        run: find backend frontend/js -type f -name "*.js" -print0 | xargs -0 -r -n1 node --check
+      - name: Run automated tests
+        run: npm test
