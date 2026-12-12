@@ -505,7 +505,6 @@ public class MainActivity extends Activity {
                 answer = requestReply();
             } catch (Exception e) {
                 answer = "Error: " + safeMessage(e);
-                if (history.length() > 0) history.remove(history.length() - 1);
             }
             final String result = answer;
             runOnUiThread(() -> {
