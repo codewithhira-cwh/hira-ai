@@ -308,6 +308,8 @@ public class MainActivity extends Activity {
                 newChatButton.setEnabled(false);
                 historyButton.setEnabled(false);
                 messageList.removeAllViews();
+                emptyStateVisible = false;
+                lastRenderedDateKey = null;
                 addBubble("HIRA AI", "You are signed out. Sign in to access cloud conversations.", false);
                 selectedImageAttachments.clear();
                 renderImageStatus();
@@ -494,6 +496,11 @@ public class MainActivity extends Activity {
             cloudConversationId = null;
             lastUserMessageId = null;
             lastUserPromptBubble = null;
+            oldestMessageAt = null;
+            oldestMessageId = null;
+            olderMessagesAvailable = false;
+            olderMessagesButton = null;
+            lastRenderedDateKey = null;
             clearRetryButton();
             clearEditPromptButton();
             synchronized (history) { while (history.length() > 0) history.remove(0); }
@@ -597,6 +604,8 @@ public class MainActivity extends Activity {
                         olderMessagesButton = null;
                         synchronized (history) { while (history.length() > 0) history.remove(0); }
                         messageList.removeAllViews();
+                        emptyStateVisible = false;
+                        lastRenderedDateKey = null;
                         addBubble("HIRA AI", "Conversation deleted. Start a new chat whenever you are ready.", false);
                     }
                     Toast.makeText(this, "Conversation deleted.", Toast.LENGTH_SHORT).show();
