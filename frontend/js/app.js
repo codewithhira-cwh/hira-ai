@@ -315,6 +315,12 @@ async function reviseCloudMessage(historyIndex, content) {
 
 document.addEventListener("hira-auth-changed", (event) => {
   conversationLoadSequence++;
+  generationId++;
+  activeReader?.cancel().catch(() => {});
+  activeController?.abort();
+  activeReader = null;
+  activeController = null;
+  setBusy(false);
   signedInUser = event.detail?.user || null;
   cloudConversations = [];
   cloudHistoryEnabled = false;
@@ -1048,6 +1054,7 @@ async function sendMessage(content, { retry = false } = {}) {
     } else {
       persistCurrentConversation();
     }
+    if (requestId !== generationId) return;
     const userArticle = addMessage("user", content);
     appendImagePreviews(userArticle, lastTurnImageAttachments);
     userArticle.dataset.historyIndex = String(historyIndex);
