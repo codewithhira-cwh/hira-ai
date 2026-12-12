@@ -817,35 +817,38 @@ export async function listUserFiles({userId,limit=25}) {
   const result=await db.query(`SELECT id,original_name,mime_type,file_size,sha256,extraction_status,extracted_chars,collection_id,created_at FROM user_files WHERE user_id=$1 ORDER BY created_at DESC,id DESC LIMIT $2`,[userId,safeLimit]);return result.rows;
 }
 
-export async function browseUserFiles({userId,query="",collection="all",cursor=null,limit=50}) {
+export async function browseUserFiles({userId,query="",collection="all",tag=null,cursor=null,limit=50}) {
   const db=requireDatabase();
   const cleanQuery=typeof query==="string"?query.trim().slice(0,200):"";
   const safeLimit=Math.min(Math.max(Number.parseInt(limit,10)||50,1),100);
   if(!userId||!["all","unsorted"].includes(collection)&&! /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(collection))
     throw new TypeError("A valid account and collection filter are required.");
   const collectionId=collection!=="all"&&collection!=="unsorted"?collection:null;
+  const cleanTag=typeof tag==="string"&&tag.trim()?tag.trim().toLowerCase():null;
+  if(cleanTag&&(cleanTag.length>32||! /^[a-z0-9][a-z0-9 _-]*$/.test(cleanTag)))throw new TypeError("Invalid tag filter.");
   let before=null;
   if(cursor){
     try{
       const decoded=JSON.parse(Buffer.from(cursor,"base64url").toString("utf8"));
       if(!decoded||typeof decoded.createdAt!=="string"||Number.isNaN(Date.parse(decoded.createdAt))||
-         typeof decoded.id!=="string"||! /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i.test(decoded.id))
+         typeof decoded.id!=="string"||! /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(decoded.id))
         throw new Error("Invalid cursor");
       before=decoded;
     }catch{throw new TypeError("Invalid file pagination cursor.");}
   }
   const result=await db.query(
-    `SELECT id,original_name,mime_type,file_size,sha256,extraction_status,extracted_chars,collection_id,created_at,
+    `SELECT id,original_name,mime_type,file_size,sha256,extraction_status,extracted_chars,collection_id,tags,created_at,
        CASE WHEN $2::text='' THEN 0 ELSE ts_rank(search_vector,websearch_to_tsquery('simple',$2)) END AS search_rank
      FROM user_files
      WHERE user_id=$1
        AND ($2::text='' OR search_vector @@ websearch_to_tsquery('simple',$2))
        AND ($3::text='all' OR ($3::text='unsorted' AND collection_id IS NULL)
             OR ($3::text NOT IN ('all','unsorted') AND collection_id=$4::uuid))
-       AND ($5::timestamptz IS NULL OR (created_at,id)<($5::timestamptz,$6::uuid))
+       AND ($5::text IS NULL OR $5=ANY(tags))
+       AND ($6::timestamptz IS NULL OR (created_at,id)<($6::timestamptz,$7::uuid))
      ORDER BY created_at DESC,id DESC
-     LIMIT $7`,
-    [userId,cleanQuery,collection,collectionId,before?.createdAt||null,before?.id||null,safeLimit+1]
+     LIMIT $8`,
+    [userId,cleanQuery,collection,collectionId,cleanTag,before?.createdAt||null,before?.id||null,safeLimit+1]
   );
   const hasMore=result.rows.length>safeLimit;
   const files=result.rows.slice(0,safeLimit).map(({search_rank,...file})=>file);
@@ -853,6 +856,30 @@ export async function browseUserFiles({userId,query="",collection="all",cursor=n
   const nextCursor=hasMore&&last?Buffer.from(JSON.stringify({createdAt:last.created_at,id:last.id})).toString("base64url"):null;
   return {files,nextCursor,hasMore};
 }
+export async function listUserFileTags({userId}) {
+  const db=requireDatabase();
+  const result=await db.query(
+    `SELECT DISTINCT tag FROM user_files f CROSS JOIN LATERAL unnest(f.tags) AS tag
+     WHERE f.user_id=$1 ORDER BY tag ASC`,
+    [userId]
+  );
+  return result.rows.map(row=>row.tag);
+}
+export async function updateUserFileTags({userId,fileId,tags}) {
+  const db=requireDatabase();
+  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if(!userId||!uuid.test(fileId||"")||!Array.isArray(tags)||tags.length>30)
+    throw new TypeError("Provide up to 30 valid tags.");
+  const clean=[...new Set(tags.map(tag=>typeof tag==="string"?tag.trim().toLowerCase():""))];
+  if(clean.some(tag=>!tag||tag.length>32||! /^[a-z0-9][a-z0-9 _-]*$/.test(tag)))
+    throw new TypeError("Tags must be 1–32 characters using letters, numbers, spaces, hyphens, or underscores.");
+  const result=await db.query(
+    `UPDATE user_files SET tags=$3::text[] WHERE id=$1 AND user_id=$2 RETURNING id,tags`,
+    [fileId,userId,clean]
+  );
+  return result.rows[0]||null;
+}
+
 export async function getUserFileTextPreview({ userId, fileId, offset = 0, limit = 12000 }) {
   const db = requireDatabase();
   if (!userId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(fileId || "") ||
