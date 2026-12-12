@@ -87,6 +87,9 @@ public class MainActivity extends Activity {
     private volatile String cloudSaveWarning = "";
     private volatile boolean sessionCheckFailed = false;
     private Button retryButton;
+    private Button editPromptButton;
+    private TextView lastUserPromptBubble;
+    private volatile String lastUserMessageId = null;
     private volatile boolean pendingUserMessageSavedToCloud = false;
 
     private static final class ApiException extends java.io.IOException {
@@ -283,6 +286,8 @@ public class MainActivity extends Activity {
             clearStoredSessionCookie();
             signedIn = false;
             cloudConversationId = null;
+            lastUserMessageId = null;
+            lastUserPromptBubble = null;
             oldestMessageAt = null;
             oldestMessageId = null;
             olderMessagesAvailable = false;
@@ -429,6 +434,10 @@ public class MainActivity extends Activity {
         setConversationBusy(true);
         runOnUiThread(() -> {
             cloudConversationId = null;
+            lastUserMessageId = null;
+            lastUserPromptBubble = null;
+            clearRetryButton();
+            clearEditPromptButton();
             synchronized (history) { while (history.length() > 0) history.remove(0); }
             messageList.removeAllViews();
             selectedImageAttachments.clear();
@@ -580,8 +589,24 @@ public class MainActivity extends Activity {
                     }
                     messageList.removeAllViews();
                     olderMessagesButton = null;
+                    clearRetryButton();
+                    clearEditPromptButton();
+                    lastUserMessageId = null;
+                    lastUserPromptBubble = null;
                     if (olderMessagesAvailable) addOlderMessagesButton();
-                    for (String[] bubble : bubbles) addBubble(bubble[0], bubble[1], "1".equals(bubble[2]));
+                    JSONObject latestUserMessage = null;
+                    for (int i = messages.length() - 1; i >= 0; i--) {
+                        JSONObject candidate = messages.optJSONObject(i);
+                        if (candidate != null && "user".equals(candidate.optString("role"))) {
+                            latestUserMessage = candidate;
+                            break;
+                        }
+                    }
+                    lastUserMessageId = latestUserMessage == null ? null : latestUserMessage.optString("id", null);
+                    for (String[] bubble : bubbles) {
+                        TextView rendered = addBubble(bubble[0], bubble[1], "1".equals(bubble[2]));
+                        if ("1".equals(bubble[2])) lastUserPromptBubble = rendered;
+                    }
                     if (bubbles.isEmpty()) addBubble("HIRA AI", "This conversation is empty. Send a message to begin.", false);
                     scrollToBottom();
                 });
@@ -593,8 +618,8 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void saveCloudMessage(String role, String content, String model) throws Exception {
-        if (!signedIn) return;
+    private JSONObject saveCloudMessage(String role, String content, String model) throws Exception {
+        if (!signedIn) return new JSONObject();
         if (cloudConversationId == null || cloudConversationId.isEmpty()) {
             JSONObject created = requestJson("/api/conversations", "POST", new JSONObject().put("title", makeConversationTitle(content)));
             JSONObject conversation = created.optJSONObject("conversation");
@@ -603,7 +628,7 @@ public class MainActivity extends Activity {
         }
         JSONObject payload = new JSONObject().put("role", role).put("content", content);
         if (model != null && !model.isEmpty()) payload.put("model", model);
-        requestJson("/api/conversations/" + cloudConversationId + "/messages", "POST", payload);
+        return requestJson("/api/conversations/" + cloudConversationId + "/messages", "POST", payload);
     }
 
     private String makeConversationTitle(String content) {
@@ -634,8 +659,10 @@ public class MainActivity extends Activity {
         }
 
         clearRetryButton();
+        clearEditPromptButton();
         pendingUserMessageSavedToCloud = false;
-        addBubble("YOU", text.isEmpty() ? "[Image attachment]" : text, true);
+        lastUserMessageId = null;
+        lastUserPromptBubble = addBubble("YOU", text.isEmpty() ? "[Image attachment]" : text, true);
         messageInput.setText("");
         appendHistory("user", text.isEmpty() ? "Please analyze the attached image(s)." : text);
         generationCancelled = false;
@@ -668,6 +695,7 @@ public class MainActivity extends Activity {
                     selectedImageAttachments.clear();
                     renderImageStatus();
                     pendingUserMessageSavedToCloud = false;
+                    showEditPromptButton();
                 } else {
                     showRetryButton(waiting);
                 }
@@ -704,6 +732,163 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void showEditPromptButton() {
+        clearEditPromptButton();
+        if (lastUserPromptBubble == null) return;
+        editPromptButton = new Button(this);
+        editPromptButton.setText("Edit last prompt");
+        editPromptButton.setOnClickListener(view -> editLastPrompt());
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        params.gravity = android.view.Gravity.END;
+        params.bottomMargin = dp(12);
+        messageList.addView(editPromptButton, params);
+        scrollToBottom();
+    }
+
+    private void clearEditPromptButton() {
+        if (editPromptButton != null) {
+            messageList.removeView(editPromptButton);
+            editPromptButton = null;
+        }
+    }
+
+    private void editLastPrompt() {
+        if (conversationBusy || generating || lastUserPromptBubble == null) return;
+        String current = lastUserPromptBubble.getText().toString();
+        int separator = current.indexOf("\\n");
+        if (separator >= 0) current = current.substring(separator + 1);
+        if (current.equals("[Image attachment]")) {
+            Toast.makeText(this, "Image prompts cannot be edited yet. Send a new message instead.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        EditText editor = new EditText(this);
+        editor.setText(current);
+        editor.setSelection(editor.getText().length());
+        editor.setMinLines(2);
+        editor.setMaxLines(8);
+        new AlertDialog.Builder(this)
+                .setTitle("Edit your prompt")
+                .setView(editor)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Update & regenerate", (dialog, which) -> {
+                    String revised = editor.getText().toString().trim();
+                    if (revised.isEmpty()) {
+                        Toast.makeText(this, "Prompt cannot be empty.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    applyEditedPrompt(revised);
+                })
+                .show();
+    }
+
+    private void applyEditedPrompt(String revised) {
+        if (conversationBusy || generating || lastUserPromptBubble == null) return;
+        final String conversationId = cloudConversationId;
+        final String messageId = lastUserMessageId;
+        if (signedIn && conversationId != null && !conversationId.isEmpty() &&
+                (messageId == null || messageId.isEmpty())) {
+            Toast.makeText(this, "The saved message ID is unavailable. Reload this conversation before editing.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        setConversationBusy(true);
+        networkExecutor.execute(() -> {
+            try {
+                if (signedIn && conversationId != null && !conversationId.isEmpty()) {
+                    JSONObject body = new JSONObject().put("content", revised);
+                    requestJson("/api/conversations/" + conversationId + "/messages/" + messageId, "PATCH", body);
+                }
+                runOnUiThread(() -> {
+                    int bubbleIndex = messageList.indexOfChild(lastUserPromptBubble);
+                    if (bubbleIndex < 0) {
+                        setConversationBusy(false);
+                        return;
+                    }
+                    for (int i = messageList.getChildCount() - 1; i > bubbleIndex; i--) {
+                        View child = messageList.getChildAt(i);
+                        messageList.removeViewAt(i);
+                    }
+                    clearRetryButton();
+                    clearEditPromptButton();
+                    lastUserPromptBubble.setText("YOU\\n" + revised);
+                    int userHistoryIndex = -1;
+                    synchronized (history) {
+                        for (int i = history.length() - 1; i >= 0; i--) {
+                            JSONObject item = history.optJSONObject(i);
+                            if (item != null && "user".equals(item.optString("role"))) {
+                                userHistoryIndex = i;
+                                break;
+                            }
+                        }
+                        if (userHistoryIndex >= 0) {
+                            try { history.put(userHistoryIndex, new JSONObject().put("role", "user").put("content", revised)); }
+                            catch (org.json.JSONException ignored) { }
+                            while (history.length() > userHistoryIndex + 1) history.remove(history.length() - 1);
+                        }
+                    }
+                    if (userHistoryIndex < 0) {
+                        setConversationBusy(false);
+                        Toast.makeText(this, "Could not locate the prompt in local chat history.", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    pendingUserMessageSavedToCloud = signedIn && conversationId != null && !conversationId.isEmpty();
+                    TextView waiting = addBubble("HIRA AI", "Regenerating...", false);
+                    setConversationBusy(false);
+                    generateEditedResponse(waiting);
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    setConversationBusy(false);
+                    Toast.makeText(this, "Prompt could not be updated: " + safeMessage(error), Toast.LENGTH_LONG).show();
+                });
+            }
+        });
+    }
+
+    private void generateEditedResponse(TextView waiting) {
+        generationCancelled = false;
+        setGenerating(true);
+        sendButton.setEnabled(true);
+        sendButton.setText("Stop");
+        attachImageButton.setEnabled(false);
+        networkExecutor.execute(() -> {
+            String answer;
+            try {
+                final boolean[] firstChunk = {true};
+                answer = requestReply(delta -> runOnUiThread(() -> {
+                    if (firstChunk[0]) {
+                        waiting.setText("HIRA AI\\n");
+                        firstChunk[0] = false;
+                    }
+                    waiting.append(delta);
+                    scrollToBottom();
+                }));
+            } catch (Exception error) {
+                answer = generationCancelled ? "Generation stopped." : "Error: " + safeMessage(error);
+            }
+            final String result = answer;
+            runOnUiThread(() -> {
+                waiting.setText("HIRA AI\\n" + result);
+                if (!generationCancelled && !result.startsWith("Error:")) {
+                    appendHistory("assistant", result);
+                    pendingUserMessageSavedToCloud = false;
+                    showEditPromptButton();
+                } else {
+                    showRetryButton(waiting);
+                }
+                setGenerating(false);
+                sendButton.setText("Send");
+                generationCancelled = false;
+                refreshInteractionState();
+                if (!cloudSaveWarning.isEmpty() && !result.startsWith("Error:")) {
+                    Toast.makeText(this, cloudSaveWarning, Toast.LENGTH_LONG).show();
+                }
+                messageInput.requestFocus();
+                scrollToBottom();
+            });
+        });
+    }
+
     private void retryLastMessage(TextView waiting) {
         if (conversationBusy || generating || retryButton == null) return;
         clearRetryButton();
@@ -736,6 +921,7 @@ public class MainActivity extends Activity {
                     selectedImageAttachments.clear();
                     renderImageStatus();
                     pendingUserMessageSavedToCloud = false;
+                    showEditPromptButton();
                 } else {
                     showRetryButton(waiting);
                 }
@@ -836,7 +1022,9 @@ public class MainActivity extends Activity {
             JSONObject latestUser = history.optJSONObject(history.length() - 1);
             if (latestUser != null && "user".equals(latestUser.optString("role"))) {
                 try {
-                    saveCloudMessage("user", latestUser.optString("content"), selectedModelId);
+                    JSONObject saved = saveCloudMessage("user", latestUser.optString("content"), selectedModelId);
+                    lastUserMessageId = saved.optJSONObject("message") == null
+                            ? null : saved.optJSONObject("message").optString("id", null);
                     pendingUserMessageSavedToCloud = true;
                     userMessageSaved = true;
                 } catch (Exception error) {
