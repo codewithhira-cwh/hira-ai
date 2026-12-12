@@ -168,7 +168,7 @@ CREATE TRIGGER user_file_collections_touch_updated_at BEFORE UPDATE ON user_file
   FOR EACH ROW EXECUTE FUNCTION hira_ai_touch_updated_at();
 ALTER TABLE user_files ADD COLUMN IF NOT EXISTS collection_id UUID;
 ALTER TABLE user_files ADD COLUMN IF NOT EXISTS tags TEXT[] NOT NULL DEFAULT '{}';
-ALTER TABLE user_files DROP CONSTRAINT IF EXISTS user_files_tags_check, ADD CONSTRAINT user_files_tags_check CHECK (cardinality(tags)<=30 AND array_position(tags,NULL) IS NULL AND NOT EXISTS (SELECT 1 FROM unnest(tags) tag WHERE char_length(btrim(tag)) NOT BETWEEN 1 AND 32));
+ALTER TABLE user_files DROP CONSTRAINT IF EXISTS user_files_tags_check, ADD CONSTRAINT user_files_tags_check CHECK (cardinality(tags)<=30 AND array_position(tags,NULL) IS NULL);
 CREATE INDEX IF NOT EXISTS user_files_tags_gin_idx ON user_files USING GIN(tags);
 ALTER TABLE user_files ADD CONSTRAINT user_files_collection_owner_fk
   FOREIGN KEY (collection_id, user_id) REFERENCES user_file_collections(id, user_id);
