@@ -12,21 +12,40 @@
 main{max-width:900px;margin:8vh auto;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:clamp(20px,4vw,36px)}
 h1{font-size:clamp(22px,4vw,32px);margin:0 0 8px;overflow-wrap:anywhere}.muted{color:var(--muted)}.notice{border:1px solid var(--line);border-radius:10px;padding:12px;margin:18px 0;color:var(--muted)}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.7 ui-monospace,SFMono-Regular,monospace;background:#101114;border:1px solid var(--line);border-radius:12px;padding:18px;max-height:65vh;overflow:auto}
+form{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}input,button{font:inherit;border-radius:10px;padding:12px;border:1px solid var(--line)}input{background:#101114;color:var(--text);flex:1;min-width:180px}button{background:var(--accent);color:#17131f;font-weight:650;cursor:pointer}button:disabled{opacity:.6;cursor:wait}
 </style>
 </head>
-<body><main><p class="muted">HIRA AI · READ-ONLY DOCUMENT SHARE</p><h1 id="title">Loading shared document…</h1><p id="status" class="muted" role="status" aria-live="polite">Verifying secure share link.</p><div id="notice" class="notice" hidden>Anyone with this link can view the extracted text until it expires or the owner revokes access. Do not forward it to people you do not trust.</div><pre id="content" hidden></pre></main>
+<body><main><p class="muted">HIRA AI · READ-ONLY DOCUMENT SHARE</p><h1 id="title">Loading shared document…</h1><p id="status" class="muted" role="status" aria-live="polite">Verifying secure share link.</p><div id="notice" class="notice" hidden>Read-only access. This link may be forwarded, so share it only with people you trust.</div><form id="unlock-form" hidden><input id="share-password" type="password" autocomplete="current-password" minlength="8" maxlength="128" placeholder="Share password" aria-label="Share password" required><button id="unlock-button" type="submit">Unlock document</button></form><pre id="content" hidden></pre></main>
 <script type="module">
 const title=document.querySelector("#title"),status=document.querySelector("#status"),notice=document.querySelector("#notice"),content=document.querySelector("#content");
+const form=document.querySelector("#unlock-form"),passwordInput=document.querySelector("#share-password"),unlockButton=document.querySelector("#unlock-button");
 const token=location.hash.slice(1);
 history.replaceState(null,"",location.pathname);
+function showDocument(documentData){
+ title.textContent=documentData.name;status.textContent="Read-only access · Expires "+new Date(documentData.expiresAt).toLocaleString();
+ notice.hidden=false;form.hidden=true;content.textContent=documentData.text;content.hidden=false;
+}
 if(!/^[A-Za-z0-9_-]{43}$/.test(token)){title.textContent="Share link unavailable";status.textContent="This link is invalid, expired, or revoked.";}
 else{
  try{
   const response=await fetch("/api/shared/"+encodeURIComponent(token),{headers:{Accept:"application/json"},cache:"no-store"});
   const data=await response.json();
   if(!response.ok)throw new Error(data.error||"This share link is unavailable.");
-  title.textContent=data.document.name;status.textContent="Read-only access · Expires "+new Date(data.document.expiresAt).toLocaleString();
-  notice.hidden=false;content.textContent=data.document.text;content.hidden=false;
+  if(data.passwordRequired){
+   title.textContent="Password-protected document";status.textContent="Enter the password provided by the document owner.";
+   form.hidden=false;passwordInput.focus();
+  }else showDocument(data.document);
  }catch(error){title.textContent="Share link unavailable";status.textContent=error.message||"This link is invalid, expired, or revoked.";}
 }
+form.addEventListener("submit",async event=>{
+ event.preventDefault();if(!passwordInput.value)return;
+ unlockButton.disabled=true;unlockButton.textContent="Checking…";status.textContent="Verifying password…";
+ try{
+  const response=await fetch("/api/shared/"+encodeURIComponent(token)+"/unlock",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({password:passwordInput.value}),cache:"no-store"});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||"Could not unlock this document.");
+  passwordInput.value="";showDocument(data.document);
+ }catch(error){status.textContent=error.message||"Incorrect password. Try again.";}
+ finally{unlockButton.disabled=false;unlockButton.textContent="Unlock document";}
+});
 </script></body></html>
