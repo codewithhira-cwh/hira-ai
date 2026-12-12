@@ -9,12 +9,10 @@ HIRA AI is a modular AI workspace. The first milestone is a mobile-friendly chat
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Implemented-107-brightgreen?style=for-the-badge" alt="107 implemented tasks" />
-  <img src="https://img.shields.io/badge/Pending-35-red?style=for-the-badge" alt="35 pending tasks" />
   <a href="docs/roadmap.md"><img src="https://img.shields.io/badge/OPEN-FULL%20ROADMAP-blue?style=for-the-badge" alt="Open full roadmap" /></a>
 </p>
 
-> **Roadmap status:** 107 of 142 checklist items are marked implemented in the repository. This is implementation tracking, not a claim that production deployment, live provider tests, automated test suites, or physical-device verification are complete. See the [full colour-coded roadmap](docs/roadmap.md).
+> **Roadmap status:** The 3D graphic and its progress totals are generated automatically by GitHub Actions from `docs/roadmap.md`. A checked item means its implementation exists in the repository; it does not claim production deployment or end-to-end verification. See the [full colour-coded roadmap](docs/roadmap.md).
 
 
 
