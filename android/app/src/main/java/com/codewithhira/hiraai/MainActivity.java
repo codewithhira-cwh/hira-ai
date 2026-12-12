@@ -48,6 +48,7 @@ import java.util.List;
 import android.util.Base64;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicReference;
 
 public class MainActivity extends Activity {
     private LinearLayout messageList;
@@ -81,6 +82,8 @@ public class MainActivity extends Activity {
     private volatile boolean selectedModelSupportsVision = false;
     private volatile boolean conversationBusy = false;
     private volatile boolean generating = false;
+    private volatile boolean generationCancelled = false;
+    private final AtomicReference<HttpURLConnection> activeStreamConnection = new AtomicReference<>();
     private volatile String cloudSaveWarning = "";
     private volatile boolean sessionCheckFailed = false;
 
@@ -128,7 +131,7 @@ public class MainActivity extends Activity {
         addBubble("HIRA AI", "Welcome! Sign in to use cloud history. Select an available model to start chatting.", false);
         newChatButton.setEnabled(false);
         historyButton.setEnabled(false);
-        sendButton.setOnClickListener(v -> sendMessage());
+        sendButton.setOnClickListener(v -> { if (generating) stopGeneration(); else sendMessage(); });
         attachImageButton.setOnClickListener(v -> openImagePicker());
         accountButton.setOnClickListener(v -> {
             if (signedIn) logout();
@@ -631,10 +634,11 @@ public class MainActivity extends Activity {
         addBubble("YOU", text.isEmpty() ? "[Image attachment]" : text, true);
         messageInput.setText("");
         appendHistory("user", text.isEmpty() ? "Please analyze the attached image(s)." : text);
+        generationCancelled = false;
         setGenerating(true);
-        sendButton.setEnabled(false);
+        sendButton.setEnabled(true);
         attachImageButton.setEnabled(false);
-        sendButton.setText("...");
+        sendButton.setText("Stop");
         TextView waiting = addBubble("HIRA AI", "Thinking…", false);
 
         networkExecutor.execute(() -> {
@@ -650,18 +654,19 @@ public class MainActivity extends Activity {
                     scrollToBottom();
                 }));
             } catch (Exception e) {
-                answer = "Error: " + safeMessage(e);
+                answer = generationCancelled ? "Generation stopped." : "Error: " + safeMessage(e);
             }
             final String result = answer;
             runOnUiThread(() -> {
                 waiting.setText("HIRA AI\n" + result);
-                if (!result.startsWith("Error:")) {
+                if (!generationCancelled && !result.startsWith("Error:")) {
                     appendHistory("assistant", result);
                     selectedImageAttachments.clear();
                     renderImageStatus();
                 }
                 setGenerating(false);
                 sendButton.setText("Send");
+                generationCancelled = false;
                 refreshInteractionState();
                 if (!cloudSaveWarning.isEmpty() && !result.startsWith("Error:")) {
                     Toast.makeText(this, cloudSaveWarning, Toast.LENGTH_LONG).show();
@@ -764,6 +769,7 @@ public class MainActivity extends Activity {
             }
         }
         JSONObject response = requestStreaming("/api/chat/stream", payload, listener);
+        if (generationCancelled) throw new java.io.IOException("Generation stopped.");
         String reply = response.optString("reply", "").trim();
         if (reply.isEmpty()) throw new java.io.IOException("The AI returned an empty response.");
         if (signedIn && userMessageSaved) {
@@ -786,6 +792,8 @@ public class MainActivity extends Activity {
         try {
             URL url = new URL(BuildConfig.API_BASE_URL.replaceAll("/+$", "") + path);
             connection = (HttpURLConnection) url.openConnection();
+            activeStreamConnection.set(connection);
+            if (generationCancelled) throw new java.io.IOException("Generation stopped.");
             connection.setRequestMethod("POST");
             connection.setConnectTimeout(15000);
             connection.setReadTimeout(120000);
@@ -817,6 +825,7 @@ public class MainActivity extends Activity {
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
                 String line;
                 while ((line = reader.readLine()) != null) {
+                    if (generationCancelled) throw new java.io.IOException("Generation stopped.");
                     if (line.trim().isEmpty()) continue;
                     JSONObject event = new JSONObject(line);
                     if (event.has("delta")) {
@@ -830,8 +839,20 @@ public class MainActivity extends Activity {
             if (completed == null) throw new java.io.IOException("The AI stream ended before completion.");
             return completed;
         } finally {
-            if (connection != null) connection.disconnect();
+            if (connection != null) {
+                activeStreamConnection.compareAndSet(connection, null);
+                connection.disconnect();
+            }
         }
+    }
+
+    private void stopGeneration() {
+        if (!generating) return;
+        generationCancelled = true;
+        sendButton.setEnabled(false);
+        sendButton.setText("Stopping...");
+        HttpURLConnection connection = activeStreamConnection.get();
+        if (connection != null) connection.disconnect();
     }
 
     private JSONObject requestJson(String path, String method, JSONObject payload) throws Exception {
