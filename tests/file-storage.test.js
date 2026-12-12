@@ -26,7 +26,7 @@ test("file validator rejects unsupported types and oversized uploads", () => {
 });
 
 test("original filenames are reduced to safe display names", () => {
-  assert.equal(safeOriginalName("../../private\notes?.txt"), "notes_.txt");
+  assert.equal(safeOriginalName("../../private\\notes?.txt"), "notes_.txt");
   assert.equal(safeOriginalName(""), "uploaded-file");
 });
 
