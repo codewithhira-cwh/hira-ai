@@ -579,14 +579,55 @@ public class MainActivity extends Activity {
             String conversationId = item.optString("id", "");
             String title = item.optString("title", "this conversation");
             new AlertDialog.Builder(this)
-                    .setTitle("Delete conversation?")
-                    .setMessage("Delete \"" + title + "\" and its saved messages?")
+                    .setTitle(title)
+                    .setItems(new String[]{"Rename", "Delete"}, (menu, choice) -> {
+                        if (choice == 0) renameCloudConversation(conversationId, title);
+                        else new AlertDialog.Builder(this)
+                                .setTitle("Delete conversation?")
+                                .setMessage("Delete \"" + title + "\" and its saved messages?")
+                                .setNegativeButton("Cancel", null)
+                                .setPositiveButton("Delete", (confirm, which) -> deleteCloudConversation(conversationId))
+                                .show();
+                    })
                     .setNegativeButton("Cancel", null)
-                    .setPositiveButton("Delete", (confirm, which) -> deleteCloudConversation(conversationId))
                     .show();
             return true;
         }));
         dialog.show();
+    }
+
+    private void renameCloudConversation(String conversationId, String currentTitle) {
+        if (conversationId == null || conversationId.isEmpty() || conversationBusy || generating) return;
+        EditText titleInput = new EditText(this);
+        titleInput.setSingleLine(true);
+        titleInput.setText(currentTitle);
+        titleInput.setSelection(titleInput.getText().length());
+        titleInput.setHint("Conversation title");
+        new AlertDialog.Builder(this)
+                .setTitle("Rename conversation")
+                .setView(titleInput)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Save", (dialog, which) -> {
+                    String newTitle = titleInput.getText().toString().trim();
+                    if (newTitle.isEmpty() || newTitle.length() > 160) {
+                        Toast.makeText(this, "Title must be between 1 and 160 characters.", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    setConversationBusy(true);
+                    networkExecutor.execute(() -> {
+                        try {
+                            requestJson("/api/conversations/" + conversationId, "PATCH",
+                                    new JSONObject().put("title", newTitle));
+                            runOnUiThread(() -> Toast.makeText(this, "Conversation renamed.", Toast.LENGTH_SHORT).show());
+                            loadCloudConversations(true);
+                        } catch (Exception error) {
+                            runOnUiThread(() -> Toast.makeText(this, "Rename failed: " + safeMessage(error), Toast.LENGTH_LONG).show());
+                        } finally {
+                            setConversationBusy(false);
+                        }
+                    });
+                })
+                .show();
     }
 
     private void deleteCloudConversation(String conversationId) {
