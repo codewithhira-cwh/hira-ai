@@ -1,5 +1,7 @@
 import { Router } from "express";
-import { randomUUID, randomBytes, createHash } from "node:crypto";
+import { randomUUID, randomBytes, createHash, scrypt as scryptCallback } from "node:crypto";
+import { promisify } from "node:util";
+const scrypt=promisify(scryptCallback);
 import { createUserFile, addUserFileVersion, listUserFileVersions, restoreUserFileVersion, listUserFiles, browseUserFiles, getUserFile, renameUserFile, deleteUserFiles, listUserFileCollections, listUserFileTags, updateUserFileTags, createUserFileShare, listUserFileShares, revokeUserFileShare, createUserFileCollection, renameUserFileCollection, deleteUserFileCollection, assignUserFileCollection, getUserFileTextPreview, getUserFileVersionTextPreview, updateUserFileVersionAnnotations, setUserFileVersionPinned, getUserFileVersionComparison, deleteUserFile, saveUserFileExtraction, markUserFileExtractionFailed, getExtractedUserFileForChunking, replaceUserFileChunks, getUserFileChunkSummary } from "../db/repositories.js";
 import { extractDocumentText } from "../services/document-extractor.js";
 import { compareDocumentText } from "../services/document-diff.js";
@@ -315,15 +317,24 @@ router.get("/:fileId/shares",async(req,res)=>{
 router.post("/:fileId/shares",async(req,res)=>{
   if(!UUID.test(req.params.fileId))return res.status(400).json({error:"A valid file ID is required."});
   const hours=req.body?.expiresInHours===undefined?24:req.body.expiresInHours;
+  const password=req.body?.password===undefined?"":req.body.password;
   if(!Number.isInteger(hours)||hours<1||hours>720)return res.status(400).json({error:"Share expiry must be between 1 and 720 hours."});
+  if(typeof password!=="string"||password.length>128||(password&&password.length<8))
+    return res.status(400).json({error:"Share password must be 8–128 characters, or leave it blank."});
   try{
     const token=randomBytes(32).toString("base64url");
     const tokenHash=createHash("sha256").update(token).digest("hex");
-    const share=await createUserFileShare({userId:req.user.id,fileId:req.params.fileId,tokenHash,expiresAt:new Date(Date.now()+hours*60*60*1000)});
+    let passwordHash=null;
+    if(password){
+      const salt=randomBytes(16).toString("base64url");
+      const derived=await scrypt(password,salt,64);
+      passwordHash="scrypt$"+salt+"$"+Buffer.from(derived).toString("base64url");
+    }
+    const share=await createUserFileShare({userId:req.user.id,fileId:req.params.fileId,tokenHash,passwordHash,expiresAt:new Date(Date.now()+hours*60*60*1000)});
     if(!share)return res.status(409).json({error:"Extract the document text before creating a read-only share link."});
     const configuredBase=(process.env.APP_BASE_URL||"").trim().replace(/\/$/,"");
     const base=configuredBase||`${req.protocol}://${req.get("host")}`;
-    return res.status(201).set("Cache-Control","no-store").json({ok:true,share:{...share,url:`${base}/share.html#${token}`}});
+    return res.status(201).set("Cache-Control","no-store").json({ok:true,share:{...share,password_protected:Boolean(password),url:`${base}/share.html#${token}`}});
   }catch(error){
     if(error instanceof TypeError)return res.status(400).json({error:error.message});
     console.error("[HIRA AI share create]",error.message);
