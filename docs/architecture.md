@@ -209,3 +209,12 @@ Migration 016 adds `user_file_shares`, with a SHA-256 token hash, owner/file com
 - Public viewers receive only a password-required indicator until they successfully unlock the share. The unlock endpoint verifies with a timing-safe comparison and returns the extracted text only after verification.
 - Password attempts are throttled per share token and client IP, with a bounded in-memory tracker and a Retry-After response. Share expiry and revocation continue to apply to both protected and unprotected links.
 - Migration 017 adds the optional password hash column. Password-protected links are still read-only and expose extracted text only, never the original uploaded file or storage key.
+
+
+## Granular document share permissions
+
+- Every share link has an explicit access level: text_view (read-only extracted text) or metadata_only (no document text is returned).
+- Owners independently choose whether the recipient can see the original filename. The public response omits the filename entirely when this permission is disabled.
+- Password protection, expiry, and revocation apply regardless of access level. Public unlock returns only the fields allowed by the stored permission settings.
+- The original uploaded file, storage key, account identifiers, and private metadata are never exposed by public share endpoints. These permissions constrain the API response; they are not DRM and cannot prevent a recipient from copying text they are authorized to view.
+- Migration 018 adds access_level and show_filename with conservative defaults for existing shares.
