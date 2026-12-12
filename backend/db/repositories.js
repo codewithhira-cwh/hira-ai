@@ -880,6 +880,59 @@ export async function updateUserFileTags({userId,fileId,tags}) {
   return result.rows[0]||null;
 }
 
+export async function createUserFileShare({userId,fileId,tokenHash,expiresAt}) {
+  const db=requireDatabase();
+  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if(!userId||!uuid.test(fileId||"")||typeof tokenHash!=="string"||!/^[a-f0-9]{64}$/.test(tokenHash))
+    throw new TypeError("Valid document and share token metadata are required.");
+  const expiry=new Date(expiresAt);
+  if(Number.isNaN(expiry.getTime())||expiry<=new Date()||expiry>new Date(Date.now()+30*24*60*60*1000))
+    throw new TypeError("Share expiry must be within the next 30 days.");
+  const result=await db.query(
+    `INSERT INTO user_file_shares(id,user_id,file_id,token_hash,expires_at)
+     SELECT $1,$2,f.id,$4,$5 FROM user_files f
+     WHERE f.id=$3 AND f.user_id=$2 AND f.extraction_status='completed' AND f.extracted_text IS NOT NULL
+     RETURNING id,file_id,expires_at,created_at`,
+    [randomUUID(),userId,fileId,tokenHash,expiry.toISOString()]
+  );
+  return result.rows[0]||null;
+}
+export async function listUserFileShares({userId,fileId}) {
+  const db=requireDatabase();
+  const result=await db.query(
+    `SELECT id,file_id,expires_at,revoked_at,created_at,
+       (revoked_at IS NULL AND expires_at>NOW()) AS active
+     FROM user_file_shares WHERE user_id=$1 AND file_id=$2
+     ORDER BY created_at DESC LIMIT 100`,
+    [userId,fileId]
+  );
+  return result.rows;
+}
+export async function revokeUserFileShare({userId,fileId,shareId}) {
+  const db=requireDatabase();
+  const result=await db.query(
+    `UPDATE user_file_shares SET revoked_at=NOW()
+     WHERE id=$1 AND file_id=$2 AND user_id=$3 AND revoked_at IS NULL
+     RETURNING id,file_id,revoked_at`,
+    [shareId,fileId,userId]
+  );
+  return result.rows[0]||null;
+}
+export async function getPublicUserFileShare({tokenHash}) {
+  const db=requireDatabase();
+  if(typeof tokenHash!=="string"||!/^[a-f0-9]{64}$/.test(tokenHash))return null;
+  const result=await db.query(
+    `SELECT f.original_name,f.mime_type,f.extracted_text,s.expires_at
+     FROM user_file_shares s JOIN user_files f
+       ON f.id=s.file_id AND f.user_id=s.user_id
+     WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>NOW()
+       AND f.extraction_status='completed' AND f.extracted_text IS NOT NULL
+     LIMIT 1`,
+    [tokenHash]
+  );
+  return result.rows[0]||null;
+}
+
 export async function getUserFileTextPreview({ userId, fileId, offset = 0, limit = 12000 }) {
   const db = requireDatabase();
   if (!userId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(fileId || "") ||
