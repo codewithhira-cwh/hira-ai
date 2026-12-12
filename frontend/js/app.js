@@ -720,6 +720,15 @@ function addSourceCards(article, sources) {
   if (section.children.length > 1) article.append(section);
 }
 
+function addProviderMetadata(article, metadata) {
+  if (!metadata || typeof metadata.providerId !== "string" || typeof metadata.model !== "string") return;
+  const label = document.createElement("small");
+  label.className = "provider-metadata";
+  label.textContent = "Provider: " + metadata.providerId + " · Model: " + metadata.model;
+  label.setAttribute("aria-label", "Actual AI provider and model used");
+  article.append(label);
+}
+
 function addMessage(role, content) {
   const article = document.createElement("article");
   article.className = `message ${role === "user" ? "user-message" : "assistant-message"}`;
@@ -1035,6 +1044,7 @@ async function sendMessage(content, { retry = false } = {}) {
   const answer = addMessage("assistant", "");
   let received = "";
   let responseSources = [];
+  let responseMetadata = null;
   try {
     const response = await fetch("/api/chat/stream", {
       method: "POST",
@@ -1068,6 +1078,7 @@ async function sendMessage(content, { retry = false } = {}) {
         const data = JSON.parse(line);
         if (data.error) throw new Error(data.error);
         if (Array.isArray(data.sources)) responseSources = data.sources;
+        if (data.done === true) responseMetadata = data;
         if (data.delta) {
           received += data.delta;
           answer.querySelector(".message-content").textContent = received;
@@ -1081,11 +1092,13 @@ async function sendMessage(content, { retry = false } = {}) {
       const data = JSON.parse(buffer);
       if (data.error) throw new Error(data.error);
       if (Array.isArray(data.sources)) responseSources = data.sources;
+      if (data.done === true) responseMetadata = data;
       if (data.delta) received += data.delta;
     }
     if (received) renderMarkdown(answer.querySelector(".message-content"), received);
     else answer.querySelector(".message-content").textContent = "Generation stopped.";
     addSourceCards(answer, responseSources);
+    addProviderMetadata(answer, responseMetadata);
     if (received.trim()) {
       history.push({ role: "assistant", content: received.trim() });
       if (signedInUser) {
