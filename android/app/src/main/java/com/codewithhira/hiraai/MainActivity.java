@@ -682,11 +682,13 @@ public class MainActivity extends Activity {
             for (JSONObject image : selectedImageAttachments) images.put(new JSONObject(image.toString()));
             payload.put("imageAttachments", images);
         }
+        boolean userMessageSaved = false;
         if (signedIn && history.length() > 0) {
             JSONObject latestUser = history.optJSONObject(history.length() - 1);
             if (latestUser != null && "user".equals(latestUser.optString("role"))) {
                 try {
                     saveCloudMessage("user", latestUser.optString("content"), selectedModelId);
+                    userMessageSaved = true;
                 } catch (Exception error) {
                     cloudSaveWarning = "AI reply can still be generated, but cloud history could not save the user message: " + safeMessage(error);
                 }
@@ -695,13 +697,16 @@ public class MainActivity extends Activity {
         JSONObject response = requestJson("/api/chat", "POST", payload);
         String reply = response.optString("reply", "").trim();
         if (reply.isEmpty()) throw new java.io.IOException("The AI returned an empty response.");
-        if (signedIn) {
+        if (signedIn && userMessageSaved) {
             try {
                 saveCloudMessage("assistant", reply, response.optString("model", selectedModelId));
             } catch (Exception error) {
                 String warning = "AI reply generated, but cloud history could not save the assistant message: " + safeMessage(error);
                 cloudSaveWarning = cloudSaveWarning.isEmpty() ? warning : cloudSaveWarning + " " + warning;
             }
+        } else if (signedIn && !userMessageSaved) {
+            String warning = "The AI reply is available here, but it was not added to cloud history because the user message was not saved.";
+            cloudSaveWarning = cloudSaveWarning.isEmpty() ? warning : cloudSaveWarning + " " + warning;
         }
         return reply;
     }
