@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { createHash, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
-import { getPublicUserFileShare } from "../db/repositories.js";
+import { getPublicUserFileShare, recordPublicUserFileShareAccess } from "../db/repositories.js";
 
 const router=Router();
 const scrypt=promisify(scryptCallback);
@@ -30,6 +30,11 @@ function documentPayload(share){
   }
   return {ok:true,document};
 }
+async function recordAccess(token){
+  if(!TOKEN.test(token||""))return null;
+  const tokenHash=createHash("sha256").update(token).digest("hex");
+  return recordPublicUserFileShareAccess({tokenHash});
+}
 async function findShare(token){
   if(!TOKEN.test(token||""))return null;
   const tokenHash=createHash("sha256").update(token).digest("hex");
@@ -40,6 +45,8 @@ router.get("/:token",async(req,res)=>{
     const share=await findShare(req.params.token);
     if(!share)return publicHeaders(res).status(404).json({error:"This share link is invalid, expired, or revoked."});
     if(share.password_hash)return publicHeaders(res).json({ok:true,passwordRequired:true,accessLevel:share.access_level});
+    const access=await recordAccess(req.params.token);
+    if(!access)return publicHeaders(res).status(404).json({error:"This share link is invalid, expired, or revoked."});
     return publicHeaders(res).json(documentPayload(share));
   }catch(error){
     console.error("[HIRA AI public share]",error.message);
@@ -64,6 +71,8 @@ router.post("/:token/unlock",async(req,res)=>{
     const actual=Buffer.from(await scrypt(password,parts[1],expected.length));
     if(expected.length!==actual.length||!timingSafeEqual(expected,actual))
       return publicHeaders(res).status(401).json({error:"Incorrect share password."});
+    const access=await recordAccess(token);
+    if(!access)return publicHeaders(res).status(404).json({error:"This share link is invalid, expired, or revoked."});
     attempts.delete(attemptKey);
     return publicHeaders(res).json(documentPayload(share));
   }catch(error){
