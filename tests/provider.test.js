@@ -421,3 +421,30 @@ test("OpenAI-compatible provider receives validated multimodal image content as 
     }
   });
 });
+
+
+test("provider model catalog exposes explicit vision capability and defaults to text-only", async () => {
+  const previous = process.env.AI_PROVIDERS_JSON;
+  const previousKey = process.env.VISION_TEST_KEY;
+  try {
+    process.env.VISION_TEST_KEY = "test-secret";
+    process.env.AI_PROVIDERS_JSON = JSON.stringify([{
+      id: "vision-provider", name: "Vision Provider", protocol: "openai-compatible",
+      baseUrl: "https://vision.example/v1", apiKeyEnv: "VISION_TEST_KEY",
+      models: [
+        { id: "vision-model", name: "Vision model", vision: true },
+        { id: "text-model", name: "Text model" }
+      ]
+    }]);
+    const { getAvailableModels } = await import("../backend/services/ai-provider.js");
+    const [provider] = getAvailableModels();
+    assert.equal(provider.models[0].visionSupported, true);
+    assert.equal(provider.models[1].visionSupported, false);
+    assert.equal(JSON.stringify(provider).includes("test-secret"), false);
+  } finally {
+    if (previous === undefined) delete process.env.AI_PROVIDERS_JSON;
+    else process.env.AI_PROVIDERS_JSON = previous;
+    if (previousKey === undefined) delete process.env.VISION_TEST_KEY;
+    else process.env.VISION_TEST_KEY = previousKey;
+  }
+});
