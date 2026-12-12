@@ -154,3 +154,4 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [x] Add per-link text-view or metadata-only access and independent filename visibility controls (migration 018; tests pending).
 
 - [x] Track successful public document-share opens and last access without collecting visitor identity (migration 019; owner UI analytics).
+- [x] Add owner-scoped bulk revocation for all active share links belonging to one document, with confirmation in the file manager.
