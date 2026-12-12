@@ -8,6 +8,7 @@ const collectionNameInput=document.querySelector("#collection-name");
 const collectionList=document.querySelector("#collection-list");
 const fileSearch=document.querySelector("#file-search");
 const collectionFilter=document.querySelector("#file-collection-filter");
+const tagFilter=document.querySelector("#file-tag-filter");
 let allFiles=[];
 let collections=[];
 let nextFileCursor=null;
@@ -45,6 +46,14 @@ async function loadCollections(){
   item.append(name,rename,remove);collectionList?.append(item);
  }
 }
+async function loadTagOptions(){
+ const data=await fileRequest("/api/files/tags");const tags=data.tags||[];
+ if(!tagFilter)return;
+ const selected=tagFilter.value;tagFilter.replaceChildren();
+ const all=document.createElement("option");all.value="";all.textContent="All tags";tagFilter.append(all);
+ for(const tag of tags){const option=document.createElement("option");option.value=tag;option.textContent=tag;tagFilter.append(option);}
+ tagFilter.value=tags.includes(selected)?selected:"";
+}
 collectionForm?.addEventListener("submit",async event=>{
  event.preventDefault();if(!collectionNameInput?.value.trim()||!collectionForm.reportValidity())return;
  const submit=collectionForm.querySelector('button[type="submit"]');submit.disabled=true;
@@ -72,9 +81,9 @@ async function loadFiles({append=false}={}){
  filePageLoading=true;
  if(!append){nextFileCursor=null;allFiles=[];list.replaceChildren();selectedFileIds.clear();}
  try{
-  const params=new URLSearchParams({q:(fileSearch?.value||"").trim(),collection:collectionFilter?.value||"all",limit:"50"});
+  const params=new URLSearchParams({q:(fileSearch?.value||"").trim(),collection:collectionFilter?.value||"all",tag:tagFilter?.value||"",limit:"50"});
   if(append&&nextFileCursor)params.set("cursor",nextFileCursor);
-  const [data]=await Promise.all([fileRequest("/api/files/browse?"+params.toString()),loadCollections()]);
+  const [data]=await Promise.all([fileRequest("/api/files/browse?"+params.toString()),loadCollections(),loadTagOptions()]);
   allFiles=append?[...allFiles,...(data.files||[])]:data.files||[];
   nextFileCursor=data.nextCursor||null;
   renderFiles();
@@ -118,6 +127,10 @@ function renderFiles(){
    selectBox.addEventListener("change",()=>{if(selectBox.checked)selectedFileIds.add(file.id);else selectedFileIds.delete(file.id);updateSelection();});
    const details=document.createElement("div");const name=document.createElement("b");name.textContent=file.original_name;
    const meta=document.createElement("small");meta.textContent=formatSize(Number(file.file_size))+" · "+new Date(file.created_at).toLocaleDateString();details.append(name,meta);
+   const tagDisplay=document.createElement("div");tagDisplay.className="file-tag-list";
+   for(const tag of (file.tags||[])){const chip=document.createElement("span");chip.className="file-tag-chip";chip.textContent=tag;tagDisplay.append(chip);}
+   if((file.tags||[]).length)details.append(tagDisplay);
+
    const actions=document.createElement("div");actions.className="file-actions";
    const collectionSelect=document.createElement("select");collectionSelect.className="file-collection-select";collectionSelect.setAttribute("aria-label","Collection for "+file.original_name);
    const unsorted=document.createElement("option");unsorted.value="";unsorted.textContent="Unsorted";collectionSelect.append(unsorted);
@@ -127,6 +140,20 @@ function renderFiles(){
 
    const extract=document.createElement("button");extract.type="button";extract.className="file-extract";extract.textContent=file.extraction_status==="completed"?"Re-extract text":"Extract text";
    const renameFileButton=document.createElement("button");renameFileButton.type="button";renameFileButton.className="file-rename";renameFileButton.textContent="Rename";
+   const editTagsButton=document.createElement("button");editTagsButton.type="button";editTagsButton.className="file-edit-tags";editTagsButton.textContent="Edit tags";
+   editTagsButton.addEventListener("click",async()=>{
+    const current=(file.tags||[]).join(", ");
+    const raw=window.prompt("Document tags, comma-separated (up to 30; each up to 32 characters):",current);
+    if(raw===null)return;
+    const tags=raw.split(",").map(tag=>tag.trim().toLowerCase()).filter(Boolean);
+    editTagsButton.disabled=true;editTagsButton.textContent="Saving…";
+    try{
+     await fileRequest("/api/files/"+encodeURIComponent(file.id)+"/tags",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({tags})});
+     message.textContent="Document tags saved.";await loadFiles();
+    }catch(error){message.textContent=error.message||"Document tags could not be saved.";}
+    finally{editTagsButton.disabled=false;editTagsButton.textContent="Edit tags";}
+   });
+
    const remove=document.createElement("button");remove.type="button";remove.className="file-delete";remove.textContent="Delete";
    const versionsButton=document.createElement("button");versionsButton.type="button";versionsButton.className="file-versions";versionsButton.textContent="Versions";
    const newVersionButton=document.createElement("button");newVersionButton.type="button";newVersionButton.className="file-new-version";newVersionButton.textContent="Upload new version";
@@ -297,7 +324,7 @@ function renderFiles(){
     }catch(error){message.textContent=error.message||"Text extraction failed.";extract.textContent="Retry extraction";}
     finally{extract.disabled=false;}
    });
-   actions.append(collectionSelect,extract);if(chunkButton)actions.append(chunkButton);actions.append(versionsButton,newVersionButton,renameFileButton,remove);item.append(selectBox,details,actions);list.append(item);updateSelection();
+   actions.append(collectionSelect,editTagsButton,extract);if(chunkButton)actions.append(chunkButton);actions.append(versionsButton,newVersionButton,renameFileButton,remove);item.append(selectBox,details,actions);list.append(item);updateSelection();
   }
  if(nextFileCursor){
   const more=document.createElement("button");more.type="button";more.className="file-load-more";more.textContent="Load more files";
@@ -307,6 +334,7 @@ function renderFiles(){
 let fileSearchDebounce=null;
 fileSearch?.addEventListener("input",()=>{clearTimeout(fileSearchDebounce);fileSearchDebounce=setTimeout(()=>loadFiles(),250);});
 collectionFilter?.addEventListener("change",()=>loadFiles());
+tagFilter?.addEventListener("change",()=>loadFiles());
 form?.addEventListener("submit",async event=>{
  event.preventDefault();if(!input.files?.length||!form.reportValidity())return;
  button.disabled=true;message.textContent="Uploading securely…";
