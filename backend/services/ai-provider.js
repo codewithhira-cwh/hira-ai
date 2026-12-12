@@ -188,7 +188,7 @@ function providerRequest(config, messages, stream = false) {
         system: systemPrompt,
         messages: conversationMessages.map(({ role, content }) => ({
           role: role === "assistant" ? "assistant" : "user",
-          content: partsFor(content).map((part) => part.type === "image"
+          content: typeof content === "string" ? content : partsFor(content).map((part) => part.type === "image"
             ? { type: "image", source: { type: "base64", media_type: part.mimeType, data: part.data } }
             : { type: "text", text: part.text })
         }))
@@ -199,7 +199,7 @@ function providerRequest(config, messages, stream = false) {
     url: endpoint,
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
     body: { model, messages: [{ role: "system", content: systemPrompt }, ...conversationMessages.map(({ role, content }) => ({
-      role, content: partsFor(content).map((part) => part.type === "image"
+      role, content: typeof content === "string" ? content : partsFor(content).map((part) => part.type === "image"
         ? { type: "image_url", image_url: { url: "data:" + part.mimeType + ";base64," + part.data } }
         : { type: "text", text: part.text })
     }))], temperature: 0.7, stream }
