@@ -333,3 +333,9 @@ body[data-theme="light"] .source-card{background:#fff;border-color:#00000020}
 .file-version-row .file-version-note{flex-basis:100%;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
 .file-version-annotate{border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--text);padding:5px 8px;font-size:11px}
 .file-version-annotate:disabled{opacity:.5;cursor:wait}
+
+/* Pinned versions are visually identifiable and sorted first by the API. */
+.file-version-pin{border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--text);padding:5px 9px;font-size:11px}
+.file-version-pin[aria-pressed="true"]{border-color:#c49a35;background:#c49a3515;color:var(--text);font-weight:700}
+.file-version-pin:disabled{opacity:.5;cursor:wait}
+.file-version-row.is-pinned{border-left:3px solid #c49a35;padding-left:9px}
