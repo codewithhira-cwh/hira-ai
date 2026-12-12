@@ -380,25 +380,14 @@ public class MainActivity extends Activity {
         }
         if (conversationBusy || generating) return;
         setConversationBusy(true);
-        networkExecutor.execute(() -> {
-            try {
-                JSONObject response = requestJson("/api/conversations", "POST", new JSONObject().put("title", "New conversation"));
-                JSONObject conversation = response.optJSONObject("conversation");
-                if (conversation == null || conversation.optString("id", "").isEmpty()) throw new java.io.IOException("Server did not return the new conversation.");
-                final String createdConversationId = conversation.optString("id");
-                runOnUiThread(() -> {
-                    cloudConversationId = createdConversationId;
-                    synchronized (history) { while (history.length() > 0) history.remove(0); }
-                    messageList.removeAllViews();
-                    addBubble("HIRA AI", "New cloud conversation created.", false);
-                    Toast.makeText(this, "New chat ready.", Toast.LENGTH_SHORT).show();
-                });
-                loadCloudConversations(false);
-            } catch (Exception error) {
-                runOnUiThread(() -> Toast.makeText(this, safeMessage(error), Toast.LENGTH_LONG).show());
-            } finally {
-                setConversationBusy(false);
-            }
+        runOnUiThread(() -> {
+            cloudConversationId = null;
+            synchronized (history) { while (history.length() > 0) history.remove(0); }
+            messageList.removeAllViews();
+            selectedImageAttachments.clear();
+            renderImageStatus();
+            addBubble("HIRA AI", "New chat ready. Your conversation will be saved when you send the first message.", false);
+            setConversationBusy(false);
         });
     }
 
