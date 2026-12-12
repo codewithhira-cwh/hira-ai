@@ -640,7 +640,15 @@ public class MainActivity extends Activity {
         networkExecutor.execute(() -> {
             String answer;
             try {
-                answer = requestReply();
+                final boolean[] firstChunk = {true};
+                answer = requestReply(delta -> runOnUiThread(() -> {
+                    if (firstChunk[0]) {
+                        waiting.setText("HIRA AI\n");
+                        firstChunk[0] = false;
+                    }
+                    waiting.append(delta);
+                    scrollToBottom();
+                }));
             } catch (Exception e) {
                 answer = "Error: " + safeMessage(e);
             }
@@ -730,7 +738,11 @@ public class MainActivity extends Activity {
         imageStatus.setVisibility(selectedImageAttachments.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
-    private String requestReply() throws Exception {
+    private interface StreamListener {
+        void onDelta(String delta);
+    }
+
+    private String requestReply(StreamListener listener) throws Exception {
         cloudSaveWarning = "";
         JSONObject payload = new JSONObject().put("messages", history)
                 .put("providerId", selectedProviderId).put("model", selectedModelId);
@@ -751,7 +763,7 @@ public class MainActivity extends Activity {
                 }
             }
         }
-        JSONObject response = requestJson("/api/chat", "POST", payload);
+        JSONObject response = requestStreaming("/api/chat/stream", payload, listener);
         String reply = response.optString("reply", "").trim();
         if (reply.isEmpty()) throw new java.io.IOException("The AI returned an empty response.");
         if (signedIn && userMessageSaved) {
@@ -766,6 +778,60 @@ public class MainActivity extends Activity {
             cloudSaveWarning = cloudSaveWarning.isEmpty() ? warning : cloudSaveWarning + " " + warning;
         }
         return reply;
+    }
+
+    private JSONObject requestStreaming(String path, JSONObject payload, StreamListener listener) throws Exception {
+        if (BuildConfig.API_BASE_URL.trim().isEmpty()) throw new java.io.IOException("Backend URL is not configured yet.");
+        HttpURLConnection connection = null;
+        try {
+            URL url = new URL(BuildConfig.API_BASE_URL.replaceAll("/+$", "") + path);
+            connection = (HttpURLConnection) url.openConnection();
+            connection.setRequestMethod("POST");
+            connection.setConnectTimeout(15000);
+            connection.setReadTimeout(120000);
+            connection.setRequestProperty("Accept", "application/x-ndjson");
+            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+            connection.setDoOutput(true);
+            try (OutputStream output = connection.getOutputStream()) {
+                output.write(payload.toString().getBytes(StandardCharsets.UTF_8));
+            }
+            int status = connection.getResponseCode();
+            captureSessionCookie(connection, url);
+            InputStream stream = status >= 200 && status < 300 ? connection.getInputStream() : connection.getErrorStream();
+            if (stream == null) {
+                if (status < 200 || status >= 300) throw new ApiException(status, "Server returned HTTP " + status + ".");
+                throw new java.io.IOException("Server returned an empty streaming response.");
+            }
+            if (status < 200 || status >= 300) {
+                StringBuilder errorText = new StringBuilder();
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) errorText.append(line);
+                }
+                String message = "Server returned HTTP " + status + ".";
+                try { message = new JSONObject(errorText.toString()).optString("error", message); }
+                catch (org.json.JSONException ignored) { }
+                throw new ApiException(status, message);
+            }
+            JSONObject completed = null;
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    if (line.trim().isEmpty()) continue;
+                    JSONObject event = new JSONObject(line);
+                    if (event.has("delta")) {
+                        String delta = event.optString("delta", "");
+                        if (!delta.isEmpty() && listener != null) listener.onDelta(delta);
+                    }
+                    if (event.has("error")) throw new java.io.IOException(event.optString("error", "Streaming request failed."));
+                    if (event.optBoolean("done", false)) completed = event;
+                }
+            }
+            if (completed == null) throw new java.io.IOException("The AI stream ended before completion.");
+            return completed;
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
     }
 
     private JSONObject requestJson(String path, String method, JSONObject payload) throws Exception {
