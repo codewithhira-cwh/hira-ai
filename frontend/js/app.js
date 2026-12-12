@@ -1121,16 +1121,22 @@ async function sendMessage(content, { retry = false } = {}) {
     addSourceCards(answer, responseSources);
     addProviderMetadata(answer, responseMetadata);
     if (received.trim()) {
+      const assistantHistoryIndex = history.length;
       history.push({ role: "assistant", content: received.trim() });
       if (signedInUser) {
         try {
           const savedMessage = await saveCloudMessage("assistant", received.trim());
-          if (savedMessage) history[history.length - 1].id = savedMessage.id;
+          if (requestId === generationId && savedMessage && history[assistantHistoryIndex]?.content === received.trim()) {
+            history[assistantHistoryIndex].id = savedMessage.id;
+          }
         }
-        catch { chatNote.textContent = "AI reply is ready, but cloud history could not save it."; }
+        catch {
+          if (requestId === generationId) chatNote.textContent = "AI reply is ready, but cloud history could not save it.";
+        }
       } else {
         persistCurrentConversation();
       }
+      if (requestId !== generationId) return;
       addAssistantActions(answer, lastUserPrompt || content);
       selectedChatImages.forEach((image) => URL.revokeObjectURL(image.previewUrl)); selectedChatImages = []; renderSelectedChatImages();
     } else {
@@ -1143,16 +1149,22 @@ async function sendMessage(content, { retry = false } = {}) {
       else answer.querySelector(".message-content").textContent = "Generation stopped.";
       addSourceCards(answer, responseSources);
       if (received.trim()) {
+        const assistantHistoryIndex = history.length;
         history.push({ role: "assistant", content: received.trim() });
         if (signedInUser) {
           try {
             const savedMessage = await saveCloudMessage("assistant", received.trim());
-            if (savedMessage) history[history.length - 1].id = savedMessage.id;
+            if (requestId === generationId && savedMessage && history[assistantHistoryIndex]?.content === received.trim()) {
+              history[assistantHistoryIndex].id = savedMessage.id;
+            }
           }
-          catch { chatNote.textContent = "AI reply is ready, but cloud history could not save it."; }
+          catch {
+            if (requestId === generationId) chatNote.textContent = "AI reply is ready, but cloud history could not save it.";
+          }
         } else {
           persistCurrentConversation();
         }
+        if (requestId !== generationId) return;
         addAssistantActions(answer, lastUserPrompt || content);
       } else {
         answer.remove();
