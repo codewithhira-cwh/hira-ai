@@ -5,6 +5,6 @@ ALTER TABLE user_files
   DROP CONSTRAINT IF EXISTS user_files_tags_check,
   ADD CONSTRAINT user_files_tags_check CHECK (
     cardinality(tags)<=30 AND
-    array_position(tags,NULL) IS NULL AND
+    array_position(tags,NULL) IS NULL
   );
 CREATE INDEX IF NOT EXISTS user_files_tags_gin_idx ON user_files USING GIN(tags);
