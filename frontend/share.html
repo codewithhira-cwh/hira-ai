@@ -22,8 +22,15 @@ const form=document.querySelector("#unlock-form"),passwordInput=document.querySe
 const token=location.hash.slice(1);
 history.replaceState(null,"",location.pathname);
 function showDocument(documentData){
- title.textContent=documentData.name;status.textContent="Read-only access · Expires "+new Date(documentData.expiresAt).toLocaleString();
- notice.hidden=false;form.hidden=true;content.textContent=documentData.text;content.hidden=false;
+ title.textContent=documentData.name||"Shared document";
+ if(documentData.accessLevel==="metadata_only"){
+  status.textContent="Metadata-only access · No document text is available through this share.";
+  notice.textContent="This link grants metadata-only access. The document contents are not shared.";
+  notice.hidden=false;form.hidden=true;content.hidden=true;return;
+ }
+ status.textContent="Read-only access · Expires "+new Date(documentData.expiresAt).toLocaleString();
+ notice.textContent="Read-only access. This link may be forwarded, so share it only with people you trust.";
+ notice.hidden=false;form.hidden=true;content.textContent=documentData.text||"";content.hidden=false;
 }
 if(!/^[A-Za-z0-9_-]{43}$/.test(token)){title.textContent="Share link unavailable";status.textContent="This link is invalid, expired, or revoked.";}
 else{
@@ -32,7 +39,7 @@ else{
   const data=await response.json();
   if(!response.ok)throw new Error(data.error||"This share link is unavailable.");
   if(data.passwordRequired){
-   title.textContent="Password-protected document";status.textContent="Enter the password provided by the document owner.";
+   title.textContent=data.accessLevel==="metadata_only"?"Protected metadata share":"Password-protected document";status.textContent="Enter the password provided by the document owner.";
    form.hidden=false;passwordInput.focus();
   }else showDocument(data.document);
  }catch(error){title.textContent="Share link unavailable";status.textContent=error.message||"This link is invalid, expired, or revoked.";}
