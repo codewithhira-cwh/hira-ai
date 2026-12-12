@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
-import { createUserFile, addUserFileVersion, listUserFileVersions, restoreUserFileVersion, listUserFiles, browseUserFiles, getUserFile, renameUserFile, deleteUserFiles, listUserFileCollections, createUserFileCollection, renameUserFileCollection, deleteUserFileCollection, assignUserFileCollection, getUserFileTextPreview, getUserFileVersionTextPreview, updateUserFileVersionAnnotations, getUserFileVersionComparison, deleteUserFile, saveUserFileExtraction, markUserFileExtractionFailed, getExtractedUserFileForChunking, replaceUserFileChunks, getUserFileChunkSummary } from "../db/repositories.js";
+import { createUserFile, addUserFileVersion, listUserFileVersions, restoreUserFileVersion, listUserFiles, browseUserFiles, getUserFile, renameUserFile, deleteUserFiles, listUserFileCollections, createUserFileCollection, renameUserFileCollection, deleteUserFileCollection, assignUserFileCollection, getUserFileTextPreview, getUserFileVersionTextPreview, updateUserFileVersionAnnotations, setUserFileVersionPinned, getUserFileVersionComparison, deleteUserFile, saveUserFileExtraction, markUserFileExtractionFailed, getExtractedUserFileForChunking, replaceUserFileChunks, getUserFileChunkSummary } from "../db/repositories.js";
 import { extractDocumentText } from "../services/document-extractor.js";
 import { compareDocumentText } from "../services/document-diff.js";
 import { chunkDocumentText } from "../services/document-chunker.js";
@@ -104,6 +104,21 @@ router.patch("/:fileId/versions/:versionId",async(req,res)=>{
     if(error instanceof TypeError)return res.status(400).json({error:error.message});
     console.error("[HIRA AI version annotations]",error.message);
     return res.status(503).json({error:"Version details could not be saved. Apply database migration 013."});
+  }
+});
+router.patch("/:fileId/versions/:versionId/pin",async(req,res)=>{
+  if(!UUID.test(req.params.fileId)||!UUID.test(req.params.versionId))
+    return res.status(400).json({error:"A valid file and version ID are required."});
+  if(typeof req.body?.isPinned!=="boolean")
+    return res.status(400).json({error:"isPinned must be true or false."});
+  try{
+    const version=await setUserFileVersionPinned({userId:req.user.id,fileId:req.params.fileId,versionId:req.params.versionId,isPinned:req.body.isPinned});
+    if(!version)return res.status(404).json({error:"Document version not found."});
+    return res.set("Cache-Control","no-store").json({ok:true,version});
+  }catch(error){
+    if(error instanceof TypeError)return res.status(400).json({error:error.message});
+    console.error("[HIRA AI version pin]",error.message);
+    return res.status(503).json({error:"Version pin state could not be saved. Apply database migration 014."});
   }
 });
 router.get("/:fileId/versions/compare",async(req,res)=>{
