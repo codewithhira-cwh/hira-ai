@@ -37,6 +37,10 @@ import java.net.URL;
 import java.net.URI;
 import java.net.HttpCookie;
 import java.util.Map;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+import java.util.TimeZone;
 import java.security.KeyStore;
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
@@ -91,6 +95,7 @@ public class MainActivity extends Activity {
     private TextView lastUserPromptBubble;
     private volatile String lastUserMessageId = null;
     private volatile boolean pendingUserMessageSavedToCloud = false;
+    private String lastRenderedDateKey = null;
 
     private static final class ApiException extends java.io.IOException {
         final int statusCode;
@@ -573,7 +578,7 @@ public class MainActivity extends Activity {
                     String content = message.optString("content", "");
                     if (!"user".equals(role) && !"assistant".equals(role)) continue;
                     restored.put(new JSONObject().put("role", role).put("content", content));
-                    bubbles.add(new String[]{"user".equals(role) ? "YOU" : "HIRA AI", content, "user".equals(role) ? "1" : "0"});
+                    bubbles.add(new String[]{"user".equals(role) ? "YOU" : "HIRA AI", content, "user".equals(role) ? "1" : "0", message.optString("created_at", "")});
                 }
                 JSONObject latestUserMessage = null;
                 for (int i = messages.length() - 1; i >= 0; i--) {
@@ -598,6 +603,7 @@ public class MainActivity extends Activity {
                         }
                     }
                     messageList.removeAllViews();
+                    lastRenderedDateKey = null;
                     olderMessagesButton = null;
                     clearRetryButton();
                     clearEditPromptButton();
@@ -606,7 +612,7 @@ public class MainActivity extends Activity {
                     if (olderMessagesAvailable) addOlderMessagesButton();
                     lastUserMessageId = loadedLastUserMessageId;
                     for (String[] bubble : bubbles) {
-                        TextView rendered = addBubble(bubble[0], bubble[1], "1".equals(bubble[2]));
+                        TextView rendered = addBubble(bubble[0], bubble[1], "1".equals(bubble[2]), bubble[3]);
                         if ("1".equals(bubble[2])) lastUserPromptBubble = rendered;
                     }
                     if (bubbles.isEmpty()) {
@@ -1293,10 +1299,69 @@ public class MainActivity extends Activity {
     }
 
     private TextView addBubble(String label, String text, boolean isUser) {
-        TextView bubble = createBubble(label, text, isUser);
+        return addBubble(label, text, isUser, null);
+    }
+
+    private TextView addBubble(String label, String text, boolean isUser, String createdAt) {
+        String dateKey = formatMessageDateKey(createdAt);
+        if (dateKey != null && !dateKey.equals(lastRenderedDateKey)) {
+            messageList.addView(createDateSeparator(createdAt));
+            lastRenderedDateKey = dateKey;
+        }
+        TextView bubble = createBubble(label, text, isUser, createdAt);
+        bubble.setTag(dateKey);
         messageList.addView(bubble);
         scrollToBottom();
         return bubble;
+    }
+
+    private TextView createDateSeparator(String createdAt) {
+        TextView separator = new TextView(this);
+        separator.setText(formatMessageDateLabel(createdAt));
+        separator.setTextColor(getColor(R.color.message_text));
+        separator.setTextSize(12);
+        separator.setGravity(android.view.Gravity.CENTER);
+        separator.setPadding(dp(8), dp(10), dp(8), dp(10));
+        separator.setTag("date:" + formatMessageDateKey(createdAt));
+        return separator;
+    }
+
+    private String formatMessageTimestamp(String createdAt) {
+        Date date = parseMessageDate(createdAt);
+        if (date == null) date = new Date();
+        return new SimpleDateFormat("h:mm a", Locale.getDefault()).format(date);
+    }
+
+    private String formatMessageDateLabel(String createdAt) {
+        Date date = parseMessageDate(createdAt);
+        if (date == null) date = new Date();
+        return new SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(date);
+    }
+
+    private String formatMessageDateKey(String createdAt) {
+        Date date = parseMessageDate(createdAt);
+        if (date == null) date = new Date();
+        return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(date);
+    }
+
+    private Date parseMessageDate(String value) {
+        if (value == null || value.trim().isEmpty()) return null;
+        String normalized = value.trim();
+        String[] patterns = new String[]{
+                "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+                "yyyy-MM-dd'T'HH:mm:ss'Z'",
+                "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
+                "yyyy-MM-dd'T'HH:mm:ssXXX"
+        };
+        for (String pattern : patterns) {
+            try {
+                SimpleDateFormat parser = new SimpleDateFormat(pattern, Locale.US);
+                parser.setLenient(false);
+                if (pattern.endsWith("'Z'")) parser.setTimeZone(TimeZone.getTimeZone("UTC"));
+                return parser.parse(normalized);
+            } catch (Exception ignored) { }
+        }
+        return null;
     }
 
     private void addOlderMessagesButton() {
@@ -1331,16 +1396,24 @@ public class MainActivity extends Activity {
                     String role = item.optString("role", "");
                     if (!"user".equals(role) && !"assistant".equals(role)) continue;
                     older.add(new String[]{"user".equals(role) ? "YOU" : "HIRA AI",
-                            item.optString("content", ""), "user".equals(role) ? "1" : "0"});
+                            item.optString("content", ""), "user".equals(role) ? "1" : "0", item.optString("created_at", "")});
                 }
                 runOnUiThread(() -> {
                     if (!conversationId.equals(cloudConversationId)) return;
                     int insertAt = olderMessagesButton == null ? 0 : 1;
-                    for (int i = older.size() - 1; i >= 0; i--) {
-                        String[] item = older.get(i);
-                        messageList.addView(createBubble(item[0], item[1], "1".equals(item[2])), insertAt);
+                    String previousDateKey = null;
+                    for (String[] item : older) {
+                        String dateKey = formatMessageDateKey(item[3]);
+                        if (dateKey != null && !dateKey.equals(previousDateKey)) {
+                            messageList.addView(createDateSeparator(item[3]), insertAt++);
+                            previousDateKey = dateKey;
+                        }
+                        TextView historicalBubble = createBubble(item[0], item[1], "1".equals(item[2]), item[3]);
+                        historicalBubble.setTag(dateKey);
+                        messageList.addView(historicalBubble, insertAt++);
                     }
                     if (!older.isEmpty()) {
+                        lastRenderedDateKey = formatMessageDateKey(older.get(older.size() - 1)[3]);
                         JSONArray merged = new JSONArray();
                         for (String[] item : older) {
                             try { merged.put(new JSONObject().put("role", "1".equals(item[2]) ? "user" : "assistant").put("content", item[1])); }
