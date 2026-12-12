@@ -903,6 +903,7 @@ export async function listUserFileShares({userId,fileId}) {
   const db=requireDatabase();
   const result=await db.query(
     `SELECT id,file_id,expires_at,revoked_at,created_at,(password_hash IS NOT NULL) AS password_protected,access_level,show_filename,
+       view_count,last_accessed_at,
        (revoked_at IS NULL AND expires_at>NOW()) AS active
      FROM user_file_shares WHERE user_id=$1 AND file_id=$2
      ORDER BY created_at DESC LIMIT 100`,
@@ -920,6 +921,24 @@ export async function revokeUserFileShare({userId,fileId,shareId}) {
   );
   return result.rows[0]||null;
 }
+export async function recordPublicUserFileShareAccess({tokenHash}) {
+  const db=requireDatabase();
+  if(typeof tokenHash!=="string"||!/^[a-f0-9]{64}$/.test(tokenHash))return null;
+  const result=await db.query(
+    `UPDATE user_file_shares s
+     SET view_count=s.view_count+1,last_accessed_at=NOW()
+     WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>NOW()
+       AND EXISTS (
+         SELECT 1 FROM user_files f
+         WHERE f.id=s.file_id AND f.user_id=s.user_id
+           AND f.extraction_status='completed' AND f.extracted_text IS NOT NULL
+       )
+     RETURNING s.view_count,s.last_accessed_at`,
+    [tokenHash]
+  );
+  return result.rows[0]||null;
+}
+
 export async function getPublicUserFileShare({tokenHash}) {
   const db=requireDatabase();
   if(typeof tokenHash!=="string"||!/^[a-f0-9]{64}$/.test(tokenHash))return null;
