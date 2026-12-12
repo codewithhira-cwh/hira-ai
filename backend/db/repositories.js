@@ -700,6 +700,34 @@ export async function getUserFileVersionComparison({userId,fileId,leftVersionId,
   return {left:byId.get(leftVersionId),right:byId.get(rightVersionId)};
 }
 
+export async function getUserFileVersionTextPreview({userId,fileId,versionId,offset=0,limit=12000}) {
+  const db=requireDatabase();
+  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if(!userId||!uuid.test(fileId||"")||!uuid.test(versionId||"")||
+     !Number.isInteger(offset)||offset<0||offset>200000||
+     !Number.isInteger(limit)||limit<1||limit>12000)
+    throw new TypeError("A valid version and bounded preview range are required.");
+  const result=await db.query(
+    `SELECT id,version_number,original_name,extracted_text,extracted_chars
+     FROM user_file_versions
+     WHERE id=$1 AND file_id=$2 AND user_id=$3
+       AND extraction_status='completed' AND extracted_text IS NOT NULL
+     LIMIT 1`,
+    [versionId,fileId,userId]
+  );
+  const version=result.rows[0];
+  if(!version)return null;
+  return {
+    id:version.id,
+    version_number:version.version_number,
+    original_name:version.original_name,
+    extracted_chars:version.extracted_chars,
+    offset,
+    text:version.extracted_text.slice(offset,offset+limit),
+    hasMore:offset+limit<version.extracted_text.length
+  };
+}
+
 export async function restoreUserFileVersion({userId,fileId,versionId}) {
   const db=requireDatabase();
   if(!userId||!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(fileId||"")||
