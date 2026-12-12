@@ -469,7 +469,7 @@ public class MainActivity extends Activity {
         for (String suggestion : suggestions) {
             Button promptButton = new Button(this);
             promptButton.setText(suggestion);
-            promptButton.setTextAllCaps(false);
+            promptButton.setAllCaps(false);
             promptButton.setOnClickListener(view -> {
                 messageInput.setText(suggestion);
                 messageInput.setSelection(messageInput.getText().length());
@@ -656,6 +656,7 @@ public class MainActivity extends Activity {
                         }
                     }
                     messageList.removeAllViews();
+                    emptyStateVisible = false;
                     lastRenderedDateKey = null;
                     olderMessagesButton = null;
                     clearRetryButton();
