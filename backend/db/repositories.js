@@ -671,7 +671,7 @@ export async function listUserFileVersions({userId,fileId}) {
   const db=requireDatabase();
   const result=await db.query(
     `SELECT v.id,v.file_id,v.version_number,v.original_name,v.mime_type,v.file_size,v.sha256,
-       v.extraction_status,v.extracted_chars,v.created_at,(v.storage_key=f.storage_key) AS is_current
+       v.extraction_status,v.extracted_chars,v.label,v.notes,v.created_at,(v.storage_key=f.storage_key) AS is_current
      FROM user_file_versions v
      JOIN user_files f ON f.id=v.file_id AND f.user_id=v.user_id
      WHERE v.file_id=$1 AND v.user_id=$2
@@ -679,6 +679,24 @@ export async function listUserFileVersions({userId,fileId}) {
     [fileId,userId]
   );
   return result.rows;
+}
+
+export async function updateUserFileVersionAnnotations({userId,fileId,versionId,label,notes}) {
+  const db=requireDatabase();
+  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if(!userId||!uuid.test(fileId||"")||!uuid.test(versionId||""))
+    throw new TypeError("A valid file and version ID are required.");
+  const cleanLabel=typeof label==="string"?label.trim():null;
+  const cleanNotes=typeof notes==="string"?notes.trim():null;
+  if(cleanLabel!==null&&cleanLabel.length>80)throw new TypeError("Version label must be 80 characters or fewer.");
+  if(cleanNotes!==null&&cleanNotes.length>1000)throw new TypeError("Version notes must be 1,000 characters or fewer.");
+  const result=await db.query(
+    `UPDATE user_file_versions SET label=$4,notes=$5
+     WHERE id=$1 AND file_id=$2 AND user_id=$3
+     RETURNING id,file_id,version_number,label,notes,created_at`,
+    [versionId,fileId,userId,cleanLabel||null,cleanNotes||null]
+  );
+  return result.rows[0]||null;
 }
 
 export async function getUserFileVersionComparison({userId,fileId,leftVersionId,rightVersionId}) {
