@@ -188,3 +188,7 @@ The authenticated `GET /api/files/:fileId/versions/:versionId/preview` endpoint 
 ## Document version labels and notes
 
 Migration 013 adds optional per-version labels and notes to the account-owned version history. The authenticated `PATCH /api/files/:fileId/versions/:versionId` endpoint updates only the exact version belonging to the signed-in account and file. Labels are limited to 80 characters and notes to 1,000 characters; empty values clear the annotation. Version history returns these fields as metadata, and the file manager displays them in the chronological version list. An annotation never changes the stored document, extracted text, checksum, or retrieval chunks. Apply migration 013 before using the annotation controls.
+
+## Pinned document versions
+
+Migration 014 adds an account-owned `is_pinned` flag to each document version. The authenticated `PATCH /api/files/:fileId/versions/:versionId/pin` endpoint changes that flag only for the matching file, version, and signed-in owner. Version history returns the pin state and sorts pinned versions before unpinned versions, then by descending version number. Pinning changes only timeline metadata; it does not alter document bytes, extracted text, checksums, or retrieval chunks. The file manager exposes explicit Pin and Unpin controls. Apply migration 014 before using this feature.
