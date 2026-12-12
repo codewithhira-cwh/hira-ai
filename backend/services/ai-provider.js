@@ -198,7 +198,8 @@ async function callProvider(config, messages, stream, signal, timeoutMs) {
   if (!response.ok) {
     if (response.status === 429) throw providerError("The AI provider is busy. Please wait and try again.", 429);
     if (response.status === 401 || response.status === 403) throw providerError("The AI provider rejected the server credentials. Check the provider configuration.", 502);
-    throw providerError("The AI provider could not complete the request. Check the server configuration and provider account.");
+    if ([502, 503, 504].includes(response.status)) throw providerError("The AI provider could not complete the request. Check the server configuration and provider account.", response.status);
+    throw providerError("The AI provider could not complete the request. Check the server configuration and provider account.", 502);
   }
   return response;
 }
@@ -240,7 +241,7 @@ export async function generateReply(messages, options = {}) {
 }
 
 function parseSseEvent(event) {
-  const lines = event.split(/\\r?\\n/);
+  const lines = event.split(/\r?\n/);
   const data = lines.filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trimStart()).join("\n");
   const type = lines.find((line) => line.startsWith("event:"))?.slice(6).trim();
   if (!data || data === "[DONE]") return { done: data === "[DONE]" || type === "message_stop" };
@@ -280,7 +281,7 @@ async function streamWithConfig(config, messages, onDelta, signal) {
       const { value, done } = await reader.read();
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
-      const events = buffer.split(/\\r?\\n\\r?\\n/);
+      const events = buffer.split(/\r?\n\r?\n/);
       buffer = events.pop() || "";
       for (const event of events) { consumeEvent(event); if (finished) break; }
     }
