@@ -22,7 +22,13 @@ function publicHeaders(res){
   return res.set({"Cache-Control":"no-store, private","X-Robots-Tag":"noindex, nofollow","Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'","Referrer-Policy":"no-referrer"});
 }
 function documentPayload(share){
-  return {ok:true,document:{name:share.original_name,mimeType:share.mime_type,text:share.extracted_text,expiresAt:share.expires_at,readOnly:true}};
+  const document={expiresAt:share.expires_at,readOnly:true,accessLevel:share.access_level};
+  if(share.show_filename)document.name=share.original_name;
+  if(share.access_level==="text_view"){
+    document.mimeType=share.mime_type;
+    document.text=share.extracted_text;
+  }
+  return {ok:true,document};
 }
 async function findShare(token){
   if(!TOKEN.test(token||""))return null;
@@ -33,7 +39,7 @@ router.get("/:token",async(req,res)=>{
   try{
     const share=await findShare(req.params.token);
     if(!share)return publicHeaders(res).status(404).json({error:"This share link is invalid, expired, or revoked."});
-    if(share.password_hash)return publicHeaders(res).json({ok:true,passwordRequired:true});
+    if(share.password_hash)return publicHeaders(res).json({ok:true,passwordRequired:true,accessLevel:share.access_level});
     return publicHeaders(res).json(documentPayload(share));
   }catch(error){
     console.error("[HIRA AI public share]",error.message);
