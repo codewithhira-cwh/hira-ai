@@ -1397,6 +1397,8 @@ async function compareAvailableModels() {
     chatNote.textContent = "Comparison ke liye kam se kam 2 configured models chahiye.";
     return;
   }
+  const loadSequence = conversationLoadSequence;
+  const sessionSequence = authSessionSequence;
   compareModelsButton.disabled = true;
   compareModelsButton.textContent = "Comparing…";
   const panel = document.createElement("section");
@@ -1410,6 +1412,10 @@ async function compareAvailableModels() {
   panel.append(heading, loading);
   messagesEl.append(panel);
   messagesEl.scrollTop = messagesEl.scrollHeight;
+  const isCurrentComparison = () =>
+    loadSequence === conversationLoadSequence &&
+    sessionSequence === authSessionSequence &&
+    messagesEl.contains(panel);
   try {
     const response = await fetch("/api/chat/compare", {
       method: "POST",
@@ -1420,6 +1426,7 @@ async function compareAvailableModels() {
       })
     });
     const data = await response.json().catch(() => ({}));
+    if (!isCurrentComparison()) return;
     if (!response.ok) throw new Error(data.error || "Model comparison failed.");
     loading.remove();
     const grid = document.createElement("div");
@@ -1444,6 +1451,7 @@ async function compareAvailableModels() {
     messagesEl.scrollTop = messagesEl.scrollHeight;
     chatNote.textContent = "Model comparison complete.";
   } catch (error) {
+    if (!isCurrentComparison()) return;
     loading.textContent = error.message || "Could not compare models.";
     loading.classList.add("comparison-error");
     chatNote.textContent = "Model comparison failed.";
