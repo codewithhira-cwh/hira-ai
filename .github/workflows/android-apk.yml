@@ -5,6 +5,12 @@ on:
     branches: [main, android-native]
     paths:
       - "android/**"
+      - "backend/**"
+      - "database/**"
+      - "tests/**"
+      - "frontend/**"
+      - "package.json"
+      - ".github/workflows/backend-checks.yml"
       - ".github/workflows/android-apk.yml"
 permissions:
   contents: read
