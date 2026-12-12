@@ -859,7 +859,7 @@ export async function browseUserFiles({userId,query="",collection="all",tag=null
 export async function listUserFileTags({userId}) {
   const db=requireDatabase();
   const result=await db.query(
-    `SELECT DISTINCT tag FROM user_files f CROSS JOIN LATERAL unnest(f.tags) AS tag
+    `SELECT DISTINCT tag FROM user_files f CROSS JOIN LATERAL unnest(f.tags) AS tags(tag)
      WHERE f.user_id=$1 ORDER BY tag ASC`,
     [userId]
   );
