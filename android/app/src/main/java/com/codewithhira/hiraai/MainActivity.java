@@ -426,16 +426,32 @@ public class MainActivity extends Activity {
     }
 
     private void loadCloudConversations(boolean showPicker) {
-        if (!signedIn) return;
+        loadCloudConversations(showPicker, 0, new JSONArray());
+    }
+
+    private void loadCloudConversations(boolean showPicker, int offset, JSONArray existing) {
+        if (!signedIn || conversationBusy || generating) return;
         networkExecutor.execute(() -> {
             try {
-                JSONObject response = requestJson("/api/conversations?limit=50&offset=0", "GET", null);
-                JSONArray conversations = response.optJSONArray("conversations");
-                if (conversations == null) conversations = new JSONArray();
-                final JSONArray items = conversations;
+                JSONObject response = requestJson("/api/conversations?limit=50&offset=" + offset, "GET", null);
+                JSONArray page = response.optJSONArray("conversations");
+                if (page == null) page = new JSONArray();
+                JSONArray combined = new JSONArray();
+                if (existing != null) {
+                    for (int i = 0; i < existing.length(); i++) {
+                        JSONObject item = existing.optJSONObject(i);
+                        if (item != null) combined.put(item);
+                    }
+                }
+                for (int i = 0; i < page.length(); i++) {
+                    JSONObject item = page.optJSONObject(i);
+                    if (item != null) combined.put(item);
+                }
+                final JSONArray items = combined;
+                final boolean hasMore = response.optBoolean("hasMore", false);
                 runOnUiThread(() -> {
                     historyButton.setEnabled(signedIn && !conversationBusy && !generating && items.length() > 0);
-                    if (showPicker) showConversationPicker(items);
+                    if (showPicker) showConversationPicker(items, hasMore);
                 });
             } catch (Exception error) {
                 runOnUiThread(() -> Toast.makeText(this, "Cloud history unavailable: " + safeMessage(error), Toast.LENGTH_LONG).show());
@@ -448,7 +464,7 @@ public class MainActivity extends Activity {
         loadCloudConversations(true);
     }
 
-    private void showConversationPicker(JSONArray conversations) {
+    private void showConversationPicker(JSONArray conversations, boolean hasMore) {
         if (conversations.length() == 0) {
             Toast.makeText(this, "No saved cloud conversations yet.", Toast.LENGTH_SHORT).show();
             return;
@@ -458,11 +474,18 @@ public class MainActivity extends Activity {
             JSONObject item = conversations.optJSONObject(i);
             labels[i] = item == null ? "Conversation" : item.optString("title", "New conversation");
         }
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Cloud conversation history")
+        AlertDialog.Builder builder = new AlertDialog.Builder(this)
+                .setTitle("Cloud conversation history")
                 .setItems(labels, (owner, which) -> {
                     JSONObject item = conversations.optJSONObject(which);
                     if (item != null) openCloudConversation(item.optString("id", ""));
-                }).setNegativeButton("Close", null).create();
+                })
+                .setNegativeButton("Close", null);
+        if (hasMore) {
+            builder.setPositiveButton("Load more", (owner, which) ->
+                    loadCloudConversations(true, conversations.length(), conversations));
+        }
+        AlertDialog dialog = builder.create();
         dialog.setOnShowListener(ignored -> dialog.getListView().setOnItemLongClickListener((parent, view, position, id) -> {
             JSONObject item = conversations.optJSONObject(position);
             if (item == null) return true;
@@ -478,7 +501,6 @@ public class MainActivity extends Activity {
         }));
         dialog.show();
     }
-
 
     private void deleteCloudConversation(String conversationId) {
         if (conversationId == null || conversationId.isEmpty() || conversationBusy || generating) return;
