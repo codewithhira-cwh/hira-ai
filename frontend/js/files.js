@@ -185,7 +185,8 @@ function renderFiles(){
      const panel=document.createElement("div");panel.className="file-share-list";
      for(const share of (data.shares||[])){
       const row=document.createElement("div");row.className="file-share-row";
-      const info=document.createElement("small");info.textContent=(share.active?"Active":"Expired / revoked")+(share.password_protected?" · Password protected":" · Link access")+(share.access_level==="metadata_only"?" · Metadata only":" · Text view")+(share.show_filename?" · Filename visible":" · Filename hidden")+" · Expires "+new Date(share.expires_at).toLocaleString();
+      const lastAccess=share.last_accessed_at?new Date(share.last_accessed_at).toLocaleString():"Never opened";
+      const info=document.createElement("small");info.textContent=(share.active?"Active":"Expired / revoked")+(share.password_protected?" · Password protected":" · Link access")+(share.access_level==="metadata_only"?" · Metadata only":" · Text view")+(share.show_filename?" · Filename visible":" · Filename hidden")+" · Opens "+Number(share.view_count||0)+" · Last opened "+lastAccess+" · Expires "+new Date(share.expires_at).toLocaleString();
       row.append(info);
       if(share.active){
        const revoke=document.createElement("button");revoke.type="button";revoke.textContent="Revoke";revoke.className="file-share-revoke";
