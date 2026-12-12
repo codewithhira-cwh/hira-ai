@@ -200,3 +200,12 @@ Migration 015 adds a private `TEXT[]` tag list to each uploaded document, with a
 ## Secure document share links
 
 Migration 016 adds `user_file_shares`, with a SHA-256 token hash, owner/file composite foreign key, expiry, revocation timestamp, and owner-scoped indexes. Authenticated owners can create links for documents whose text extraction is complete, list their link metadata, and revoke active links. Share tokens are 256-bit random URL-safe values; only their hashes are stored. Links expire after a caller-selected 1–720 hours (maximum 30 days). The public `GET /api/shared/:token` endpoint returns extracted text only, never the original stored file or storage key, and rejects invalid, expired, or revoked tokens. The share viewer is read-only, noindex, and uses no-store responses. Anyone possessing an active link can read its document text, so links should be shared only with trusted recipients. Deleting the source file cascades to its share records. Apply migration 016 before using this feature.
+
+
+## Password-protected document shares
+
+- Share owners may optionally set an 8–128 character password when creating a read-only extracted-text link; blank keeps the existing link-only mode.
+- Passwords are derived with scrypt and a random per-share salt. Only the encoded scrypt hash is stored; the raw password is never persisted or returned by owner/public APIs.
+- Public viewers receive only a password-required indicator until they successfully unlock the share. The unlock endpoint verifies with a timing-safe comparison and returns the extracted text only after verification.
+- Password attempts are throttled per share token and client IP, with a bounded in-memory tracker and a Retry-After response. Share expiry and revocation continue to apply to both protected and unprotected links.
+- Migration 017 adds the optional password hash column. Password-protected links are still read-only and expose extracted text only, never the original uploaded file or storage key.
