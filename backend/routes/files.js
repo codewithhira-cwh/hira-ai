@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
-import { createUserFile, addUserFileVersion, listUserFileVersions, restoreUserFileVersion, listUserFiles, browseUserFiles, getUserFile, renameUserFile, deleteUserFiles, listUserFileCollections, createUserFileCollection, renameUserFileCollection, deleteUserFileCollection, assignUserFileCollection, getUserFileTextPreview, getUserFileVersionTextPreview, getUserFileVersionComparison, deleteUserFile, saveUserFileExtraction, markUserFileExtractionFailed, getExtractedUserFileForChunking, replaceUserFileChunks, getUserFileChunkSummary } from "../db/repositories.js";
+import { createUserFile, addUserFileVersion, listUserFileVersions, restoreUserFileVersion, listUserFiles, browseUserFiles, getUserFile, renameUserFile, deleteUserFiles, listUserFileCollections, createUserFileCollection, renameUserFileCollection, deleteUserFileCollection, assignUserFileCollection, getUserFileTextPreview, getUserFileVersionTextPreview, updateUserFileVersionAnnotations, getUserFileVersionComparison, deleteUserFile, saveUserFileExtraction, markUserFileExtractionFailed, getExtractedUserFileForChunking, replaceUserFileChunks, getUserFileChunkSummary } from "../db/repositories.js";
 import { extractDocumentText } from "../services/document-extractor.js";
 import { compareDocumentText } from "../services/document-diff.js";
 import { chunkDocumentText } from "../services/document-chunker.js";
@@ -86,6 +86,24 @@ router.get("/:fileId/versions",async(req,res)=>{
   }catch(error){
     console.error("[HIRA AI file versions]",error.message);
     return res.status(503).json({error:"File version history is unavailable. Apply database migration 012."});
+  }
+});
+router.patch("/:fileId/versions/:versionId",async(req,res)=>{
+  if(!UUID.test(req.params.fileId)||!UUID.test(req.params.versionId))
+    return res.status(400).json({error:"A valid file and version ID are required."});
+  const {label=null,notes=null}=req.body||{};
+  if((label!==null&&typeof label!=="string")||(notes!==null&&typeof notes!=="string"))
+    return res.status(400).json({error:"Label and notes must be text or null."});
+  if((label??"").trim().length>80||(notes??"").trim().length>1000)
+    return res.status(400).json({error:"Label limit is 80 characters and notes limit is 1,000 characters."});
+  try{
+    const version=await updateUserFileVersionAnnotations({userId:req.user.id,fileId:req.params.fileId,versionId:req.params.versionId,label,notes});
+    if(!version)return res.status(404).json({error:"Document version not found."});
+    return res.set("Cache-Control","no-store").json({ok:true,version});
+  }catch(error){
+    if(error instanceof TypeError)return res.status(400).json({error:error.message});
+    console.error("[HIRA AI version annotations]",error.message);
+    return res.status(503).json({error:"Version details could not be saved. Apply database migration 013."});
   }
 });
 router.get("/:fileId/versions/compare",async(req,res)=>{
