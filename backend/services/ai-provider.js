@@ -149,6 +149,18 @@ function providerRequest(config, messages, stream = false) {
   const savedContext = messages.filter(({ role }) => role === "system").map(({ content }) => content);
   const conversationMessages = messages.filter(({ role }) => role !== "system");
   const systemPrompt = [SYSTEM_PROMPT, ...savedContext].join("\n\n");
+  const partsFor = (content) => {
+    if (typeof content === "string") return [{ type: "text", text: content }];
+    if (!Array.isArray(content)) throw providerError("The message content format is invalid.", 400);
+    return content.map((part) => {
+      if (part?.type === "text" && typeof part.text === "string") return { type: "text", text: part.text };
+      if (part?.type === "image" && ["image/jpeg", "image/png", "image/webp"].includes(part.mimeType) &&
+          typeof part.data === "string" && /^[A-Za-z0-9+/]+={0,2}$/.test(part.data)) {
+        return { type: "image", mimeType: part.mimeType, data: part.data };
+      }
+      throw providerError("The message contains an unsupported image or content part.", 400);
+    });
+  };
   if (protocol === "gemini") {
     const url = new URL(endpoint);
     url.pathname += stream ? ":streamGenerateContent" : ":generateContent";
@@ -158,7 +170,10 @@ function providerRequest(config, messages, stream = false) {
       body: {
         systemInstruction: { parts: [{ text: systemPrompt }] },
         contents: conversationMessages.map(({ role, content }) => ({
-          role: role === "assistant" ? "model" : "user", parts: [{ text: content }]
+          role: role === "assistant" ? "model" : "user",
+          parts: partsFor(content).map((part) => part.type === "image"
+            ? { inlineData: { mimeType: part.mimeType, data: part.data } }
+            : { text: part.text })
         })),
         generationConfig: { temperature: 0.7, maxOutputTokens: 2048 }
       }
@@ -171,14 +186,23 @@ function providerRequest(config, messages, stream = false) {
       body: {
         model, max_tokens: 2048, temperature: 0.7, stream,
         system: systemPrompt,
-        messages: conversationMessages.map(({ role, content }) => ({ role: role === "assistant" ? "assistant" : "user", content }))
+        messages: conversationMessages.map(({ role, content }) => ({
+          role: role === "assistant" ? "assistant" : "user",
+          content: partsFor(content).map((part) => part.type === "image"
+            ? { type: "image", source: { type: "base64", media_type: part.mimeType, data: part.data } }
+            : { type: "text", text: part.text })
+        }))
       }
     };
   }
   return {
     url: endpoint,
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-    body: { model, messages: [{ role: "system", content: systemPrompt }, ...conversationMessages], temperature: 0.7, stream }
+    body: { model, messages: [{ role: "system", content: systemPrompt }, ...conversationMessages.map(({ role, content }) => ({
+      role, content: partsFor(content).map((part) => part.type === "image"
+        ? { type: "image_url", image_url: { url: "data:" + part.mimeType + ";base64," + part.data } }
+        : { type: "text", text: part.text })
+    }))], temperature: 0.7, stream }
   };
 }
 
