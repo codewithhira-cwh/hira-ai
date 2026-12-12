@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { generateReply, streamReply } from "../backend/services/ai-provider.js";
+import { generateReply, generateReplyWithMetadata, streamReply } from "../backend/services/ai-provider.js";
 import { validProviderId } from "../backend/routes/provider-credentials.js";
 
 async function withProviderConfig(run, overrides = {}) {
@@ -48,6 +48,23 @@ test("generateReply sends the system prompt and returns provider text", async ()
       assert.equal(payload.stream, false);
       assert.equal(payload.messages[0].role, "system");
       assert.equal(payload.messages.at(-1).content, "Hello");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
+test("legacy provider rejects a model that is not in its configured model catalog", async () => {
+  await withProviderConfig(async () => {
+    const originalFetch = globalThis.fetch;
+    let called = false;
+    globalThis.fetch = async () => { called = true; return new Response("{}"); };
+    try {
+      await assert.rejects(
+        generateReplyWithMetadata([{ role: "user", content: "Hello" }], { model: "unlisted-model" }),
+        (error) => error.status === 400 && /model is not available/i.test(error.message)
+      );
+      assert.equal(called, false);
     } finally {
       globalThis.fetch = originalFetch;
     }
