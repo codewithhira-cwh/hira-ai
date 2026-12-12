@@ -184,3 +184,7 @@ The authenticated `GET /api/files/:fileId/versions/compare?left=<versionId>&righ
 ## Historical document version preview
 
 The authenticated `GET /api/files/:fileId/versions/:versionId/preview` endpoint returns paginated extracted text for a specific version. Both file and version IDs are checked together with the signed-in account ID; a version from another file or account is never returned. The API accepts bounded offset/limit parameters, returns at most 12,000 characters per page, disables caching, and exposes no storage key or raw uploaded file bytes. The file manager can open the extracted text for any version and load subsequent sections without fetching the entire document in one response. The selected version must have completed text extraction.
+
+## Document version labels and notes
+
+Migration 013 adds optional per-version labels and notes to the account-owned version history. The authenticated `PATCH /api/files/:fileId/versions/:versionId` endpoint updates only the exact version belonging to the signed-in account and file. Labels are limited to 80 characters and notes to 1,000 characters; empty values clear the annotation. Version history returns these fields as metadata, and the file manager displays them in the chronological version list. An annotation never changes the stored document, extracted text, checksum, or retrieval chunks. Apply migration 013 before using the annotation controls.
