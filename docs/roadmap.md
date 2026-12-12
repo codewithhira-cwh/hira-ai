@@ -111,7 +111,8 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [x] Add chat screen foundation and backend API client
 - [x] Add automated debug-APK build workflow
 - [ ] Complete ChatGPT-style Android UI and navigation
-- [x] Add native Android email/password login, session check/logout, and account-aware model catalog selection (session cookie currently held in app process; secure persistent session storage and account sync remain pending)
+- [x] Add native Android email/password login, session check/logout, and account-aware model catalog selection
+- [x] Persist the opaque HttpOnly session token encrypted with AES-GCM using an Android Keystore key; restore cookie on app launch and clear it on logout/session expiry
 - [x] Add native Android provider/model selector and vision-capability-aware image attachment gating
 - [ ] Add Android files and voice features
 - [ ] Add app icon, splash screen, accessibility, and offline/error states
