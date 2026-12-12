@@ -890,7 +890,7 @@ function friendlyError(error) {
   return "Something went wrong while generating the response. Please retry.";
 }
 
-function addRetryAction(article, promptForThisAnswer) {
+function addRetryAction(article, promptForThisAnswer, historyIndex) {
   const actions = document.createElement("div");
   actions.className = "message-actions";
   const retryButton = document.createElement("button");
@@ -899,8 +899,8 @@ function addRetryAction(article, promptForThisAnswer) {
   retryButton.textContent = "Retry";
   retryButton.addEventListener("click", async () => {
     if (isSending || !promptForThisAnswer) return;
-    const historyIndex = history.map((item) => item.role === "user" && item.content === promptForThisAnswer).lastIndexOf(true);
-    if (historyIndex < 0) return;
+    if (!Number.isInteger(historyIndex) || historyIndex < 0 ||
+        history[historyIndex]?.role !== "user" || history[historyIndex]?.content !== promptForThisAnswer) return;
     if (signedInUser && history[historyIndex]?.id) {
       try { await reviseCloudMessage(historyIndex, history[historyIndex].content); }
       catch { chatNote.textContent = "Cloud history could not prepare this retry."; return; }
@@ -1020,6 +1020,7 @@ function appendImagePreviews(article, images) {
 
 async function sendMessage(content, { retry = false } = {}) {
   if (!content || isSending) return;
+  let userHistoryIndex = retry && history.at(-1)?.role === "user" ? history.length - 1 : -1;
   const pendingImages = retry ? lastTurnImageAttachments : selectedChatImages;
   if (pendingImages.length && !selectedModelSupportsVision) {
     chatNote.textContent = "The selected model is text-only. Choose a model marked Images to analyze attachments.";
@@ -1030,6 +1031,7 @@ async function sendMessage(content, { retry = false } = {}) {
   if (!retry) {
     lastUserPrompt = content;
     const historyIndex = history.length;
+    userHistoryIndex = historyIndex;
     if (!currentConversationId && !signedInUser) currentConversationId = (crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`);
     history.push({ role: "user", content });
     updateShareButton();
@@ -1159,7 +1161,7 @@ async function sendMessage(content, { retry = false } = {}) {
       } else {
         body.replaceChildren(notice);
       }
-      addRetryAction(answer, content);
+      addRetryAction(answer, content, userHistoryIndex);
       // Keep the user prompt in history so Retry can resend the same turn.
     }
   } finally {
