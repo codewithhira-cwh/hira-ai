@@ -5,6 +5,8 @@ import android.app.AlertDialog;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
 import android.text.InputType;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
@@ -30,6 +32,14 @@ import java.net.CookiePolicy;
 import java.net.CookieHandler;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URI;
+import java.net.HttpCookie;
+import java.util.Map;
+import java.security.KeyStore;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -53,6 +63,10 @@ public class MainActivity extends Activity {
     private final JSONArray history = new JSONArray();
     private final ExecutorService networkExecutor = Executors.newSingleThreadExecutor();
     private volatile boolean signedIn = false;
+    private CookieManager cookieManager;
+    private static final String SESSION_KEY_ALIAS = "com.codewithhira.hiraai.session.v1";
+    private static final String SESSION_PREFS = "hira_secure_session";
+    private static final String SESSION_BLOB_KEY = "encrypted_cookie";
     private volatile String selectedProviderId = "";
     private volatile String selectedModelId = "";
     private volatile boolean selectedModelSupportsVision = false;
@@ -74,7 +88,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        CookieHandler.setDefault(new CookieManager(null, CookiePolicy.ACCEPT_ALL));
+        cookieManager = new CookieManager(null, CookiePolicy.ACCEPT_ALL);
+        CookieHandler.setDefault(cookieManager);
+        restoreSessionCookie();
         setContentView(R.layout.activity_main);
 
         messageList = findViewById(R.id.message_list);
@@ -198,6 +214,7 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> Toast.makeText(this, safeMessage(error), Toast.LENGTH_LONG).show());
                 return;
             }
+            clearStoredSessionCookie();
             signedIn = false;
             runOnUiThread(() -> {
                 accountButton.setText("Sign in");
@@ -423,6 +440,8 @@ public class MainActivity extends Activity {
                 }
             }
             int status = connection.getResponseCode();
+            captureSessionCookie(connection, url);
+            if (status == 401 && path.equals("/api/auth/me")) clearStoredSessionCookie();
             InputStream stream = status >= 200 && status < 300 ? connection.getInputStream() : connection.getErrorStream();
             if (stream == null) throw new java.io.IOException("Server returned HTTP " + status + ".");
             StringBuilder responseText = new StringBuilder();
@@ -435,6 +454,103 @@ public class MainActivity extends Activity {
             return response;
         } finally {
             if (connection != null) connection.disconnect();
+        }
+    }
+
+
+    private SecretKey getOrCreateSessionKey() throws Exception {
+        KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
+        keyStore.load(null);
+        if (keyStore.containsAlias(SESSION_KEY_ALIAS)) return (SecretKey) keyStore.getKey(SESSION_KEY_ALIAS, null);
+        KeyGenerator generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+        generator.init(new KeyGenParameterSpec.Builder(SESSION_KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true).build());
+        return generator.generateKey();
+    }
+
+    private void persistSessionCookie(String token) throws Exception {
+        if (token == null || token.isEmpty()) return;
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateSessionKey());
+        byte[] encrypted = cipher.doFinal(token.getBytes(StandardCharsets.UTF_8));
+        byte[] iv = cipher.getIV();
+        byte[] packed = new byte[iv.length + encrypted.length];
+        System.arraycopy(iv, 0, packed, 0, iv.length);
+        System.arraycopy(encrypted, 0, packed, iv.length, encrypted.length);
+        getSharedPreferences(SESSION_PREFS, MODE_PRIVATE).edit()
+                .putString(SESSION_BLOB_KEY, Base64.encodeToString(packed, Base64.NO_WRAP)).apply();
+    }
+
+    private String readPersistedSessionCookie() throws Exception {
+        String encoded = getSharedPreferences(SESSION_PREFS, MODE_PRIVATE).getString(SESSION_BLOB_KEY, null);
+        if (encoded == null || encoded.isEmpty()) return null;
+        byte[] packed = Base64.decode(encoded, Base64.NO_WRAP);
+        if (packed.length <= 12) throw new java.io.IOException("Stored session data is invalid.");
+        byte[] iv = new byte[12];
+        byte[] encrypted = new byte[packed.length - iv.length];
+        System.arraycopy(packed, 0, iv, 0, iv.length);
+        System.arraycopy(packed, iv.length, encrypted, 0, encrypted.length);
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.DECRYPT_MODE, getOrCreateSessionKey(), new GCMParameterSpec(128, iv));
+        return new String(cipher.doFinal(encrypted), StandardCharsets.UTF_8);
+    }
+
+    private URI backendUri() throws Exception {
+        if (BuildConfig.API_BASE_URL.trim().isEmpty()) throw new java.io.IOException("Backend URL is not configured yet.");
+        return new URL(BuildConfig.API_BASE_URL.replaceAll("/+$", "") + "/").toURI();
+    }
+
+    private void restoreSessionCookie() {
+        try {
+            String token = readPersistedSessionCookie();
+            if (token == null || !token.matches("[A-Za-z0-9_-]{40,50}")) return;
+            HttpCookie cookie = new HttpCookie("hira_session", token);
+            cookie.setPath("/");
+            cookie.setHttpOnly(true);
+            cookie.setSecure("https".equalsIgnoreCase(backendUri().getScheme()));
+            cookie.setMaxAge(7L * 24L * 60L * 60L);
+            cookieManager.getCookieStore().add(backendUri(), cookie);
+        } catch (Exception error) {
+            clearStoredSessionCookie();
+        }
+    }
+
+    private void captureSessionCookie(HttpURLConnection connection, URL url) {
+        try {
+            Map<String, List<String>> headers = connection.getHeaderFields();
+            for (Map.Entry<String, List<String>> header : headers.entrySet()) {
+                if (header.getKey() == null || !header.getKey().equalsIgnoreCase("Set-Cookie") || header.getValue() == null) continue;
+                for (String rawCookie : header.getValue()) {
+                    for (HttpCookie cookie : HttpCookie.parse(rawCookie)) {
+                        if (!"hira_session".equals(cookie.getName())) continue;
+                        if (cookie.getMaxAge() == 0 || cookie.getValue() == null || cookie.getValue().isEmpty()) {
+                            clearStoredSessionCookie();
+                        } else if (cookie.getValue().matches("[A-Za-z0-9_-]{40,50}")) {
+                            cookie.setPath("/");
+                            cookie.setHttpOnly(true);
+                            cookieManager.getCookieStore().add(url.toURI(), cookie);
+                            persistSessionCookie(cookie.getValue());
+                        }
+                    }
+                }
+            }
+        } catch (Exception error) {
+            // Keep the in-memory cookie for this app process if persistence is unavailable.
+        }
+    }
+
+    private void clearStoredSessionCookie() {
+        getSharedPreferences(SESSION_PREFS, MODE_PRIVATE).edit().remove(SESSION_BLOB_KEY).apply();
+        if (cookieManager != null) {
+            try {
+                URI uri = backendUri();
+                for (HttpCookie cookie : cookieManager.getCookieStore().get(uri)) {
+                    if ("hira_session".equals(cookie.getName())) cookieManager.getCookieStore().remove(uri, cookie);
+                }
+            } catch (Exception ignored) { }
         }
     }
 
