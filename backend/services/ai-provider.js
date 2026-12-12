@@ -90,7 +90,11 @@ function getProviderConfig(selection = {}, apiKeyOverride = null) {
   }
   if (apiKeyOverride) throw providerError("Account credentials require a registered provider.", 400);
   const apiKey = process.env.AI_API_KEY;
-  const model = selection.model || process.env.AI_MODEL;
+  const configuredModel = process.env.AI_MODEL;
+  if (selection.model && selection.model !== configuredModel) {
+    throw providerError("Selected AI model is not available for this provider.", 400);
+  }
+  const model = configuredModel;
   if (!apiKey || !model) throw providerError("AI provider is not configured. Configure a server-side provider first.", 503);
   const baseUrl = process.env.AI_BASE_URL || "https://api.openai.com/v1";
   return { apiKey, model, endpoint: safeEndpoint(baseUrl, "/chat/completions"), providerId: "default", protocol: "openai-compatible" };
