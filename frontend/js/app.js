@@ -10,10 +10,16 @@ let selectedModelId = "";
 let availableProviderModels = [];
 let selectedChatFileIds = [];
 let lastTurnFileIds = [];
+let selectedChatImages = [];
+let lastTurnImageAttachments = [];
 const attachButton = document.querySelector("#attach-files");
 const attachmentPicker = document.querySelector("#chat-attachment-picker");
 const attachmentSelect = document.querySelector("#chat-file-select");
 const attachmentStatus = document.querySelector("#chat-attachment-status");
+const imageAttachButton = document.querySelector("#attach-images");
+const imageSelect = document.querySelector("#chat-image-select");
+const imagePreview = document.querySelector("#chat-image-preview");
+const MAX_CHAT_IMAGE_BYTES = 500 * 1024;
 
 const shareButton = document.querySelector("#share-button");
 
@@ -911,9 +917,88 @@ async function checkApi() {
   }
 }
 
+function renderSelectedChatImages() {
+  if (!imagePreview) return;
+  imagePreview.replaceChildren();
+  imagePreview.hidden = selectedChatImages.length === 0;
+  for (const [index, image] of selectedChatImages.entries()) {
+    const item = document.createElement("div"); item.className = "chat-image-preview-item";
+    const preview = document.createElement("img"); preview.src = image.previewUrl; preview.alt = image.name || "Selected image";
+    const remove = document.createElement("button"); remove.type = "button"; remove.textContent = "×";
+    remove.setAttribute("aria-label", "Remove " + (image.name || "image"));
+    remove.addEventListener("click", () => {
+      URL.revokeObjectURL(image.previewUrl);
+      selectedChatImages.splice(index, 1);
+      renderSelectedChatImages();
+    });
+    item.append(preview, remove); imagePreview.append(item);
+  }
+}
+imageAttachButton?.addEventListener("click", () => {
+  if (!signedInUser) {
+    chatNote.textContent = "Sign in before attaching private images.";
+    return;
+  }
+  imageSelect?.click();
+});
+imageSelect?.addEventListener("change", async () => {
+  const incoming = [...(imageSelect.files || [])];
+  imageSelect.value = "";
+  if (selectedChatImages.length + incoming.length > 3) {
+    chatNote.textContent = "You can attach up to 3 images per message.";
+    return;
+  }
+  const currentBytes = selectedChatImages.reduce((sum, image) => sum + image.size, 0);
+  const incomingBytes = incoming.reduce((sum, file) => sum + file.size, 0);
+  if (currentBytes + incomingBytes > MAX_CHAT_IMAGE_BYTES) {
+    chatNote.textContent = "All attached images together must be no larger than 500 KB.";
+    return;
+  }
+  for (const file of incoming) {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      chatNote.textContent = "Choose JPEG, PNG, or WebP images only.";
+      continue;
+    }
+    if (!file.size || file.size > MAX_CHAT_IMAGE_BYTES) {
+      chatNote.textContent = "Each image must be within the 500 KB total limit.";
+      continue;
+    }
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      let binary = "";
+      for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+      }
+      selectedChatImages.push({
+        name: file.name,
+        size: file.size,
+        mimeType: file.type,
+        data: btoa(binary),
+        previewUrl: URL.createObjectURL(file)
+      });
+    } catch {
+      chatNote.textContent = "Could not read " + file.name + ".";
+    }
+  }
+  renderSelectedChatImages();
+  if (selectedChatImages.length) chatNote.textContent = selectedChatImages.length + " image(s) ready for your next message.";
+});
+
+function appendImagePreviews(article, images) {
+  if (!images?.length) return;
+  const group = document.createElement("div"); group.className = "message-image-attachments";
+  for (const image of images) {
+    const preview = document.createElement("img");
+    preview.alt = image.name || "Attached image";
+    preview.src = image.previewUrl || ("data:" + image.mimeType + ";base64," + image.data);
+    group.append(preview);
+  }
+  article.querySelector(".message-content")?.append(group);
+}
+
 async function sendMessage(content, { retry = false } = {}) {
   if (!content || isSending) return;
-  if (!retry) lastTurnFileIds = [...selectedChatFileIds];
+  if (!retry) { lastTurnFileIds = [...selectedChatFileIds]; lastTurnImageAttachments = selectedChatImages.map(({ name, mimeType, data, size, previewUrl }) => ({ name, mimeType, data, size, previewUrl })); }
   const requestId = ++generationId;
   if (!retry) {
     lastUserPrompt = content;
@@ -935,6 +1020,7 @@ async function sendMessage(content, { retry = false } = {}) {
       persistCurrentConversation();
     }
     const userArticle = addMessage("user", content);
+    appendImagePreviews(userArticle, lastTurnImageAttachments);
     userArticle.dataset.historyIndex = String(historyIndex);
     addUserActions(userArticle, historyIndex);
   }
@@ -947,7 +1033,7 @@ async function sendMessage(content, { retry = false } = {}) {
     const response = await fetch("/api/chat/stream", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: history, providerId: selectedProviderId || undefined, model: selectedModelId || undefined, useAccountCredential: document.querySelector("#use-account-provider")?.checked === true, useMemory: document.querySelector("#memory-enabled")?.checked === true, memoryProject: document.querySelector("#memory-project-context")?.value || null, fileIds: lastTurnFileIds.length ? lastTurnFileIds : undefined }),
+      body: JSON.stringify({ messages: history, providerId: selectedProviderId || undefined, model: selectedModelId || undefined, useAccountCredential: document.querySelector("#use-account-provider")?.checked === true, useMemory: document.querySelector("#memory-enabled")?.checked === true, memoryProject: document.querySelector("#memory-project-context")?.value || null, fileIds: lastTurnFileIds.length ? lastTurnFileIds : undefined, imageAttachments: lastTurnImageAttachments.length ? lastTurnImageAttachments.map(({ mimeType, data }) => ({ mimeType, data })) : undefined }),
       signal: activeController.signal
     });
     if (!response.ok) {
@@ -1006,6 +1092,7 @@ async function sendMessage(content, { retry = false } = {}) {
         persistCurrentConversation();
       }
       addAssistantActions(answer, lastUserPrompt || content);
+      if (!retry) { selectedChatImages.forEach((image) => URL.revokeObjectURL(image.previewUrl)); selectedChatImages = []; renderSelectedChatImages(); }
     } else {
       answer.remove();
     }
@@ -1108,6 +1195,10 @@ document.addEventListener("hira-auth-changed", (event) => {
   if (!event.detail?.user) {
     selectedChatFileIds = [];
     lastTurnFileIds = [];
+    selectedChatImages.forEach((image) => URL.revokeObjectURL(image.previewUrl));
+    selectedChatImages = [];
+    lastTurnImageAttachments = [];
+    renderSelectedChatImages();
     if (attachmentPicker) attachmentPicker.hidden = true;
     attachButton?.setAttribute("aria-expanded", "false");
   }
