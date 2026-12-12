@@ -170,6 +170,19 @@ ALTER TABLE user_files ADD COLUMN IF NOT EXISTS collection_id UUID;
 ALTER TABLE user_files ADD COLUMN IF NOT EXISTS tags TEXT[] NOT NULL DEFAULT '{}';
 ALTER TABLE user_files DROP CONSTRAINT IF EXISTS user_files_tags_check, ADD CONSTRAINT user_files_tags_check CHECK (cardinality(tags)<=30 AND array_position(tags,NULL) IS NULL);
 CREATE INDEX IF NOT EXISTS user_files_tags_gin_idx ON user_files USING GIN(tags);
+CREATE TABLE IF NOT EXISTS user_file_shares (
+  id UUID PRIMARY KEY,
+  user_id UUID NOT NULL,
+  file_id UUID NOT NULL,
+  token_hash CHAR(64) NOT NULL UNIQUE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  revoked_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT user_file_shares_owner_fk FOREIGN KEY (file_id,user_id) REFERENCES user_files(id,user_id) ON DELETE CASCADE,
+  CONSTRAINT user_file_shares_expiry_check CHECK (expires_at > created_at)
+);
+CREATE INDEX IF NOT EXISTS user_file_shares_owner_file_idx ON user_file_shares(user_id,file_id,created_at DESC);
+CREATE INDEX IF NOT EXISTS user_file_shares_expiry_idx ON user_file_shares(expires_at) WHERE revoked_at IS NULL;
 ALTER TABLE user_files ADD CONSTRAINT user_files_collection_owner_fk
   FOREIGN KEY (collection_id, user_id) REFERENCES user_file_collections(id, user_id);
 CREATE INDEX IF NOT EXISTS user_files_owner_collection_idx ON user_files(user_id, collection_id, created_at DESC);
