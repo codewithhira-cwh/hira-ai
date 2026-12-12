@@ -342,7 +342,7 @@ router.post("/:fileId/shares",async(req,res)=>{
   }catch(error){
     if(error instanceof TypeError)return res.status(400).json({error:error.message});
     console.error("[HIRA AI share create]",error.message);
-    return res.status(503).json({error:"Share link could not be created. Apply database migration 016."});
+    return res.status(503).json({error:"Share link could not be created. Apply database migrations 016–018."});
   }
 });
 router.delete("/:fileId/shares/:shareId",async(req,res)=>{
