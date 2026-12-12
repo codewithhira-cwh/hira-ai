@@ -115,7 +115,7 @@ router.get("/:fileId/versions/:versionId/preview",async(req,res)=>{
   if(!UUID.test(req.params.fileId)||!UUID.test(req.params.versionId))
     return res.status(400).json({error:"A valid file and version ID are required."});
   const rawOffset=req.query.offset??"0",rawLimit=req.query.limit??"12000";
-  if(!/^\\d{1,6}$/.test(rawOffset)||!/^\\d{1,5}$/.test(rawLimit))
+  if(!/^\d{1,6}$/.test(rawOffset)||!/^\d{1,5}$/.test(rawLimit))
     return res.status(400).json({error:"Invalid version preview range."});
   const offset=Number(rawOffset),limit=Number(rawLimit);
   if(offset>200000||limit<1||limit>12000)
