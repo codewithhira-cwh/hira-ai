@@ -56,6 +56,9 @@ CREATE TABLE IF NOT EXISTS password_reset_tokens (
   id UUID PRIMARY KEY,
   user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   token_hash CHAR(64) NOT NULL UNIQUE,
+  password_hash TEXT,
+  access_level TEXT NOT NULL DEFAULT 'text_view' CHECK (access_level IN ('text_view', 'metadata_only')),
+  show_filename BOOLEAN NOT NULL DEFAULT TRUE,
   expires_at TIMESTAMPTZ NOT NULL,
   used_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
