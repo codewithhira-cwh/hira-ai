@@ -1098,7 +1098,7 @@ async function sendMessage(content, { retry = false } = {}) {
         persistCurrentConversation();
       }
       addAssistantActions(answer, lastUserPrompt || content);
-      if (!retry) { selectedChatImages.forEach((image) => URL.revokeObjectURL(image.previewUrl)); selectedChatImages = []; renderSelectedChatImages(); }
+      selectedChatImages.forEach((image) => URL.revokeObjectURL(image.previewUrl)); selectedChatImages = []; renderSelectedChatImages();
     } else {
       answer.remove();
     }
