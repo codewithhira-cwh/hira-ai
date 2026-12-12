@@ -149,3 +149,4 @@ This roadmap tracks the planned open-source HIRA AI project. A checkbox means th
 - [x] Add account-owned version labels and notes with validation, timeline display, and editable metadata (migration 013; tests pending).
 - [x] Pin and unpin important document versions; show pinned entries first in the owner-scoped version timeline (migration 014; tests pending).
 - [x] Add account-owned document tags, tag chips, tag editing, and combined full-text/collection/tag filters (migration 015; tests pending).
+- [x] Add expiring, revocable, read-only document text share links with hashed tokens, owner controls, and a noindex public viewer (migration 016; tests pending).
