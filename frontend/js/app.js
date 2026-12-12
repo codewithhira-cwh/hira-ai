@@ -210,6 +210,7 @@ let cloudHasMore = false;
 let cloudLoadingMore = false;
 let hasOlderMessages = false;
 let olderMessagesLoading = false;
+let conversationLoadSequence = 0;
 const CHAT_STORAGE_KEY = "hira-ai-conversations-v1";
 
 function readSavedConversations() {
@@ -313,6 +314,7 @@ async function reviseCloudMessage(historyIndex, content) {
 }
 
 document.addEventListener("hira-auth-changed", (event) => {
+  conversationLoadSequence++;
   signedInUser = event.detail?.user || null;
   cloudConversations = [];
   cloudHistoryEnabled = false;
@@ -376,15 +378,18 @@ function renderRecentChats() {
 
 async function loadConversation(id) {
   if (isSending) return;
+  const sequence = ++conversationLoadSequence;
   if (signedInUser) {
     try {
       const data = await cloudRequest("/api/conversations/" + encodeURIComponent(id) + "/messages?limit=50");
+      if (sequence !== conversationLoadSequence) return;
       currentConversationId = id;
       history.splice(0, history.length, ...(data.messages || [])
         .filter((item) => ["user", "assistant"].includes(item.role) && typeof item.content === "string")
         .map((item) => ({ id: item.id, role: item.role, content: item.content, created_at: item.created_at })));
       hasOlderMessages = Boolean(data.hasMore);
     } catch (error) {
+      if (sequence !== conversationLoadSequence) return;
       chatNote.textContent = error.status === 503
         ? "Cloud history unavailable until PostgreSQL is configured."
         : "Could not load this cloud conversation. Please retry.";
@@ -422,6 +427,8 @@ function renderHistoryMessages() {
 
 async function loadOlderMessages() {
   if (!signedInUser || !currentConversationId || !hasOlderMessages || olderMessagesLoading || !history.length) return;
+  const conversationId = currentConversationId;
+  const sequence = conversationLoadSequence;
   const first = history[0];
   if (!first.created_at || !first.id) return;
   olderMessagesLoading = true;
@@ -434,7 +441,8 @@ async function loadOlderMessages() {
       before: first.created_at,
       beforeId: first.id
     });
-    const data = await cloudRequest("/api/conversations/" + encodeURIComponent(currentConversationId) + "/messages?" + query.toString());
+    const data = await cloudRequest("/api/conversations/" + encodeURIComponent(conversationId) + "/messages?" + query.toString());
+    if (sequence !== conversationLoadSequence || currentConversationId !== conversationId) return;
     const older = (data.messages || [])
       .filter((item) => ["user", "assistant"].includes(item.role) && typeof item.content === "string")
       .map((item) => ({ id: item.id, role: item.role, content: item.content, created_at: item.created_at }));
@@ -443,10 +451,14 @@ async function loadOlderMessages() {
     renderHistoryMessages();
     messagesEl.scrollTop = messagesEl.scrollHeight - previousHeight + previousTop;
   } catch {
-    chatNote.textContent = "Could not load older messages. Please retry.";
+    if (sequence === conversationLoadSequence && currentConversationId === conversationId) {
+      chatNote.textContent = "Could not load older messages. Please retry.";
+    }
   } finally {
-    olderMessagesLoading = false;
-    renderHistoryMessages();
+    if (sequence === conversationLoadSequence && currentConversationId === conversationId) {
+      olderMessagesLoading = false;
+      renderHistoryMessages();
+    }
   }
 }
 
@@ -1238,6 +1250,7 @@ form.addEventListener("submit", (event) => {
 });
 
 function startNewChat() {
+  conversationLoadSequence++;
   generationId++;
   hasOlderMessages = false;
   olderMessagesLoading = false;
