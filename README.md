@@ -28,8 +28,8 @@
 - `backend/middleware/require-auth.js` — database-backed session verification and same-origin mutation guard
 - `backend/services/ai-provider.js` — server-side AI provider adapter
 - `backend/db/` — PostgreSQL pool, migration runner, and parameterized repositories
-- `database/schema.sql` — readable relational schema reference
-- `database/migrations/` — ordered SQL migrations applied by the migration runner
+- `database/schema.sql` — deprecated legacy snapshot; do not use for database setup
+- `database/migrations/` — authoritative ordered SQL migrations applied by the migration runner
 - `android/` — native Java + XML Android chat client
 - `docs/` — architecture and roadmap
 
@@ -118,7 +118,7 @@ Please review the license before reusing or distributing the project. Third-part
 
 ## 3D roadmap and project progress
 
-The isometric roadmap graphic above is a visual overview of the build phases. GitHub README files are static, so this graphic is a 3D-style visual rather than a live interactive 3D scene. The detailed checklist is maintained separately and updated as work is verified.
+The roadmap is maintained as a text-based checklist with phase details and verification status in [`docs/roadmap.md`](docs/roadmap.md). GitHub README files are static; use the linked roadmap for the current project progress.
 
 **[Open the complete colour-coded roadmap →](docs/roadmap.md)**
 
@@ -136,7 +136,7 @@ The sidebar loads cloud conversations in pages of 50 and offers **Load older cha
 Memory is disabled by default. HIRA AI does not silently collect or infer saved memories: users add each item themselves in account settings, where they can edit, pause/resume, or delete it. Only active items are included in chat context, and only when the account-level memory setting is enabled. Guests and other accounts cannot access the records. Limits are 20 items, 500 characters per item, and 4,000 active characters per account. Apply migration 004 after configuring PostgreSQL before using persistent memory.
 
 
-Project memories are scoped by an explicit project name. Chats include general preferences plus only the selected project's active memories; when no project is selected, project-specific memory is excluded. Migration 005 adds this scope field. Existing project memories are placed in "General project" so users can rename them.
+Project memories are scoped by an explicit project name. Chats include general preferences plus only the selected project's active memories; when no project is selected, project-specific memories are excluded. Migration 005 adds this scope field. Existing project memories are placed in "General project" so users can rename them.
 
 
 ### Private file storage
