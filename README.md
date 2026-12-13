@@ -1,7 +1,7 @@
 # HIRA AI
 
 <p align="center">
-  <img src="docs/assets/hira-ai-roadmap-3d.svg" alt="HIRA AI project progress" width="100%" />
+  <a href="docs/roadmap.md"><b>Open the HIRA AI development roadmap</b></a>
 </p>
 
 <p align="center">
