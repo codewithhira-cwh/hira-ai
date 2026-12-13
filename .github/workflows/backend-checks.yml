@@ -12,6 +12,7 @@ on:
       - ".github/workflows/backend-checks.yml"
   pull_request:
     paths:
+      - "frontend/**"
       - "backend/**"
       - "database/**"
       - "tests/**"
