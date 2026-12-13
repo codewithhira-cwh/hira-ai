@@ -8,7 +8,7 @@
   <a href="docs/roadmap.md"><img src="https://img.shields.io/badge/OPEN-FULL%20ROADMAP-blue?style=for-the-badge" alt="Open full roadmap" /></a>
 </p>
 
-> **Roadmap status:** The 3D graphic and its progress totals are generated automatically by GitHub Actions from `docs/roadmap.md`. A checked item means its implementation exists in the repository; it does not claim production deployment or end-to-end verification. See the [full colour-coded roadmap](docs/roadmap.md).
+> **Roadmap status:** The roadmap progress totals are tracked in `docs/roadmap.md`. A checked item means its implementation exists in the repository; it does not claim production deployment or end-to-end verification. See the [full colour-coded roadmap](docs/roadmap.md).
 
 
 
