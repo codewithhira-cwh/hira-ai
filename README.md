@@ -116,7 +116,7 @@ Before opening a pull request:
 
 Please review the license before reusing or distributing the project. Third-party libraries and services remain subject to their own licenses and terms.
 
-## 3D roadmap and project progress
+## Project roadmap and progress
 
 The roadmap is maintained as a text-based checklist with phase details and verification status in [`docs/roadmap.md`](docs/roadmap.md). GitHub README files are static; use the linked roadmap for the current project progress.
 
