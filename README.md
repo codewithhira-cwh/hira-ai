@@ -76,6 +76,8 @@ The provider vault supports a versioned keyring through `USER_PROVIDER_VAULT_KEY
 
 A Render Blueprint is included in `render.yaml`. Open the [Render Blueprint dashboard](https://dashboard.render.com/blueprints), connect this GitHub repository, select the `main` branch, and apply the Blueprint. Render will create a Node web service and deploy it from this repository.
 
+**Blueprint limitations:** `render.yaml` currently defines only the Node web service. It does not provision PostgreSQL, a persistent disk for uploaded files, or AI provider secrets. Database-backed accounts, cloud history, memory, and file features require a separately provisioned database and migrations. File uploads require a private persistent volume; without one, local uploads may be lost on redeploy or restart. Configure provider credentials only in the host's secret settings.
+
 After deployment, open the service's `/api/health` URL. It should return JSON with `ok: true`. The backend can be online before an AI provider is configured; `providerConfigured: false` means chat is not yet connected.
 
 To enable AI chat, configure `AI_BASE_URL`, `AI_API_KEY`, and `AI_MODEL` in the hosting service's Environment settings. Keep the API key in the host's secret settings only. Never send it in ChatGPT or commit it to GitHub. Any paid provider account or billing setup should be handled with a parent/guardian.
