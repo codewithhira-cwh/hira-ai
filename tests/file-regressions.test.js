@@ -62,8 +62,8 @@ test("private-file regressions: collections route, replacement extension, and hi
       headers: { cookie },
       body: firstUpload
     });
-    assert.equal(firstResponse.status, 201, await firstResponse.text().catch(() => ""));
     const firstBody = await firstResponse.json();
+    assert.equal(firstResponse.status, 201, JSON.stringify(firstBody));
     const fileId = firstBody.file.id;
 
     const initialKeys = await listUserFileStorageKeys({ userId });
@@ -78,7 +78,8 @@ test("private-file regressions: collections route, replacement extension, and hi
       headers: { cookie },
       body: replacement
     });
-    assert.equal(replacementResponse.status, 201, await replacementResponse.text().catch(() => ""));
+    const replacementBody = await replacementResponse.json();
+    assert.equal(replacementResponse.status, 201, JSON.stringify(replacementBody));
 
     const allKeys = await listUserFileStorageKeys({ userId });
     assert.equal(allKeys.length, 2);
