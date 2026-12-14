@@ -928,7 +928,7 @@ function addAssistantActions(article, promptForThisAnswer) {
 function friendlyError(error) {
   const statusCode = Number(error?.status || 0);
   if (statusCode === 429) return "Too many requests right now. Please wait a moment and retry.";
-  if (statusCode === 503) return "AI provider is not configured yet. Complete the server-side provider setup first.";
+  if (statusCode === 503) return error?.message || "AI service is temporarily unavailable. Please try again shortly.";
   if (statusCode === 401 || statusCode === 403) return "The AI provider rejected the request. Check the server-side provider configuration.";
   if (statusCode === 400) return "HIRA AI could not process this request. Please review the message and retry.";
   if (statusCode >= 500) return "HIRA AI is temporarily unavailable. Please try again shortly.";
