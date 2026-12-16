@@ -92,6 +92,33 @@ test("generateReply retries a temporary provider 503 once before succeeding", as
   });
 });
 
+test("generateReply respects a provider Retry-After hint", async () => {
+  await withProviderConfig(async () => {
+    const originalFetch = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = async () => {
+      calls += 1;
+      if (calls === 1) return new Response("temporarily unavailable", {
+        status: 503,
+        headers: { "retry-after": "0.05" }
+      });
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: "Recovered after provider hint" } }]
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    };
+    const startedAt = performance.now();
+    try {
+      const result = await generateReplyWithMetadata([{ role: "user", content: "Hello" }]);
+      const elapsedMs = performance.now() - startedAt;
+      assert.equal(result.reply, "Recovered after provider hint");
+      assert.equal(calls, 2);
+      assert.ok(elapsedMs >= 35, `expected Retry-After delay, got ${elapsedMs.toFixed(1)}ms`);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
 test("streamReply retries a temporary provider 503 before opening the stream", async () => {
   await withProviderConfig(async () => {
     const originalFetch = globalThis.fetch;
