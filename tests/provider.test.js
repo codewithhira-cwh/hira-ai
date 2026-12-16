@@ -100,7 +100,7 @@ test("streamReply retries a temporary provider 503 before opening the stream", a
       calls += 1;
       if (calls === 1) return new Response("temporarily unavailable", { status: 503 });
       return new Response(
-        'data: {"choices":[{"delta":{"content":"Recovered stream"}}]}\\n\\ndata: [DONE]\\n\\n',
+        'data: {"choices":[{"delta":{"content":"Recovered stream"}}]}\n\ndata: [DONE]\n\n',
         { status: 200, headers: { "content-type": "text/event-stream" } }
       );
     };
