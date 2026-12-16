@@ -92,6 +92,30 @@ test("generateReply retries a temporary provider 503 once before succeeding", as
   });
 });
 
+test("streamReply retries a temporary provider 503 before opening the stream", async () => {
+  await withProviderConfig(async () => {
+    const originalFetch = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = async () => {
+      calls += 1;
+      if (calls === 1) return new Response("temporarily unavailable", { status: 503 });
+      return new Response(
+        'data: {"choices":[{"delta":{"content":"Recovered stream"}}]}\\n\\ndata: [DONE]\\n\\n',
+        { status: 200, headers: { "content-type": "text/event-stream" } }
+      );
+    };
+    try {
+      const chunks = [];
+      const reply = await streamReply([{ role: "user", content: "Hello" }], (delta) => chunks.push(delta));
+      assert.equal(reply, "Recovered stream");
+      assert.deepEqual(chunks, ["Recovered stream"]);
+      assert.equal(calls, 2);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
 test("generateReply maps provider rate limiting to HTTP 429", async () => {
   await withProviderConfig(async () => {
     const originalFetch = globalThis.fetch;
