@@ -238,8 +238,9 @@ async function callProvider(config, messages, stream, signal, timeoutMs) {
       providerMessage: upstreamMessage || null
     }));
     const retryAfterValue = response.headers.get("retry-after");
-    const retryAfterSeconds = retryAfterValue && /^\\d+(?:\\.\\d+)?$/.test(retryAfterValue.trim())
-      ? Number(retryAfterValue.trim())
+    const parsedRetryAfterSeconds = Number(retryAfterValue);
+    const retryAfterSeconds = retryAfterValue?.trim() && Number.isFinite(parsedRetryAfterSeconds) && parsedRetryAfterSeconds >= 0
+      ? parsedRetryAfterSeconds
       : null;
     const retryAfterDate = retryAfterValue && retryAfterSeconds === null ? Date.parse(retryAfterValue) : NaN;
     const retryAfterMs = retryAfterSeconds !== null
