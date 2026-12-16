@@ -71,6 +71,27 @@ test("legacy provider rejects a model that is not in its configured model catalo
   });
 });
 
+test("generateReply retries a temporary provider 503 once before succeeding", async () => {
+  await withProviderConfig(async () => {
+    const originalFetch = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = async () => {
+      calls += 1;
+      if (calls === 1) return new Response("temporarily unavailable", { status: 503 });
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: "Recovered response" } }]
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    };
+    try {
+      const result = await generateReplyWithMetadata([{ role: "user", content: "Hello" }]);
+      assert.equal(result.reply, "Recovered response");
+      assert.equal(calls, 2);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
 test("generateReply maps provider rate limiting to HTTP 429", async () => {
   await withProviderConfig(async () => {
     const originalFetch = globalThis.fetch;
