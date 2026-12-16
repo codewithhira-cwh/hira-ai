@@ -264,8 +264,8 @@ test("generateReply falls back to the next configured provider and reports actua
     assert.equal(result.reply, "Backup answer");
     assert.equal(result.providerId, "backup");
     assert.equal(result.model, "backup-model");
-    assert.equal(calls.length, 2);
-    assert.match(calls[1].url, /backup\.example/);
+    assert.equal(calls.length, 3);
+    assert.match(calls[2].url, /backup\.example/);
   } finally {
     globalThis.fetch = originalFetch;
     for (const [key, value] of Object.entries(previous)) value === undefined ? delete process.env[key] : process.env[key] = value;
@@ -299,7 +299,7 @@ test("streamReply falls back only before any text has been emitted", async () =>
     assert.equal(result.providerId, "backup");
     assert.equal(result.model, "backup-model");
     assert.deepEqual(chunks, ["Backup stream"]);
-    assert.equal(calls.length, 2);
+    assert.equal(calls.length, 3);
   } finally {
     globalThis.fetch = originalFetch;
     for (const [key, value] of Object.entries(previous)) value === undefined ? delete process.env[key] : process.env[key] = value;
@@ -370,8 +370,9 @@ test("comparison mode does not silently substitute a fallback provider", async (
       }),
       (error) => error.status === 503
     );
-    assert.equal(calls.length, 1);
+    assert.equal(calls.length, 2);
     assert.match(calls[0], /primary\.example/);
+    assert.match(calls[1], /primary\.example/);
   } finally {
     globalThis.fetch = originalFetch;
     for (const [key, value] of Object.entries(previous)) value === undefined ? delete process.env[key] : process.env[key] = value;
