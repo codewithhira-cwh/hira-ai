@@ -237,12 +237,59 @@ async function callProvider(config, messages, stream, signal, timeoutMs) {
       providerCode: upstream?.error?.status || upstream?.error?.code || null,
       providerMessage: upstreamMessage || null
     }));
-    if (response.status === 429) throw providerError("The AI provider is busy. Please wait and try again.", 429);
+    const retryAfterValue = response.headers.get("retry-after");
+    const parsedRetryAfterSeconds = Number(retryAfterValue);
+    const retryAfterSeconds = retryAfterValue?.trim() && Number.isFinite(parsedRetryAfterSeconds) && parsedRetryAfterSeconds >= 0
+      ? parsedRetryAfterSeconds
+      : null;
+    const retryAfterDate = retryAfterValue && retryAfterSeconds === null ? Date.parse(retryAfterValue) : NaN;
+    const retryAfterMs = retryAfterSeconds !== null
+      ? Math.round(retryAfterSeconds * 1000)
+      : Number.isFinite(retryAfterDate) ? Math.max(0, retryAfterDate - Date.now()) : null;
+    const makeUpstreamError = (message, status) => {
+      const error = providerError(message, status);
+      if (retryAfterMs !== null) error.retryAfterMs = Math.min(retryAfterMs, 5000);
+      return error;
+    };
+    if (response.status === 429) throw makeUpstreamError("The AI provider is busy. Please wait and try again.", 429);
     if (response.status === 401 || response.status === 403) throw providerError("The AI provider rejected the server credentials. Check the provider configuration.", 502);
-    if ([502, 503, 504].includes(response.status)) throw providerError("The AI provider could not complete the request. Check the server configuration and provider account.", response.status);
+    if ([502, 503, 504].includes(response.status)) throw makeUpstreamError("The AI provider could not complete the request. Check the server configuration and provider account.", response.status);
     throw providerError("The AI provider could not complete the request. Check the server configuration and provider account.", 502);
   }
   return response;
+}
+
+async function callProviderWithRetry(config, messages, stream, signal, timeoutMs) {
+  const maxAttempts = 2;
+  const baseDelayMs = 350;
+  let lastError;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      return await callProvider(config, messages, stream, signal, timeoutMs);
+    } catch (error) {
+      lastError = error;
+      const retryable = [429, 503, 504].includes(error?.status);
+      if (!retryable || attempt === maxAttempts || signal?.aborted) throw error;
+
+      const exponentialDelayMs = baseDelayMs * (2 ** (attempt - 1));
+      const delayMs = Number.isFinite(error.retryAfterMs)
+        ? Math.max(0, Math.min(error.retryAfterMs, 5000))
+        : exponentialDelayMs;
+      console.warn("[HIRA AI provider retry]", JSON.stringify({
+        provider: config.providerId,
+        model: config.model,
+        attempt,
+        nextAttempt: attempt + 1,
+        delayMs,
+        status: error.status
+      }));
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      if (signal?.aborted) throw signal.reason || new DOMException("The operation was aborted.", "AbortError");
+    }
+  }
+
+  throw lastError;
 }
 
 function extractReply(data, protocol) {
@@ -259,7 +306,7 @@ export async function generateReplyWithMetadata(messages, { signal, providerId, 
   let lastError;
   for (const config of configs) {
     try {
-      const response = await callProvider(config, messages, false, signal, 45000);
+      const response = await callProviderWithRetry(config, messages, false, signal, 45000);
       let data;
       try { data = await response.json(); }
       catch (error) {
@@ -301,7 +348,7 @@ function readStreamDelta(parsed, protocol) {
 
 
 async function streamWithConfig(config, messages, onDelta, signal) {
-  const response = await callProvider(config, messages, true, signal, 90000);
+  const response = await callProviderWithRetry(config, messages, true, signal, 90000);
   if (!response.body) throw providerError("The AI provider does not support streaming responses.");
   const reader = response.body.getReader();
   const decoder = new TextDecoder();

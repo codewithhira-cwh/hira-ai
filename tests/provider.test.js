@@ -71,6 +71,78 @@ test("legacy provider rejects a model that is not in its configured model catalo
   });
 });
 
+test("generateReply retries a temporary provider 503 once before succeeding", async () => {
+  await withProviderConfig(async () => {
+    const originalFetch = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = async () => {
+      calls += 1;
+      if (calls === 1) return new Response("temporarily unavailable", { status: 503 });
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: "Recovered response" } }]
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    };
+    try {
+      const result = await generateReplyWithMetadata([{ role: "user", content: "Hello" }]);
+      assert.equal(result.reply, "Recovered response");
+      assert.equal(calls, 2);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
+test("generateReply respects a provider Retry-After hint", async () => {
+  await withProviderConfig(async () => {
+    const originalFetch = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = async () => {
+      calls += 1;
+      if (calls === 1) return new Response("temporarily unavailable", {
+        status: 503,
+        headers: { "retry-after": "0.05" }
+      });
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: "Recovered after provider hint" } }]
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    };
+    const startedAt = performance.now();
+    try {
+      const result = await generateReplyWithMetadata([{ role: "user", content: "Hello" }]);
+      const elapsedMs = performance.now() - startedAt;
+      assert.equal(result.reply, "Recovered after provider hint");
+      assert.equal(calls, 2);
+      assert.ok(elapsedMs >= 35, `expected Retry-After delay, got ${elapsedMs.toFixed(1)}ms`);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
+test("streamReply retries a temporary provider 503 before opening the stream", async () => {
+  await withProviderConfig(async () => {
+    const originalFetch = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = async () => {
+      calls += 1;
+      if (calls === 1) return new Response("temporarily unavailable", { status: 503 });
+      return new Response(
+        'data: {"choices":[{"delta":{"content":"Recovered stream"}}]}\n\ndata: [DONE]\n\n',
+        { status: 200, headers: { "content-type": "text/event-stream" } }
+      );
+    };
+    try {
+      const chunks = [];
+      const reply = await streamReply([{ role: "user", content: "Hello" }], (delta) => chunks.push(delta));
+      assert.equal(reply, "Recovered stream");
+      assert.deepEqual(chunks, ["Recovered stream"]);
+      assert.equal(calls, 2);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
 test("generateReply maps provider rate limiting to HTTP 429", async () => {
   await withProviderConfig(async () => {
     const originalFetch = globalThis.fetch;
@@ -243,8 +315,8 @@ test("generateReply falls back to the next configured provider and reports actua
     assert.equal(result.reply, "Backup answer");
     assert.equal(result.providerId, "backup");
     assert.equal(result.model, "backup-model");
-    assert.equal(calls.length, 2);
-    assert.match(calls[1].url, /backup\.example/);
+    assert.equal(calls.length, 3);
+    assert.match(calls[2].url, /backup\.example/);
   } finally {
     globalThis.fetch = originalFetch;
     for (const [key, value] of Object.entries(previous)) value === undefined ? delete process.env[key] : process.env[key] = value;
@@ -278,7 +350,7 @@ test("streamReply falls back only before any text has been emitted", async () =>
     assert.equal(result.providerId, "backup");
     assert.equal(result.model, "backup-model");
     assert.deepEqual(chunks, ["Backup stream"]);
-    assert.equal(calls.length, 2);
+    assert.equal(calls.length, 3);
   } finally {
     globalThis.fetch = originalFetch;
     for (const [key, value] of Object.entries(previous)) value === undefined ? delete process.env[key] : process.env[key] = value;
@@ -349,8 +421,9 @@ test("comparison mode does not silently substitute a fallback provider", async (
       }),
       (error) => error.status === 503
     );
-    assert.equal(calls.length, 1);
+    assert.equal(calls.length, 2);
     assert.match(calls[0], /primary\.example/);
+    assert.match(calls[1], /primary\.example/);
   } finally {
     globalThis.fetch = originalFetch;
     for (const [key, value] of Object.entries(previous)) value === undefined ? delete process.env[key] : process.env[key] = value;
