@@ -245,6 +245,36 @@ async function callProvider(config, messages, stream, signal, timeoutMs) {
   return response;
 }
 
+async function callProviderWithRetry(config, messages, stream, signal, timeoutMs) {
+  const maxAttempts = 2;
+  const baseDelayMs = 350;
+  let lastError;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      return await callProvider(config, messages, stream, signal, timeoutMs);
+    } catch (error) {
+      lastError = error;
+      const retryable = [429, 503, 504].includes(error?.status);
+      if (!retryable || attempt === maxAttempts || signal?.aborted) throw error;
+
+      const delayMs = baseDelayMs * (2 ** (attempt - 1));
+      console.warn("[HIRA AI provider retry]", JSON.stringify({
+        provider: config.providerId,
+        model: config.model,
+        attempt,
+        nextAttempt: attempt + 1,
+        delayMs,
+        status: error.status
+      }));
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      if (signal?.aborted) throw signal.reason || new DOMException("The operation was aborted.", "AbortError");
+    }
+  }
+
+  throw lastError;
+}
+
 function extractReply(data, protocol) {
   if (protocol === "gemini") return data?.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("");
   if (protocol === "anthropic") return data?.content?.filter((part) => part.type === "text").map((part) => part.text).join("");
@@ -259,7 +289,7 @@ export async function generateReplyWithMetadata(messages, { signal, providerId, 
   let lastError;
   for (const config of configs) {
     try {
-      const response = await callProvider(config, messages, false, signal, 45000);
+      const response = await callProviderWithRetry(config, messages, false, signal, 45000);
       let data;
       try { data = await response.json(); }
       catch (error) {
@@ -301,7 +331,7 @@ function readStreamDelta(parsed, protocol) {
 
 
 async function streamWithConfig(config, messages, onDelta, signal) {
-  const response = await callProvider(config, messages, true, signal, 90000);
+  const response = await callProviderWithRetry(config, messages, true, signal, 90000);
   if (!response.body) throw providerError("The AI provider does not support streaming responses.");
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
