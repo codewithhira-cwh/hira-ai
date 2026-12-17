@@ -1062,7 +1062,7 @@ export async function deleteUserFiles({userId,fileIds}) {
 }
 export async function listUserFileStorageKeys({ userId }) {
   const db=requireDatabase();
-  const result=await db.query("SELECT storage_key FROM user_files WHERE user_id=$1",[userId]);
+  const result=await db.query("SELECT storage_key FROM user_files WHERE user_id=$1 UNION SELECT storage_key FROM user_file_versions WHERE user_id=$1",[userId]);
   return result.rows.map(row=>row.storage_key);
 }
 

@@ -12,6 +12,7 @@ on:
       - ".github/workflows/backend-checks.yml"
   pull_request:
     paths:
+      - "frontend/**"
       - "backend/**"
       - "database/**"
       - "tests/**"
@@ -55,6 +56,16 @@ jobs:
         run: npm run db:migrate
       - name: Run automated tests
         run: npm test
+      - name: Run private-file regression tests against PostgreSQL
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/hira_ai_test
+          NODE_ENV: test
+        run: node --test tests/file-regressions.test.js
+      - name: Run account-deletion integration tests against PostgreSQL
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/hira_ai_test
+          NODE_ENV: test
+        run: node --test tests/account-deletion.test.js
       - name: Smoke-test backend API
         env:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/hira_ai_test

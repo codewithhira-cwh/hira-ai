@@ -1,14 +1,14 @@
 # HIRA AI
 
 <p align="center">
-  <img src="docs/assets/hira-ai-roadmap-3d.svg" alt="HIRA AI project progress" width="100%" />
+  <a href="docs/roadmap.md"><b>Open the HIRA AI development roadmap</b></a>
 </p>
 
 <p align="center">
   <a href="docs/roadmap.md"><img src="https://img.shields.io/badge/OPEN-FULL%20ROADMAP-blue?style=for-the-badge" alt="Open full roadmap" /></a>
 </p>
 
-> **Roadmap status:** The 3D graphic and its progress totals are generated automatically by GitHub Actions from `docs/roadmap.md`. A checked item means its implementation exists in the repository; it does not claim production deployment or end-to-end verification. See the [full colour-coded roadmap](docs/roadmap.md).
+> **Roadmap status:** The roadmap progress totals are tracked in `docs/roadmap.md`. A checked item means its implementation exists in the repository; it does not claim production deployment or end-to-end verification. See the [full colour-coded roadmap](docs/roadmap.md).
 
 
 
@@ -28,8 +28,8 @@
 - `backend/middleware/require-auth.js` — database-backed session verification and same-origin mutation guard
 - `backend/services/ai-provider.js` — server-side AI provider adapter
 - `backend/db/` — PostgreSQL pool, migration runner, and parameterized repositories
-- `database/schema.sql` — readable relational schema reference
-- `database/migrations/` — ordered SQL migrations applied by the migration runner
+- `database/schema.sql` — deprecated legacy snapshot; do not use for database setup
+- `database/migrations/` — authoritative ordered SQL migrations applied by the migration runner
 - `android/` — native Java + XML Android chat client
 - `docs/` — architecture and roadmap
 
@@ -76,6 +76,8 @@ The provider vault supports a versioned keyring through `USER_PROVIDER_VAULT_KEY
 
 A Render Blueprint is included in `render.yaml`. Open the [Render Blueprint dashboard](https://dashboard.render.com/blueprints), connect this GitHub repository, select the `main` branch, and apply the Blueprint. Render will create a Node web service and deploy it from this repository.
 
+**Blueprint limitations:** `render.yaml` currently defines only the Node web service. It does not provision PostgreSQL, a persistent disk for uploaded files, or AI provider secrets. Database-backed accounts, cloud history, memory, and file features require a separately provisioned database and migrations. File uploads require a private persistent volume; without one, local uploads may be lost on redeploy or restart. Configure provider credentials only in the host's secret settings.
+
 After deployment, open the service's `/api/health` URL. It should return JSON with `ok: true`. The backend can be online before an AI provider is configured; `providerConfigured: false` means chat is not yet connected.
 
 To enable AI chat, configure `AI_BASE_URL`, `AI_API_KEY`, and `AI_MODEL` in the hosting service's Environment settings. Keep the API key in the host's secret settings only. Never send it in ChatGPT or commit it to GitHub. Any paid provider account or billing setup should be handled with a parent/guardian.
@@ -116,9 +118,9 @@ Before opening a pull request:
 
 Please review the license before reusing or distributing the project. Third-party libraries and services remain subject to their own licenses and terms.
 
-## 3D roadmap and project progress
+## Project roadmap and progress
 
-The isometric roadmap graphic above is a visual overview of the build phases. GitHub README files are static, so this graphic is a 3D-style visual rather than a live interactive 3D scene. The detailed checklist is maintained separately and updated as work is verified.
+The roadmap is maintained as a text-based checklist with phase details and verification status in [`docs/roadmap.md`](docs/roadmap.md). GitHub README files are static; use the linked roadmap for the current project progress.
 
 **[Open the complete colour-coded roadmap →](docs/roadmap.md)**
 
@@ -136,7 +138,7 @@ The sidebar loads cloud conversations in pages of 50 and offers **Load older cha
 Memory is disabled by default. HIRA AI does not silently collect or infer saved memories: users add each item themselves in account settings, where they can edit, pause/resume, or delete it. Only active items are included in chat context, and only when the account-level memory setting is enabled. Guests and other accounts cannot access the records. Limits are 20 items, 500 characters per item, and 4,000 active characters per account. Apply migration 004 after configuring PostgreSQL before using persistent memory.
 
 
-Project memories are scoped by an explicit project name. Chats include general preferences plus only the selected project's active memories; when no project is selected, project-specific memory is excluded. Migration 005 adds this scope field. Existing project memories are placed in "General project" so users can rename them.
+Project memories are scoped by an explicit project name. Chats include general preferences plus only the selected project's active memories; when no project is selected, project-specific memories are excluded. Migration 005 adds this scope field. Existing project memories are placed in "General project" so users can rename them.
 
 
 ### Private file storage
