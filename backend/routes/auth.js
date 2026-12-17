@@ -121,6 +121,10 @@ function allowRequest(req, res, next) {
     }
   }
 
+  // When account storage is unavailable, let route validation/databaseRequired
+  // return its established response instead of masking it with the limiter's 503.
+  if (!isDatabaseConfigured()) return next();
+
   return authRateLimit(req, res, next);
 }
 
