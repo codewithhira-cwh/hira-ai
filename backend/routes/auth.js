@@ -17,7 +17,8 @@ import {
   listUserFileStorageKeys
 } from "../db/repositories.js";
 import { sendAccountEmail } from "../services/email.js";
-import { isDatabaseConfigured } from "../db/pool.js";
+import { isDatabaseConfigured, pool } from "../db/pool.js";
+import { createAuthRateLimiter } from "../services/auth-rate-limit.js";
 import { removeStoredUpload } from "../services/file-storage.js";
 
 const router = Router();
@@ -25,9 +26,12 @@ const scrypt = promisify(scryptCallback);
 const SESSION_COOKIE = "hira_session";
 const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
 const PASSWORD_MIN_LENGTH = 12;
-const authBuckets = new Map();
-const AUTH_WINDOW_MS = 15 * 60 * 1000;
-const AUTH_MAX_ATTEMPTS = 10;
+const authRateLimit = createAuthRateLimiter({
+  query: (sql, values) => {
+    if (!pool) throw new Error("Database is not configured.");
+    return pool.query(sql, values);
+  }
+});
 
 router.use((_req, res, next) => {
   res.set("Cache-Control", "no-store");
@@ -117,25 +121,11 @@ function allowRequest(req, res, next) {
     }
   }
 
-  const now = Date.now();
-  const ip = req.ip || req.socket.remoteAddress || "unknown";
-  for (const [key, bucket] of authBuckets) {
-    if (now - bucket.startedAt >= AUTH_WINDOW_MS) authBuckets.delete(key);
-  }
-  let bucket = authBuckets.get(ip);
-  if (!bucket || now - bucket.startedAt >= AUTH_WINDOW_MS) {
-    if (!bucket && authBuckets.size >= 5_000) {
-      return res.status(429).json({ error: "Too many authentication requests. Try again later." });
-    }
-    bucket = { startedAt: now, count: 0 };
-    authBuckets.set(ip, bucket);
-  }
-  bucket.count += 1;
-  if (bucket.count > AUTH_MAX_ATTEMPTS) {
-    res.set("Retry-After", String(Math.ceil(AUTH_WINDOW_MS / 1000)));
-    return res.status(429).json({ error: "Too many authentication attempts. Try again in 15 minutes." });
-  }
-  next();
+  // When account storage is unavailable, let route validation/databaseRequired
+  // return its established response instead of masking it with the limiter's 503.
+  if (!isDatabaseConfigured()) return next();
+
+  return authRateLimit(req, res, next);
 }
 
 function databaseRequired(_req, res, next) {
@@ -366,7 +356,7 @@ router.post("/change-password", allowRequest, databaseRequired, async (req, res)
 });
 
 
-router.get("/export", databaseRequired, async (req, res) => {
+router.get("/export", allowRequest, databaseRequired, async (req, res) => {
   const token = getCookie(req, SESSION_COOKIE);
   try {
     const session = token && /^[A-Za-z0-9_-]{40,50}$/.test(token) ? await findActiveSession(hashToken(token)) : null;
