@@ -211,9 +211,9 @@ router.post("/:fileId/versions",(req,res,next)=>uploadUserFile(req,res,error=>{
     const current=await getUserFile({userId:req.user.id,fileId:req.params.fileId});
     if(!current){await discardUpload(req.file);stored=true;return res.status(404).json({error:"File not found."});}
     const meta=await validateStoredUpload(req.file);
-    const extension=current.original_name.match(/\\.[^.]+$/)?.[0]?.toLowerCase()||"";
+    const extension=current.original_name.match(/\.[^.]+$/)?.[0]?.toLowerCase()||"";
     const incoming=safeOriginalName(req.file.originalname);
-    const incomingExtension=incoming.match(/\\.[^.]+$/)?.[0]?.toLowerCase()||"";
+    const incomingExtension=incoming.match(/\.[^.]+$/)?.[0]?.toLowerCase()||"";
     if(!extension||extension!==incomingExtension||current.mime_type!==meta.mimeType){
       await discardUpload(req.file);stored=true;
       return res.status(415).json({error:"A new version must use the same document type and file extension."});
@@ -364,12 +364,6 @@ router.delete("/:fileId/shares/:shareId",async(req,res)=>{
     return res.set("Cache-Control","no-store").json({ok:true,revoked:true});
   }catch(error){console.error("[HIRA AI share revoke]",error.message);return res.status(503).json({error:"Share link could not be revoked."});}
 });
-router.get("/:fileId", async(req,res)=>{
-  if(!UUID.test(req.params.fileId)) return res.status(400).json({error:"A valid file ID is required."});
-  try { const file=await getUserFile({userId:req.user.id,fileId:req.params.fileId}); if(!file)return res.status(404).json({error:"File not found."}); const {storage_key,...publicFile}=file; return res.set("Cache-Control","no-store").json({ok:true,file:publicFile}); }
-  catch(error){console.error("[HIRA AI file metadata]",error.message);return res.status(503).json({error:"File metadata is unavailable."});}
-});
-
 router.get("/collections",async(req,res)=>{
   try{return res.set("Cache-Control","no-store").json({ok:true,collections:await listUserFileCollections({userId:req.user.id})});}
   catch(error){console.error("[HIRA AI collections]",error.message);return res.status(503).json({error:"Collections are unavailable. Apply database migration 010."});}
@@ -388,6 +382,13 @@ router.delete("/collections/:collectionId",async(req,res)=>{
   try{const result=await deleteUserFileCollection({userId:req.user.id,collectionId:req.params.collectionId});if(!result)return res.status(404).json({error:"Collection not found."});return res.json({ok:true,deleted:true,filesMovedToUnsorted:true});}
   catch(error){console.error("[HIRA AI collection delete]",error.message);return res.status(503).json({error:"Collection could not be deleted."});}
 });
+
+router.get("/:fileId", async(req,res)=>{
+  if(!UUID.test(req.params.fileId)) return res.status(400).json({error:"A valid file ID is required."});
+  try { const file=await getUserFile({userId:req.user.id,fileId:req.params.fileId}); if(!file)return res.status(404).json({error:"File not found."}); const {storage_key,...publicFile}=file; return res.set("Cache-Control","no-store").json({ok:true,file:publicFile}); }
+  catch(error){console.error("[HIRA AI file metadata]",error.message);return res.status(503).json({error:"File metadata is unavailable."});}
+});
+
 router.patch("/:fileId/collection",async(req,res)=>{
   if(!UUID.test(req.params.fileId))return res.status(400).json({error:"A valid file ID is required."});
   const collectionId=req.body?.collectionId??null;
